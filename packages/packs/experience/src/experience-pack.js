@@ -67,6 +67,7 @@ export const EXPERIENCE_SWITCHES = deepFreeze([
   { id: 'experience.distill', title: 'Experience distill evidence producer', owner: 'experience-pack', default: false, dependsOn: ['experience.pack'], effect: { frontend: 'controls.experience.distill', backend: 'experience-pack.distill' } },
   { id: 'experience.telemetry', title: 'Experience usage telemetry', owner: 'experience-pack', default: false, dependsOn: ['experience.pack'], effect: { frontend: 'controls.experience.telemetry', backend: 'experience-pack.telemetry' } },
   { id: 'experience.trial', title: 'Experience candidate trial recall', owner: 'experience-pack', default: false, dependsOn: ['experience.pack'], effect: { frontend: 'controls.experience.trial', backend: 'experience-pack.trial' } },
+  { id: 'experience.growth', title: 'Experience automatic growth governor', owner: 'experience-pack', default: false, dependsOn: ['experience.pack'], effect: { frontend: 'controls.experience.growth', backend: 'experience-pack.growth' } },
 ]);
 
 const DATA_FIELDS = new Set(['text', 'title', 'theme', 'conditions', 'tags', 'scope', 'confidence', 'environment', 'validFrom', 'validUntil']);
@@ -442,7 +443,7 @@ export class ExperiencePack {
     } finally { this.#growthBusy = false; }
   }
   #maybeApplyGrowth(nodeId) {
-    if (!this.#featureEnabled('experience.telemetry') && !this.#featureEnabled('experience.trial')) return null;
+    if (!this.#featureEnabled('experience.growth')) return null;
     if (this.#growthBusy) return null;
     try {
       const result = this.#applyGrowth({ nodeId });

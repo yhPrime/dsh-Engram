@@ -265,7 +265,7 @@ test('public K4b export surface resolves by package name, matches by-path import
   assert.equal(mod.EXPERIENCE_PACK_SERVICE, 'experiencePack');
   assert.equal(mod.EXPERIENCE_TYPE_ID, 'experience.lesson');
   assert.equal(mod.EXPERIENCE_SCHEMA_VERSION, 1);
-  assert.equal(mod.EXPERIENCE_SWITCHES.length, 9);
+  assert.equal(mod.EXPERIENCE_SWITCHES.length, 10);
   assert.equal(mod.experiencePackPlugin.name, 'experience-pack');
   assert.deepEqual(mod.experiencePackPlugin.inject, ['writeGate', 'schemaRegistry', 'featureSwitches', 'gamGraph', 'governance', 'sqliteStore']);
   assert.equal(typeof mod.experiencePackPlugin.apply, 'function');
@@ -381,7 +381,7 @@ test('extracted K4b tarballs run a full Experience Pack lifecycle using only the
   assert.equal(switches.isEnabled('experience.pack'), true);
   assert.equal(switches.isEnabled('experience.capture'), true);
   assert.doesNotThrow(() => expMod.registerExperienceDefinition(schemas, switches));
-  assert.equal(switches.snapshot().length, 9);
+  assert.equal(switches.snapshot().length, 10);
   const gate = new gateMod.WriteGate({ store, schemas, graph });
   const governance = new govMod.GovernanceStore(store);
   const experience = new expMod.ExperiencePack({ gate, schemaRegistry: schemas, graph, governance, switches, store });

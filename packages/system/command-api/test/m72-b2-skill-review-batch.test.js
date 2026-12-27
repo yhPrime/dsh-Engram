@@ -12,7 +12,7 @@ const HASH_B = 'b'.repeat(64);
 const HASH_C = 'c'.repeat(64);
 const CTX = Object.freeze({ actor: 'ui:skill-manager', reason: 'ui:skill.reviewBatch' });
 const OLD_ACTION_NAMES = [
-  'memory.promote', 'memory.reject', 'memory.retire', 'experience.verify', 'experience.activate', 'experience.retire',
+  'memory.promote', 'memory.reject', 'memory.retire', 'experience.verify', 'experience.activate', 'experience.retire', 'experience.weaken', 'experience.supersede',
   'experience.addSource', 'experience.attachEvidence', 'experience.recordOutcome', 'skill.draft', 'skill.import',
   'skill.activate', 'skill.deprecate', 'skill.retire', 'skill.restore', 'skill.revise', 'rule.activate', 'rule.retire',
   'rule.capture', 'controls.setEnabled', 'controls.clearOverride',
@@ -92,7 +92,7 @@ function makePack({ nodes = [], flags = {}, onActivate = null, onRetire = null, 
 function makeApi({ nodes = [], flags = {}, hub = makeHub(), onActivate = null, onRetire = null, onLabel = null, readOnlyNode = null, skillPack = null } = {}) {
   const calls = [];
   const memoryPack = { promote: noop, reject: noop, retire: noop };
-  const experiencePack = { verify: noop, activate: noop, retire: noop, addSource: noop, attachEvidence: noop, recordOutcome: noop };
+  const experiencePack = { verify: noop, activate: noop, retire: noop, weaken: noop, supersede: noop, addSource: noop, attachEvidence: noop, recordOutcome: noop };
   const rulePack = { capture: noop, activate: noop, retire: noop };
   const pack = skillPack ?? makePack({ nodes, flags, onActivate, onRetire, onLabel, readOnlyNode });
   const wrapped = {
@@ -108,18 +108,18 @@ function makeApi({ nodes = [], flags = {}, hub = makeHub(), onActivate = null, o
 
 test('b2-cmd-1 listActions is the 22nd action descriptor: all 21 old actions stay, skill.reviewBatch is appended in skill-manager/ui.skill-manager with required decision, items, reviewer', () => {
   const actions = makeApi().api.listActions();
-  assert.equal(actions.length, 22);
+  assert.equal(actions.length, 24);
   assert.deepEqual(actions.map((entry) => entry.action), [...OLD_ACTION_NAMES, 'skill.reviewBatch']);
-  assert.deepEqual(actions.slice(0, 21).map((entry) => [entry.action, entry.group, entry.uiSwitch]), actions.slice(0, 21).map((entry) => [entry.action, entry.group, entry.uiSwitch]));
-  assert.equal(actions.slice(0, 21).every((entry) => entry.action !== 'skill.reviewBatch'), true);
-  const review = actions[21];
+  assert.deepEqual(actions.slice(0, 23).map((entry) => [entry.action, entry.group, entry.uiSwitch]), actions.slice(0, 23).map((entry) => [entry.action, entry.group, entry.uiSwitch]));
+  assert.equal(actions.slice(0, 23).every((entry) => entry.action !== 'skill.reviewBatch'), true);
+  const review = actions[23];
   assert.deepEqual({ action: review.action, title: review.title, group: review.group, uiSwitch: review.uiSwitch, required: [...review.required] }, { action: 'skill.reviewBatch', title: 'Review skills in batch', group: 'skill-manager', uiSwitch: 'ui.skill-manager', required: ['decision', 'items', 'reviewer'] });
   assert.equal(Object.isFrozen(review), true); assert.equal(Object.isFrozen(review.required), true);
   assert.deepEqual([...COMMAND_API_METHODS], ['listActions', 'execute']);
   assert.equal(COMMAND_API_METHODS.length, 2);
   assert.deepEqual(COMMAND_API_CONTRACT, { id: 'engram.command.api', version: '1.0.0' });
   assert.throws(() => { review.required.push('x'); }, TypeError);
-  assert.equal(actions.length, 22, 'caller mutation never reaches the internal catalogue');
+  assert.equal(actions.length, 24, 'caller mutation never reaches the internal catalogue');
 });
 
 test('b2-cmd-2 missing/invalid trusted context is COMMAND_REVIEW_BATCH_CONTEXT_REQUIRED with zero delegation; browser actor is dropped and context actor/reason reach the domain', () => {
@@ -176,7 +176,7 @@ test('b2-cmd-3 structural validation at the CommandApi boundary is COMMAND_INVAL
   const max = { ...base, items: Array.from({ length: 100 }, (_, i) => ({ nodeId: 'x-' + i, expectedRevision: 1, revHash: HASH_A })) };
   const copy = JSON.stringify(max);
   const fake = { ...makePack({ nodes: [] }), get(id) { throw coded('SKILL_NODE_NOT_FOUND', id); } };
-  const apiMax = new CommandApi({ memoryPack: { promote: noop, reject: noop, retire: noop }, experiencePack: { verify: noop, activate: noop, retire: noop, addSource: noop, attachEvidence: noop, recordOutcome: noop }, skillPack: fake, rulePack: { capture: noop, activate: noop, retire: noop }, switches: makeHub() });
+  const apiMax = new CommandApi({ memoryPack: { promote: noop, reject: noop, retire: noop }, experiencePack: { verify: noop, activate: noop, retire: noop, weaken: noop, supersede: noop, addSource: noop, attachEvidence: noop, recordOutcome: noop }, skillPack: fake, rulePack: { capture: noop, activate: noop, retire: noop }, switches: makeHub() });
   const res = apiMax.execute('skill.reviewBatch', max, CTX);
   assert.equal(res.summary.requested, 100); assert.equal(res.summary.failed, 100); assert.equal(JSON.stringify(max), copy);
 });

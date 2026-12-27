@@ -42,7 +42,7 @@ const EXPECTED_IMPORTS = {
   'star-map.js': { builtins: [], bare: [], relative: [] },
   'ui-shell.js': { builtins: [], bare: ['engram-contracts'], relative: ['./errors.js'] },
 };
-const PANELS_EXPORTS = ['escapeHtml', 'renderControls', 'renderInbox', 'renderRuleForm', 'renderKnowledgeTree', 'renderRuntimeTrace', 'renderSkillManager', 'renderStarMapPanel', 'renderWorkbench'].sort();
+const PANELS_EXPORTS = ['escapeHtml', 'renderControls', 'renderInbox', 'renderRuleForm', 'renderKnowledgeTree', 'renderRuntimeTrace', 'renderSkillManager', 'renderStarMapPanel', 'renderWorkbench', 'experienceObservationPresentation'].sort();
 const LOCAL_EXPORTS = ['normalizeLocalRequest', 'renderLocalPage'].sort();
 const K7D_EXPORTS = [...PANELS_EXPORTS, ...LOCAL_EXPORTS].sort();
 const ALL_EXPORTS = [

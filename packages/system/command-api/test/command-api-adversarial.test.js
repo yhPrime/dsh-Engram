@@ -27,13 +27,13 @@ import { ruleConfirmationDigest } from 'engram-contracts';
 
 const PACK_METHODS = Object.freeze({
   memory: ['promote', 'reject', 'retire'],
-  experience: ['verify', 'activate', 'retire', 'addSource', 'attachEvidence', 'recordOutcome'],
+  experience: ['verify', 'activate', 'retire', 'weaken', 'supersede', 'addSource', 'attachEvidence', 'recordOutcome'],
   skill: ['draft', 'importDraft', 'activate', 'deprecate', 'retire', 'restore', 'revise'],
   rule: ['capture', 'activate', 'retire'],
 });
 const PACK_KEYS = Object.freeze({ memory: 'memoryPack', experience: 'experiencePack', skill: 'skillPack', rule: 'rulePack' });
 const UI_SWITCH_IDS = ['ui.shell', 'ui.inbox', 'ui.skill-manager', 'ui.controls'];
-const REQUIRED_VALUES = Object.freeze({ nodeId: 'node-1', expectedRevision: 7, reviewer: 'alice', confirmationDigest: 'a'.repeat(64), id: 'memory.capture', enabled: true, name: 'skill-name', description: 'skill description', body: 'skill body', filename: 'import.md', contentBase64: 'aGVsbG8=', kind: 'manual', sourceId: 'source-1', outcome: 'helped', title: 'rule title', text: 'rule text', recall: { positions: ['task-before'], text: 'recall text' }, decision: 'activate', items: [{ nodeId: 'node-1', expectedRevision: 7, revHash: 'c'.repeat(64) }] });
+const REQUIRED_VALUES = Object.freeze({ nodeId: 'node-1', expectedRevision: 7, reviewer: 'alice', confirmationDigest: 'a'.repeat(64), id: 'memory.capture', enabled: true, name: 'skill-name', description: 'skill description', body: 'skill body', filename: 'import.md', contentBase64: 'aGVsbG8=', kind: 'manual', sourceId: 'source-1', outcome: 'helped', title: 'rule title', text: 'rule text', recall: { positions: ['task-before'], text: 'recall text' }, byNodeId: 'node-2', decision: 'activate', items: [{ nodeId: 'node-1', expectedRevision: 7, revHash: 'c'.repeat(64) }] });
 const EXPECTED_ACTIONS = Object.freeze([
   { action: 'memory.promote', title: 'Promote memory', group: 'inbox', uiSwitch: 'ui.inbox', required: ['nodeId', 'expectedRevision', 'reviewer'] },
   { action: 'memory.reject', title: 'Reject memory', group: 'inbox', uiSwitch: 'ui.inbox', required: ['nodeId', 'expectedRevision', 'reviewer'] },
@@ -41,6 +41,8 @@ const EXPECTED_ACTIONS = Object.freeze([
   { action: 'experience.verify', title: 'Verify experience', group: 'inbox', uiSwitch: 'ui.inbox', required: ['nodeId', 'expectedRevision'] },
   { action: 'experience.activate', title: 'Activate experience', group: 'inbox', uiSwitch: 'ui.inbox', required: ['nodeId', 'expectedRevision'] },
   { action: 'experience.retire', title: 'Retire experience', group: 'inbox', uiSwitch: 'ui.inbox', required: ['nodeId', 'expectedRevision'] },
+  { action: 'experience.weaken', title: 'Weaken experience', group: 'inbox', uiSwitch: 'ui.inbox', required: ['nodeId', 'expectedRevision'] },
+  { action: 'experience.supersede', title: 'Supersede experience', group: 'inbox', uiSwitch: 'ui.inbox', required: ['nodeId', 'expectedRevision', 'byNodeId'] },
   { action: 'experience.addSource', title: 'Add evidence source', group: 'inbox', uiSwitch: 'ui.inbox', required: ['kind'] },
   { action: 'experience.attachEvidence', title: 'Attach experience evidence', group: 'inbox', uiSwitch: 'ui.inbox', required: ['nodeId', 'sourceId'] },
   { action: 'experience.recordOutcome', title: 'Record experience outcome', group: 'inbox', uiSwitch: 'ui.inbox', required: ['nodeId', 'outcome'] },
@@ -64,9 +66,10 @@ const NON_BATCH_ACTIONS = Object.freeze(EXPECTED_ACTIONS.filter((definition) => 
 const cErr = (code) => (error) => error instanceof CommandApiError && error.code === code;
 const RULE_TRUSTED_CONTEXT = Object.freeze({ actor: 'ui:inbox' });
 const BATCH_TRUSTED_CONTEXT = Object.freeze({ actor: 'ui:skill-manager', reason: 'ui:skill.reviewBatch' });
+const SUPERVISION_TRUSTED_CONTEXT = Object.freeze({ actor: 'ui:inbox', reason: 'ui:experience.supervision' });
 // Generic matrices exercise every action; rule.activate always needs a server-issued context.
 function runCommand(api, action, input, context = undefined) {
-  if (context === undefined) { if (action === 'rule.activate' || action === 'rule.capture') return api.execute(action, input, RULE_TRUSTED_CONTEXT); if (action === 'skill.reviewBatch') return api.execute(action, input, BATCH_TRUSTED_CONTEXT); }
+  if (context === undefined) { if (action === 'rule.activate' || action === 'rule.capture') return api.execute(action, input, RULE_TRUSTED_CONTEXT); if (action === 'skill.reviewBatch') return api.execute(action, input, BATCH_TRUSTED_CONTEXT); if (action === 'experience.weaken' || action === 'experience.supersede') return api.execute(action, input, SUPERVISION_TRUSTED_CONTEXT); }
   return api.execute(action, input, context);
 }
 function validInput(definition) { const input = {}; for (const key of definition.required) input[key] = REQUIRED_VALUES[key]; return input; }
@@ -169,11 +172,11 @@ const DOMAIN_TABLES = ['gam_nodes', 'gam_node_revisions', 'gam_edges', 'gam_outb
 const tableCounts = (store) => Object.fromEntries(DOMAIN_TABLES.map((table) => [table, store.get('SELECT count(*) AS n FROM ' + table).n]));
 const deltas = (before, after) => Object.fromEntries(DOMAIN_TABLES.filter((table) => before[table] !== after[table]).map((table) => [table, after[table] - before[table]]));
 
-test('action catalogue is exact, frozen and copied: 22 rows match the documented matrix and caller mutations never reach internals', () => {
+test('action catalogue is exact, frozen and copied: 24 rows match the documented matrix and caller mutations never reach internals', () => {
   const { api } = makeApi();
   const actions = api.listActions();
   assert.deepEqual(actions, EXPECTED_ACTIONS);
-  assert.equal(actions.length, 22);
+  assert.equal(actions.length, 24);
   for (const definition of actions) {
     assert.deepEqual(Object.keys(definition).sort(), ['action', 'group', 'required', 'title', 'uiSwitch']);
     assert.equal(Object.isFrozen(definition), true, definition.action + ' descriptor frozen');
@@ -206,7 +209,7 @@ test('action catalogue is exact, frozen and copied: 22 rows match the documented
   assert.deepEqual(api.listActions(), EXPECTED_ACTIONS);
 });
 
-test('all 22 commands reach the real packs/hub, return their result unchanged and transition real state; extra fields reach the domain', async (t) => {
+test('all 24 commands reach the real packs/hub, return their result unchanged and transition real state; extra fields reach the domain', async (t) => {
   const b = await boot(t);
   // --- memory ---
   const mp = b.memory.capture({ text: 'promote through command', title: 'promote' });
@@ -476,7 +479,7 @@ test('input getters are read exactly once per own enumerable field (required and
       assert.equal(result, call.result, definition.action + ' returns the pack result identity');
       assert.notEqual(call.input, extra.input, definition.action + ' delegate input is a copy');
       assert.equal(Object.getPrototypeOf(call.input), Object.prototype);
-      const trustedFields = definition.action === 'rule.activate' ? { actor: 'ui:inbox', reason: 'ui:rule.activate' } : (definition.action === 'rule.capture' ? { actor: 'ui:inbox', reason: 'ui:rule.capture' } : {});
+      const trustedFields = definition.action === 'rule.activate' ? { actor: 'ui:inbox', reason: 'ui:rule.activate' } : (definition.action === 'rule.capture' ? { actor: 'ui:inbox', reason: 'ui:rule.capture' } : ((definition.action === 'experience.weaken' || definition.action === 'experience.supersede') ? { actor: 'ui:inbox', reason: 'ui:experience.supervision' } : {}));
       assert.deepEqual(call.input, { ...extra.expected, ...trustedFields }, definition.action + ' delegate sees first-read values for every field');
       assert.deepEqual(Object.keys(call.input).sort(), [...withExtraKeys, ...Object.keys(trustedFields)].sort(), definition.action + ' extra field is preserved');
       assert.deepEqual(Object.keys(extra.input), withExtraKeys);
@@ -498,7 +501,7 @@ test('input getters are read exactly once per own enumerable field (required and
       const call = spies.calls.at(-1);
       assert.equal(result, call.result, definition.action + ' returns the pack result identity');
       assert.notEqual(call.input, plain.input);
-      const trustedFields = definition.action === 'rule.activate' ? { actor: 'ui:inbox', reason: 'ui:rule.activate' } : (definition.action === 'rule.capture' ? { actor: 'ui:inbox', reason: 'ui:rule.capture' } : {});
+      const trustedFields = definition.action === 'rule.activate' ? { actor: 'ui:inbox', reason: 'ui:rule.activate' } : (definition.action === 'rule.capture' ? { actor: 'ui:inbox', reason: 'ui:rule.capture' } : ((definition.action === 'experience.weaken' || definition.action === 'experience.supersede') ? { actor: 'ui:inbox', reason: 'ui:experience.supervision' } : {}));
       assert.deepEqual(call.input, { ...plain.expected, ...trustedFields }, definition.action + ' delegate sees first-read values');
     }
     assert.deepEqual(Object.keys(plain.input), [...definition.required]);

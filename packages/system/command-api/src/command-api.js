@@ -12,6 +12,8 @@ const ACTIONS = Object.freeze([
   Object.freeze({ action: 'experience.verify', title: 'Verify experience', group: 'inbox', uiSwitch: 'ui.inbox', required: Object.freeze(['nodeId', 'expectedRevision']) }),
   Object.freeze({ action: 'experience.activate', title: 'Activate experience', group: 'inbox', uiSwitch: 'ui.inbox', required: Object.freeze(['nodeId', 'expectedRevision']) }),
   Object.freeze({ action: 'experience.retire', title: 'Retire experience', group: 'inbox', uiSwitch: 'ui.inbox', required: Object.freeze(['nodeId', 'expectedRevision']) }),
+  Object.freeze({ action: 'experience.weaken', title: 'Weaken experience', group: 'inbox', uiSwitch: 'ui.inbox', required: Object.freeze(['nodeId', 'expectedRevision']) }),
+  Object.freeze({ action: 'experience.supersede', title: 'Supersede experience', group: 'inbox', uiSwitch: 'ui.inbox', required: Object.freeze(['nodeId', 'expectedRevision', 'byNodeId']) }),
   Object.freeze({ action: 'experience.addSource', title: 'Add evidence source', group: 'inbox', uiSwitch: 'ui.inbox', required: Object.freeze(['kind']) }),
   Object.freeze({ action: 'experience.attachEvidence', title: 'Attach experience evidence', group: 'inbox', uiSwitch: 'ui.inbox', required: Object.freeze(['nodeId', 'sourceId']) }),
   Object.freeze({ action: 'experience.recordOutcome', title: 'Record experience outcome', group: 'inbox', uiSwitch: 'ui.inbox', required: Object.freeze(['nodeId', 'outcome']) }),
@@ -48,7 +50,7 @@ export class CommandApi {
   #memory; #experience; #skill; #rule; #switches;
   constructor({ memoryPack, experiencePack, skillPack, rulePack, switches }) {
     if (!memoryPack || typeof memoryPack.promote !== 'function' || typeof memoryPack.reject !== 'function' || typeof memoryPack.retire !== 'function') throw new CommandApiError('COMMAND_INVALID', 'CommandApi needs memoryPack');
-    if (!experiencePack || typeof experiencePack.verify !== 'function' || typeof experiencePack.activate !== 'function' || typeof experiencePack.retire !== 'function' || typeof experiencePack.addSource !== 'function' || typeof experiencePack.attachEvidence !== 'function' || typeof experiencePack.recordOutcome !== 'function') throw new CommandApiError('COMMAND_INVALID', 'CommandApi needs experiencePack');
+    if (!experiencePack || typeof experiencePack.verify !== 'function' || typeof experiencePack.activate !== 'function' || typeof experiencePack.retire !== 'function' || typeof experiencePack.addSource !== 'function' || typeof experiencePack.attachEvidence !== 'function' || typeof experiencePack.recordOutcome !== 'function' || typeof experiencePack.weaken !== 'function' || typeof experiencePack.supersede !== 'function') throw new CommandApiError('COMMAND_INVALID', 'CommandApi needs experiencePack');
     if (!skillPack || typeof skillPack.draft !== 'function' || typeof skillPack.importDraft !== 'function' || typeof skillPack.activate !== 'function' || typeof skillPack.deprecate !== 'function' || typeof skillPack.retire !== 'function' || typeof skillPack.restore !== 'function' || typeof skillPack.revise !== 'function') throw new CommandApiError('COMMAND_INVALID', 'CommandApi needs skillPack');
     if (!rulePack || typeof rulePack.capture !== 'function' || typeof rulePack.activate !== 'function' || typeof rulePack.retire !== 'function') throw new CommandApiError('COMMAND_INVALID', 'CommandApi needs rulePack');
     if (!switches || typeof switches.setEnabled !== 'function' || typeof switches.clearOverride !== 'function' || typeof switches.get !== 'function' || typeof switches.isEnabled !== 'function') throw new CommandApiError('COMMAND_INVALID', 'CommandApi needs featureSwitches');
@@ -67,7 +69,19 @@ export class CommandApi {
   }
   #delegate(definition, input, context) {
     if (definition.action.startsWith('memory.')) return this.#memory[definition.action.slice(7)](input);
-    if (definition.action.startsWith('experience.')) return this.#experience[definition.action.slice(11)](input);
+    if (definition.action.startsWith('experience.')) {
+      const method = definition.action.slice(11);
+      const supervision = method === 'retire' || method === 'weaken' || method === 'supersede';
+      if (typeof this.#experience[method] !== 'function') {
+        if (supervision) throw new CommandApiError('COMMAND_EXPERIENCE_UNAVAILABLE', 'experiencePack.' + method + ' is unavailable', { action: definition.action });
+        return this.#experience[method](input);
+      }
+      if (supervision && context !== undefined) {
+        const routed = { ...input, actor: context.actor, reason: context.reason ?? ('ui:' + definition.action) };
+        return this.#experience[method](routed);
+      }
+      return this.#experience[method](input);
+    }
     if (definition.action.startsWith('skill.')) {
       if (definition.action === 'skill.import') return this.#skill.importDraft(input, context);
       if (definition.action === 'skill.reviewBatch') {
@@ -112,6 +126,9 @@ export class CommandApi {
     try {
       trusted = trustedContext(context, definition.action === 'rule.capture');
     } catch (error) {
+      if (definition.action === 'experience.weaken' || definition.action === 'experience.supersede' || definition.action === 'experience.retire') {
+        throw new CommandApiError('COMMAND_SUPERVISION_CONTEXT_REQUIRED', definition.action + ' requires a trusted context with a non-empty actor');
+      }
       if (definition.action === 'rule.activate') {
         throw new CommandApiError('COMMAND_CONFIRMATION_CONTEXT_REQUIRED', 'rule.activate requires a trusted context with a non-empty actor');
       }
@@ -122,6 +139,9 @@ export class CommandApi {
         throw new CommandApiError('COMMAND_REVIEW_BATCH_CONTEXT_REQUIRED', 'skill.reviewBatch requires a trusted context with a non-empty actor');
       }
       throw error;
+    }
+    if ((definition.action === 'experience.weaken' || definition.action === 'experience.supersede') && trusted === undefined) {
+      throw new CommandApiError('COMMAND_SUPERVISION_CONTEXT_REQUIRED', definition.action + ' requires a trusted context with a non-empty actor');
     }
     const c = { ...input };
     if (definition.action.startsWith('skill.')) {

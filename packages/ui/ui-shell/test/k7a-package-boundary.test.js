@@ -22,11 +22,12 @@ const PLAN = 'docs/plans/2026-12-23-k7a-view-api-ui-shell.md';
 const ITEMS = [
   {
     dir: 'packages/system/view-api', name: 'engram-view-api', version: '0.1.0-k7.0',
-    src: ['index.js', 'plugin.js', 'view-api.js'],
-    expectedExports: ['VIEW_API_SERVICE', 'ViewApi', 'ViewApiError', 'viewApiPlugin'].sort(),
+    src: ['experience-metrics.js', 'index.js', 'plugin.js', 'view-api.js'],
+    expectedExports: ['VIEW_API_SERVICE', 'ViewApi', 'ViewApiError', 'viewApiPlugin', 'EXPERIENCE_METRICS_VERSION', 'EXPERIENCE_OBSERVATION_VERSION', 'EXPERIENCE_METRICS_MIN_SAMPLES', 'EXPERIENCE_METRICS_POLICIES', 'EXPERIENCE_TRIAL_LABEL', 'EXPERIENCE_TRIAL_NOTICE', 'EXPERIENCE_TRIAL_LIMITS', 'EXPERIENCE_SUPERVISION_EXITS', 'validateExperienceMetricsOptions', 'validateExperienceObservationOptions', 'buildExperienceMetricsView', 'buildExperienceObservationView'].sort(),
     imports: {
-      'view-api.js': { builtins: ['node:crypto'], bare: ['engram-contracts'], relative: [] },
-      'index.js': { builtins: [], bare: [], relative: ['./plugin.js', './view-api.js'] },
+      'experience-metrics.js': { builtins: [], bare: [], relative: [] },
+      'view-api.js': { builtins: ['node:crypto'], bare: ['engram-contracts'], relative: ['./experience-metrics.js'] },
+      'index.js': { builtins: [], bare: [], relative: ['./experience-metrics.js', './plugin.js', './view-api.js'] },
       'plugin.js': { builtins: [], bare: [], relative: ['./view-api.js'] },
     },
     dependencies: {
@@ -44,7 +45,7 @@ const ITEMS = [
   {
     dir: 'packages/ui/ui-shell', name: 'engram-ui-shell', version: '0.1.0-k7.0',
     src: ['errors.js', 'index.js', 'local-app.js', 'panels.js', 'plugin.js', 'star-map.js', 'ui-shell.js'],
-    expectedExports: ['STAR_MAP_DEFAULTS', 'STAR_MAP_LAYOUTS', 'StarMapRenderError', 'UI_SHELL_SERVICE', 'UI_SWITCHES', 'UI_WORKBENCHES', 'UiShell', 'UiShellError', 'buildStarMapScene', 'drawStarMap', 'escapeHtml', 'normalizeLocalRequest', 'registerUiDefinition', 'renderControls', 'renderInbox', 'renderRuleForm', 'renderKnowledgeTree', 'renderLocalPage', 'renderRuntimeTrace', 'renderSkillManager', 'renderStarMapPanel', 'renderWorkbench', 'themeColor', 'uiShellPlugin'].sort(),
+    expectedExports: ['STAR_MAP_DEFAULTS', 'STAR_MAP_LAYOUTS', 'StarMapRenderError', 'UI_SHELL_SERVICE', 'UI_SWITCHES', 'UI_WORKBENCHES', 'UiShell', 'UiShellError', 'buildStarMapScene', 'drawStarMap', 'escapeHtml', 'normalizeLocalRequest', 'registerUiDefinition', 'renderControls', 'renderInbox', 'renderRuleForm', 'renderKnowledgeTree', 'renderLocalPage', 'renderRuntimeTrace', 'renderSkillManager', 'renderStarMapPanel', 'renderWorkbench', 'themeColor', 'uiShellPlugin', 'experienceObservationPresentation'].sort(),
     imports: {
       'ui-shell.js': { builtins: [], bare: ['engram-contracts'], relative: ['./errors.js'] },
       'star-map.js': { builtins: [], bare: [], relative: [] },

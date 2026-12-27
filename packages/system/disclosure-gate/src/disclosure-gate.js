@@ -147,8 +147,9 @@ export class DisclosureGate {
   #tokenizer; #tokenizerId; #tokenizerProfile; #tokenizerCalibration; #recallBudget; #ledger; #queryPlannerProfile; #ruleRecallLedger; #ruleRecallOptions;
   #telemetry;
   #trialOptions;
+  #experience;
 
-  constructor({ switches, graph, index, governance, contentFs, now = Date.now, secret, ttlMs = DISCLOSURE_DEFAULTS.ttlMs, t1MaxRefs = DISCLOSURE_DEFAULTS.t1MaxRefs, t1MaxChars = DISCLOSURE_DEFAULTS.t1MaxChars, t3MaxChars = DISCLOSURE_DEFAULTS.t3MaxChars, externalSkills, countTokens, tokenizerId, tokenizerProfile, recallBudget, queryPlannerProfile = QUERY_PLANNER_PROFILES.OFF, ruleRecall = undefined, ruleRecallLedger = undefined, telemetry = undefined, trial = undefined }) {
+  constructor({ switches, graph, index, governance, contentFs, now = Date.now, secret, ttlMs = DISCLOSURE_DEFAULTS.ttlMs, t1MaxRefs = DISCLOSURE_DEFAULTS.t1MaxRefs, t1MaxChars = DISCLOSURE_DEFAULTS.t1MaxChars, t3MaxChars = DISCLOSURE_DEFAULTS.t3MaxChars, externalSkills, countTokens, tokenizerId, tokenizerProfile, recallBudget, queryPlannerProfile = QUERY_PLANNER_PROFILES.OFF, ruleRecall = undefined, ruleRecallLedger = undefined, telemetry = undefined, trial = undefined, experiencePack = undefined }) {
     if (!switches || typeof switches.isEnabled !== 'function') throw new DisclosureGateError('DISCLOSURE_INVALID', 'DisclosureGate needs featureSwitches');
     if (!graph || typeof graph.getNode !== 'function' || typeof graph.listNodes !== 'function') throw new DisclosureGateError('DISCLOSURE_INVALID', 'DisclosureGate needs gamGraph');
     if (!index || typeof index.search !== 'function') throw new DisclosureGateError('DISCLOSURE_INVALID', 'DisclosureGate needs indexEngine');
@@ -198,6 +199,10 @@ export class DisclosureGate {
       throw new DisclosureGateError('DISCLOSURE_INVALID', 'telemetry must provide append() and listEvents()');
     }
     this.#telemetry = telemetry ?? null;
+    if (experiencePack !== undefined && experiencePack !== null && typeof experiencePack !== 'function' && (typeof experiencePack !== 'object' || typeof experiencePack.recordOutcome !== 'function')) {
+      throw new DisclosureGateError('DISCLOSURE_INVALID', 'experiencePack must provide recordOutcome() or be a resolver');
+    }
+    this.#experience = experiencePack ?? null;
     try { this.#trialOptions = normalizeExperienceTrialOptions(trial); }
     catch (error) { throw new DisclosureGateError('DISCLOSURE_INVALID', error && error.message ? error.message : 'invalid trial options'); }
     // M3b frozen-period transition shape: request-card/budget additions are own properties so
@@ -1449,6 +1454,15 @@ export class DisclosureGate {
     const c = { ...input };
     for (const key of Object.keys(c)) if (!['ref', 'outcome', 'note', 'actor'].includes(key)) throw new DisclosureGateError('DISCLOSURE_INVALID', 'unknown feedback field: ' + key);
     const { node } = this.#resolvedRef(c.ref);
+    if (node.typeId === 'experience.lesson') {
+      let pack = this.#experience;
+      if (typeof pack === 'function') { try { pack = pack(); } catch { pack = null; } }
+      if (pack && typeof pack.recordOutcome === 'function') {
+        const recorded = pack.recordOutcome({ nodeId: node.id, outcome: c.outcome, note: c.note, actor: c.actor ?? 'disclosure-gate', reason: 'feedback:engram_feedback' });
+        if (recorded && recorded.feedback) return recorded.feedback;
+        if (recorded) return recorded;
+      }
+    }
     return this.#governance.recordFeedback({ nodeId: node.id, outcome: c.outcome, note: c.note, actor: c.actor ?? 'disclosure-gate' });
   }
 }

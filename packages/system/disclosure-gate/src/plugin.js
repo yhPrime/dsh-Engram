@@ -33,6 +33,7 @@ export const disclosureGatePlugin = {
       ruleRecall: config.ruleRecall,
       telemetry: usageLedger,
       trial: config.trial,
+      experiencePack: config.experiencePack ?? (() => { try { return typeof ctx.get === 'function' ? ctx.get('experiencePack') : undefined; } catch { return undefined; } }),
     }));
   },
 };

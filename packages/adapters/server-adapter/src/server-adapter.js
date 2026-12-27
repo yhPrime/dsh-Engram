@@ -7,7 +7,7 @@ const ACTION_LABELS = new Map([
   ['engram_find', 'Find candidate memory, experience or skill metadata. Does not return bodies.'],
   ['engram_open', 'Open a signed reference for tiers-2 metadata only.'],
   ['engram_read', 'Explicitly read a signed reference body, sections or a listed resource file.'],
-  ['engram_feedback', 'Record usage feedback for a signed reference.'],
+  ['engram_feedback', 'Record usage feedback for a signed reference; experience lessons route through ExperiencePack.recordOutcome as an explicit supplement, never a growth prerequisite.'],
   ['engram_sleep', 'Run a sleep pass over completed batches; defaults to manual; only candidates and drafts are produced.'],
   ['engram_remember', 'Remember an explicit durable user preference through the graph-organize pipeline.'],
   ['engram_correct', 'Correct an existing memory preference through the graph-organize pipeline; a shared explicit canonicalKey replaces the old value.'],

@@ -41,7 +41,7 @@ Other workbenches (knowledge tree/inbox/skills/runtime/controls) render through 
 
 ## Workbench panels and local UI document
 
-`src/panels.js` renders pure HTML strings from a View DTO (no DOM globals or Node imports). All strings are escaped with `escapeHtml` (five metacharacters) for both text and attributes; external or user text can never become markup. It exports `renderKnowledgeTree, renderInbox, renderRuleForm, renderSkillManager, renderRuntimeTrace, renderControls, renderStarMapPanel, renderWorkbench, escapeHtml`.
+`src/panels.js` renders pure HTML strings from a View DTO (no DOM globals or Node imports). All strings are escaped with `escapeHtml` (five metacharacters) for both text and attributes; external or user text can never become markup. It exports `renderKnowledgeTree, renderInbox, renderRuleForm, renderSkillManager, renderRuntimeTrace, renderControls, renderStarMapPanel, renderWorkbench, experienceObservationPresentation, escapeHtml`.
 
 - knowledge-tree: nested `details` per theme → type → node, counts/state/revision, empty state.
 - inbox: cards with title/type/state/revision/excerpt. Each action becomes `<button data-command="...">` with `data-node-id`, `data-revision`, `data-requires-reviewer`; actions needing a reviewer (`memory.promote/reject`, `skill.activate`) also add one `data-reviewer-input` text input per card. Unknown/empty actions are omitted with an explanation. Buttons only declare commands; the host wires events.
@@ -64,3 +64,7 @@ These functions do not start a server, install a profile or mount into DSH. Canv
 ## M7.2a2 shared rule form contract
 
 `renderRuleForm(rule, options)` exposes the shared functional rule form (no visual redesign): title, full text, four fixed recall positions (session-assembly, task-before, topic-hit, this-session), recall text, optional scope/environment/conditional/validity, read-only derived tier, read-only proposedRecall marked as a suggestion only, and save/confirm hooks. Missing recall, missing reviewer, unresolved conflicts or disabled capabilities disable confirmation. `renderControls` remains switches-only; the detailed layout belongs to m8.
+
+## M7.2c3 trial observation presentation contract
+- `experienceObservationPresentation(dto)` is a pure frozen helper exported from panels/index. It renders the observation DTO contract only: candidate rows stay `state:'candidate'`, `stage:'trial'`, `authoritative:false`, `effective:false`, use the independent non-active label/notice, expose supervision exits only (`experience.weaken`/`experience.retire`/`experience.supersede`), and never expose approval/promotion buttons (`approvalRequired:false`).
+- Disabled trial/observation state is explicit in the presentation; input DTOs are not mutated and no bodies are rendered. Visual layout/pixel work stays in m8; existing panel renderers are unchanged.

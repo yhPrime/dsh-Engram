@@ -150,7 +150,7 @@ test('K5b runtime surface: frozen defaults/types/switch, plugin wiring and idemp
   assert.equal(a3Status.injected, false);
   assert.equal(Object.isFrozen(a3Status), true);
   assert.deepEqual(Object.keys(b.disclosure.status()).sort(), ['enabled', 't1MaxChars', 't1MaxRefs', 't3MaxChars', 'ttlMs']);
-  assert.equal(b.kernel.switches.size, 27);
+  assert.equal(b.kernel.switches.size, 28);
   const live = b.switches.snapshot().find((item) => item.id === 'retrieval.disclosure');
   assert.ok(live, 'retrieval.disclosure must be registered in the hub manifest');
   assert.equal(live.owner, 'disclosure-gate');
@@ -163,7 +163,7 @@ test('K5b runtime surface: frozen defaults/types/switch, plugin wiring and idemp
   assert.ok(Object.isFrozen(status));
   for (let i = 0; i < 3; i += 1) registerDisclosureDefinition(b.switches);
   assert.equal(b.switches.snapshot().filter((item) => item.id === 'retrieval.disclosure').length, 1);
-  assert.equal(b.kernel.switches.size, 27);
+  assert.equal(b.kernel.switches.size, 28);
   b.switches.setEnabled('retrieval.disclosure', false);
   registerDisclosureDefinition(b.switches);
   assert.equal(b.switches.snapshot().find((item) => item.id === 'retrieval.disclosure').enabled, false, 're-registration keeps the override');
@@ -907,7 +907,7 @@ test('T3 skill file budget is exact and codepoint-based; same-size tamper and de
 // Feedback
 // ---------------------------------------------------------------------------------------------
 
-test('feedback validates the signature and records in governance only: no state/revision change, hurt on an active experience does not weaken it, actor defaults', async (t) => {
+test('feedback validates the signature and records in governance; hurt on an active experience weakens via ExperiencePack, non-experience nodes do not change, actor defaults', async (t) => {
   const b = await boot(t);
   const mem = activeMemory(b, 'feedbackmemtoken', { title: 'FB', theme: 'fb' });
   const exp = activeExperience(b, 'feedbackexptoken', { conditions: ['fb'] });
@@ -929,14 +929,14 @@ test('feedback validates the signature and records in governance only: no state/
   assert.equal(skFb.nodeId, skNode.id); assert.equal(skFb.outcome, 'neutral');
   assert.equal(b.governance.listFeedback({ nodeId: exp.id }).length, 1);
   assert.equal(b.memory.get(mem.id).state, 'active'); assert.equal(b.memory.get(mem.id).revision, memBefore.revision);
-  assert.equal(b.experience.get(exp.id).state, 'active'); assert.equal(b.experience.get(exp.id).revision, expBefore.revision, 'hurt must not weaken via the disclosure gate');
+  assert.equal(b.experience.get(exp.id).state, 'weakened'); assert.equal(b.experience.get(exp.id).revision, expBefore.revision + 1, 'hurt on an active experience routes through ExperiencePack and weakens');
   assert.equal(b.skill.get(skNode.id).state, 'active'); assert.equal(b.skill.get(skNode.id).revision, skBefore.revision);
   const after = snapshot(b.store);
   assert.equal(after.counts.governance_feedback - before.counts.governance_feedback, 3);
-  for (const table of Object.keys(before.counts)) {
-    if (table === 'governance_feedback') continue;
-    assert.equal(after.counts[table], before.counts[table], table + ' must not change');
-  }
+  assert.equal(after.counts.governance_reviews, before.counts.governance_reviews, 'growth stays off by default: no automatic review');
+  assert.equal(b.memory.get(mem.id).state, 'active'); assert.equal(b.skill.get(skNode.id).state, 'active');
+  const expRevision = b.graph.listRevisions(exp.id).at(-1);
+  assert.equal(expRevision.actor, 'disclosure-gate'); assert.equal(expRevision.reason, 'feedback:engram_feedback');
   assert.throws(() => b.disclosure.feedback({ ref: mToken, outcome: 'helped', id: 'chosen-id' }), dErr('DISCLOSURE_INVALID'));
   assert.throws(() => b.disclosure.feedback({ ref: mToken, outcome: 'helped', extra: 1 }), dErr('DISCLOSURE_INVALID'));
   assert.throws(() => b.disclosure.feedback({ outcome: 'helped' }), dErr('DISCLOSURE_INVALID'));
@@ -1036,7 +1036,7 @@ test('remount: self dispose/re-add keeps one switch and a fresh per-instance sec
   const oldToken = b.disclosure.propose('remountkeywordtoken').refs[0];
   const oldGate = b.disclosure;
   const switchCount = b.kernel.switches.size;
-  assert.equal(switchCount, 27);
+  assert.equal(switchCount, 28);
   await b.handles.disclosure.dispose();
   assert.equal(b.handles.disclosure.state, 'stopped');
   const readded = b.kernel.plugin(disclosureGatePlugin);

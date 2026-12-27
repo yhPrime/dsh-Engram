@@ -21,7 +21,7 @@ function makeStubs() {
     return obj;
   };
   const memoryPack = pack('memory', ['promote', 'reject', 'retire']);
-  const experiencePack = pack('experience', ['verify', 'activate', 'retire', 'addSource', 'attachEvidence', 'recordOutcome']);
+  const experiencePack = pack('experience', ['verify', 'activate', 'retire', 'weaken', 'supersede', 'addSource', 'attachEvidence', 'recordOutcome']);
   const skillPack = pack('skill', ['draft', 'importDraft', 'activate', 'deprecate', 'retire', 'restore', 'revise']);
   const switches = { get() { return undefined; }, isEnabled() { return true; }, setEnabled() {}, clearOverride() {} };
   return { calls, memoryPack, experiencePack, skillPack, switches };
@@ -36,9 +36,9 @@ test('M7.1-C1 listActions keeps the old 20 actions and adds confirmationDigest o
   const stubs = makeStubs();
   const api = new CommandApi({ memoryPack: stubs.memoryPack, experiencePack: stubs.experiencePack, skillPack: stubs.skillPack, rulePack: { capture() {}, activate() {}, retire() {} }, switches: stubs.switches });
   const actions = api.listActions();
-  assert.equal(actions.length, 22);
+  assert.equal(actions.length, 24);
   assert.deepEqual(actions.map((item) => item.action), [
-    'memory.promote', 'memory.reject', 'memory.retire', 'experience.verify', 'experience.activate', 'experience.retire',
+    'memory.promote', 'memory.reject', 'memory.retire', 'experience.verify', 'experience.activate', 'experience.retire', 'experience.weaken', 'experience.supersede',
     'experience.addSource', 'experience.attachEvidence', 'experience.recordOutcome', 'skill.draft', 'skill.import',
     'skill.activate', 'skill.deprecate', 'skill.retire', 'skill.restore', 'skill.revise', 'rule.activate', 'rule.retire', 'rule.capture',
     'controls.setEnabled', 'controls.clearOverride', 'skill.reviewBatch',

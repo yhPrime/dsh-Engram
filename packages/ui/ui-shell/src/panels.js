@@ -244,3 +244,46 @@ export function renderWorkbench(name, dto, options = {}) {
   if (!render) throw new UiShellError('UI_UNKNOWN_VIEW', 'unknown view: ' + String(name));
   return render(dto);
 }
+// M7.2c3 pure trial observation presentation contract. UI layout/visual work stays in m8.
+const EXPERIENCE_SUPERVISION_ACTIONS = new Set(['experience.weaken', 'experience.retire', 'experience.supersede']);
+const EXPERIENCE_TRIAL_LABEL = '待验证经验（观察试用，未生效）';
+const EXPERIENCE_TRIAL_NOTICE = 'Unverified experience candidates under observation (trial only; not active, not yet verified):';
+function frozenSupervisionExits(list) {
+  const out = [];
+  for (const entry of Array.isArray(list) ? list : []) {
+    if (!entry || typeof entry !== 'object' || !EXPERIENCE_SUPERVISION_ACTIONS.has(entry.action)) continue;
+    if (out.some((item) => item.action === entry.action)) continue;
+    out.push(Object.freeze({ action: entry.action, label: typeof entry.label === 'string' && entry.label.length > 0 ? entry.label : entry.action, kind: 'supervision' }));
+  }
+  return Object.freeze(out);
+}
+export function experienceObservationPresentation(dto) {
+  if (!dto || typeof dto !== 'object' || Array.isArray(dto)) throw new UiShellError('UI_INVALID', 'experience observation DTO must be an object');
+  const trial = dto.trial && typeof dto.trial === 'object' ? dto.trial : {};
+  const disabled = trial.disabled === true || trial.enabled === false || dto.disabled === true;
+  const reason = disabled ? (typeof trial.reason === 'string' && trial.reason.length > 0 ? trial.reason : 'experience.trial') : null;
+  const label = typeof trial.label === 'string' && trial.label.length > 0 ? trial.label : EXPERIENCE_TRIAL_LABEL;
+  const notice = typeof trial.notice === 'string' && trial.notice.length > 0 ? trial.notice : EXPERIENCE_TRIAL_NOTICE;
+  const topExits = frozenSupervisionExits(dto.exits);
+  const items = (Array.isArray(dto.items) ? dto.items : []).map((item) => {
+    const safe = item && typeof item === 'object' ? item : {};
+    const itemExits = frozenSupervisionExits(safe.exits);
+    return Object.freeze({
+      lessonId: typeof safe.lessonId === 'string' ? safe.lessonId : null,
+      title: typeof safe.title === 'string' ? safe.title : '',
+      state: 'candidate', stage: 'trial', authoritative: false, effective: false,
+      label: disabled ? 'Trial observation is disabled' : (typeof safe.label === 'string' && safe.label.length > 0 ? safe.label : label),
+      notice, disabled, reason,
+      telemetry: safe.telemetry && typeof safe.telemetry === 'object' ? Object.freeze({ ...safe.telemetry }) : null,
+      blockers: Object.freeze(Array.isArray(safe.blockers) ? [...safe.blockers] : []),
+      exits: itemExits.length > 0 ? itemExits : topExits,
+      approvalRequired: false,
+    });
+  });
+  return Object.freeze({
+    kind: 'experience-observations', version: 'experience-observation-v1', readOnly: true,
+    disabled, reason, stage: 'trial', authoritative: false, effective: false,
+    label, notice, items: Object.freeze(items), exits: topExits, approvalRequired: false,
+  });
+}
+

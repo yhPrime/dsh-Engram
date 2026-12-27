@@ -24,7 +24,7 @@ Engram 的宿主服务适配核心：将披露网关的检索/显式读取/反�
 - 仅当 `sleepRuntime` 可用时增加 `engram_sleep({trigger?})`；没有 `sleepRuntime` 时 `engram_sleep` 不注册。
 - 仅当 `autoProduction.enqueueCandidate`、`graphOrganize.organizeCandidate`、`memoryPack.assessGate` 全部可用时增加 `engram_remember({text,canonicalKey?})`、`engram_correct({text,canonicalKey?})`、`engram_forget({text,canonicalKey?})`；缺少该能力时三者不注册。显式挂载睡眠运行时可同时具备全部工具；不挂载时仍可单独使用记忆维护工具。
 
-Tool descriptions: engram_find: Find candidate memory, experience or skill metadata. Does not return bodies. engram_open: Open a signed reference for tiers-2 metadata only. engram_read: Explicitly read a signed reference body, sections or a listed resource file. engram_feedback: Record usage feedback for a signed reference. engram_sleep: Run a sleep pass over completed batches; defaults to manual; only candidates and drafts are produced. engram_remember: Remember an explicit durable user preference through the graph-organize pipeline. engram_correct: Correct an existing memory preference through the graph-organize pipeline; a shared explicit canonicalKey replaces the old value. engram_forget: Forget a memory preference through the graph-organize pipeline; matching active targets are retired.
+Tool descriptions: engram_find: Find candidate memory, experience or skill metadata. Does not return bodies. engram_open: Open a signed reference for tiers-2 metadata only. engram_read: Explicitly read a signed reference body, sections or a listed resource file. engram_feedback: Record usage feedback for a signed reference; experience lessons route through ExperiencePack.recordOutcome as an explicit supplement, never a growth prerequisite. engram_sleep: Run a sleep pass over completed batches; defaults to manual; only candidates and drafts are produced. engram_remember: Remember an explicit durable user preference through the graph-organize pipeline. engram_correct: Correct an existing memory preference through the graph-organize pipeline; a shared explicit canonicalKey replaces the old value. engram_forget: Forget a memory preference through the graph-organize pipeline; matching active targets are retired.
 
 ### 调用白名单
 
@@ -49,3 +49,6 @@ Tool descriptions: engram_find: Find candidate memory, experience or skill metad
 ## Boundaries
 
 本包不动态拦截提示词，不直接访问 SQLite/GAM，不使用定时器或网络。不替换官方 skill 消费者；错误消息只包含名字，不伪造正文。宿主侧的工具注册、钩子时序、T0 零注入以及官方技能消费者的前置约束由宿主适配器与部署方验证，本包只提供受约束的操作核心。
+
+## M7.2c3 engram_feedback routing note
+- `engram_feedback` keeps the same parameters/tool list and delegates to `DisclosureGate.feedback`; its description now states that experience lessons route through `ExperiencePack.recordOutcome` as an explicit supplement, not a growth prerequisite. The adapter does not write governance directly, has no growth logic, and calls no LLM.

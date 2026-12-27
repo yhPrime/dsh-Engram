@@ -112,7 +112,8 @@ const BASE = { text: 'Always close temp handles before removing files.', title: 
 
 test('evidence and outcome writes recompute growth once and activate with an idempotent machine review', async (t) => {
   const { pack, governance, switches } = await boot(t);
-  switches.setEnabled('experience.telemetry', true);
+ switches.setEnabled('experience.telemetry', true);
+  switches.setEnabled('experience.growth', true);
   const node = pack.capture(BASE);
   const s1 = governance.addSource({ kind: 'conversation', uri: 'growth://a' });
   const s2 = governance.addSource({ kind: 'conversation', uri: 'growth://b' });
@@ -136,7 +137,8 @@ test('evidence and outcome writes recompute growth once and activate with an ide
 
 test('a real hurt outcome on an active grown lesson transitions to weakened and stays there', async (t) => {
   const { pack, governance, switches } = await boot(t);
-  switches.setEnabled('experience.telemetry', true);
+ switches.setEnabled('experience.telemetry', true);
+  switches.setEnabled('experience.growth', true);
   const node = pack.capture(BASE);
   const s1 = governance.addSource({ kind: 'conversation', uri: 'growth://c' });
   const s2 = governance.addSource({ kind: 'conversation', uri: 'growth://d' });
