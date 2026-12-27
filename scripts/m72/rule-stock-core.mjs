@@ -1,6 +1,7 @@
 // M7.2a4 stock-rule disposition core: pure validators and read-only derivations. No I/O.
 import { createHash } from 'node:crypto';
 import { RULE_RECALL_POSITIONS, deriveRuleRecallTier } from 'engram-contracts';
+import { memoryOwnerState } from './rule-stock-owner.mjs';
 export const STOCK_SCHEMA = 'engram.m72-a4.stock-inventory.v1';
 export const DECISION_SCHEMA = 'engram.m72-a4.decisions.v1';
 export const STOCK_ACTIONS = Object.freeze(['approve', 'retire', 'defer']);
@@ -24,8 +25,19 @@ export function stockDerivedTier(recall) { return recall && Array.isArray(recall
 export function approvalBlockedReasons(n, inventory) {
   const reasons = [];
   if (MEMORY_BLOCKED_NUMBERS.includes(Number(n))) {
-    reasons.push('memory-owner-unresolved');
-    reasons.push('memory-owner-verification-unavailable');
+    const owner = memoryOwnerState(n, inventory);
+    if (owner === null) {
+      reasons.push('memory-owner-unresolved');
+      reasons.push('memory-owner-verification-unavailable');
+    } else if (owner.status === 'unique') {
+      reasons.push('memory-owner-unique');
+    } else if (owner.status === 'not-unique') {
+      reasons.push('memory-owner-unresolved');
+      reasons.push('memory-owner-not-unique');
+    } else {
+      reasons.push('memory-owner-unresolved');
+      reasons.push('memory-owner-not-found');
+    }
   }
   const row = inventory?.rows?.find((r) => r.n === Number(n));
   if (row && row.missingRecall) reasons.push('legacy-no-recall');
@@ -74,12 +86,20 @@ export function planStockDecisions(inventory, decisions) {
     const errors = validateDecision(d, inventory); if (errors.length) throw new Error('decision '+row.n+': '+errors.join('; '));
     const tier = d.action === 'approve' ? stockDerivedTier(d.recall) : null;
     const reasons = approvalBlockedReasons(row.n, inventory);
+    const isMemoryBlocked = MEMORY_BLOCKED_NUMBERS.includes(Number(row.n));
+    const owner = memoryOwnerState(row.n, inventory);
     const failSafe = reasons.includes('memory-owner-verification-unavailable');
-    const blockedByOwner = failSafe
-      ? d.action !== 'defer'
-      : (d.action === 'approve' && reasons.includes('memory-owner-unresolved') && !nonblank(d.memoryOwnerResolution));
-    const blocked = blockedByOwner;
-    items.push({ n: row.n, seq: d.seq, action: d.action, status: blocked ? 'blocked' : d.action === 'defer' ? 'deferred' : 'planned', tier, approvalBlockedReasons: reasons, ...(blocked ? { blocked: true, blockedReason: failSafe ? 'memory-owner-verification-unavailable' : 'memory-owner-unresolved' } : {}) });
+    let blockedReason = null;
+    if (isMemoryBlocked) {
+      if (owner === null) {
+        if (d.action !== 'defer') blockedReason = 'memory-owner-verification-unavailable';
+      } else if (d.action === 'approve') {
+        if (owner.status !== 'unique') blockedReason = owner.status === 'not-unique' ? 'memory-owner-not-unique' : 'memory-owner-not-found';
+        else if (typeof d.memoryOwnerResolution !== 'string' || d.memoryOwnerResolution.trim().length === 0 || d.memoryOwnerResolution !== owner.owners[0].id) blockedReason = 'memory-owner-resolution-mismatch';
+      }
+    }
+    const blocked = blockedReason !== null;
+    items.push({ n: row.n, seq: d.seq, action: d.action, status: blocked ? 'blocked' : d.action === 'defer' ? 'deferred' : 'planned', tier, approvalBlockedReasons: reasons, ...(blocked ? { blocked: true, blockedReason } : {}) });
   }
   return { total: items.length, decided: items.filter((x) => x.action).length, undecided: items.filter((x) => !x.action).length, blocked: items.filter((x) => x.blocked).length, approve: items.filter((x) => x.action === 'approve').length, retire: items.filter((x) => x.action === 'retire').length, defer: items.filter((x) => x.action === 'defer').length, items };
 }
