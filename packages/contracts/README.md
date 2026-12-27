@@ -28,4 +28,8 @@ This package defines only the storage-adjacent surface: the blob reference, stor
 ## M7.2b1 skill admission contract (minor addition)
 
 - `SKILL_PACK_CONTRACT` is `{ id: 'engram.skill', version: '1.2.0' }` (minor addition from 1.1.0). `SKILL_PACK_METHODS` keeps all 13 existing names and appends `admitCandidate` as the 14th public method. No other contract/method table changed; no CommandApi action or view is added.
+
+## M7.2b2 skill pack contract (minor addition)
+
+- `SKILL_PACK_CONTRACT` is `{ id: 'engram.skill', version: '1.3.0' }` (additive minor from 1.2.0). `SKILL_PACK_METHODS` keeps all 14 existing names and appends `reviseTags` as the 15th public method. `COMMAND_API_METHODS` stays 2; no other contract, version or method table changed.
 - `SkillPack.admitCandidate(candidateInput, context)` is the sleep-only admission entry. `candidateInput` adds `evidenceSourceIds` to the original content fields; `context` carries the trusted actor/reason. It returns a structured decision and may create only a `draft` plus governance evidence, never an `active` skill.

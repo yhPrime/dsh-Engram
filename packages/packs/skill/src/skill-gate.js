@@ -199,11 +199,9 @@ function metadataMatches(value, data) {
     if ((value[field] === undefined) !== (data[field] === undefined)) return false;
     if (value[field] !== undefined && value[field] !== data[field]) return false;
   }
-  if ((value.tags === undefined) !== (data.tags === undefined)) return false;
-  if (value.tags !== undefined) {
-    if (!Array.isArray(value.tags) || !Array.isArray(data.tags) || value.tags.length !== data.tags.length) return false;
-    for (let i = 0; i < value.tags.length; i += 1) if (value.tags[i] !== data.tags[i]) return false;
-  }
+  // data.tags is authoritative for label revisions: a draft labelled via reviseTags keeps its
+  // original SKILL.md frontmatter tags, and that label-level difference must not block activation.
+  // Required fields and every non-tag metadata field are still checked strictly above.
   return true;
 }
 

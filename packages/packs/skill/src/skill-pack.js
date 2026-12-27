@@ -106,6 +106,7 @@ export const SKILL_SWITCHES = deepFreeze([
 ]);
 
 const CONTENT_FIELDS = new Set(['name', 'description', 'whenToUse', 'tags', 'disableModelInvocation', 'userInvocable', 'body', 'scripts']);
+const TAG_FIELDS = new Set(['nodeId', 'expectedRevision', 'tags', 'actor', 'reason']);
 const ADMISSION_FIELDS = new Set([...CONTENT_FIELDS, 'evidenceSourceIds']);
 const ADMISSION_CONTEXT_FIELDS = new Set(['actor', 'reason', 'provenance', 'evidenceSourceIds']);
 const ADMISSION_POLICIES = deepFreeze({ quality: QUALITY_POLICY_VERSION, gate: 'skill-gate-v1', semantic: SEMANTIC_POLICY_VERSION, evidence: EVIDENCE_POLICY_VERSION });
@@ -507,10 +508,35 @@ export class SkillPack {
     return this.#store.transaction(() => {
       const node = this.#skillNode(c.nodeId);
       this.#assertState(node, ['draft'], 'active');
+      // S-2: the static gate is part of activation. It runs before any review or revision write,
+      // inside the same transaction, so a failed verdict rolls back to a clean draft with zero rows.
+      let verdict = null;
+      try { verdict = this.assessGate({ nodeId: node.id }); } catch { verdict = null; }
+      if (!verdict || typeof verdict !== 'object' || verdict.decision !== 'active') {
+        const reasons = verdict && Array.isArray(verdict.reasons) ? [...verdict.reasons] : [];
+        const policyVersion = verdict && typeof verdict.policyVersion === 'string' ? verdict.policyVersion : null;
+        throw new SkillPackError('SKILL_GATE_FAILED', 'skill draft did not pass the static gate', { reasons, policyVersion });
+      }
       this.#verifyAll(node);
       this.#governance.recordReview({ nodeId: node.id, decision: 'approve', reviewer: c.reviewer, note: c.note });
       return this.#gate.submit({ kind: 'node.transition', nodeId: node.id, expectedRevision: c.expectedRevision, toState: 'active', actor: c.actor ?? 'skill-pack', reason: c.reason ?? null });
     });
+  }
+
+  // Draft-only tag rewrite: only data.tags changes; content files, revHash, state and reviews are untouched.
+  reviseTags(input) {
+    this.#requireFeature('skill.draft');
+    if (!isPlainObject(input)) throw new SkillPackError('SKILL_INVALID', 'reviseTags input must be an object');
+    const c = { ...input };
+    for (const key of Object.keys(c)) if (!TAG_FIELDS.has(key)) throw new SkillPackError('SKILL_INVALID', 'unknown reviseTags field: ' + key);
+    const current = this.#skillNode(c.nodeId);
+    if (current.state !== 'draft') throw new SkillPackError('SKILL_STATE_INVALID', current.state + ' cannot be edited through reviseTags', { from: current.state });
+    if (!Array.isArray(c.tags) || c.tags.some((tag) => typeof tag !== 'string' || tag.trim().length === 0)) throw new SkillPackError('SKILL_INVALID', 'tags must be an array of non-empty strings');
+    const tags = [...c.tags];
+    const data = { ...current.data, tags };
+    const issues = this.#schemas.validate(data, SKILL_TYPE_ID, SKILL_SCHEMA_VERSION);
+    if (issues.length > 0) throw new SkillPackError('SKILL_INVALID', 'skill metadata failed validation', { issues });
+    return this.#store.transaction(() => this.#gate.submit({ kind: 'node.revise', nodeId: current.id, expectedRevision: c.expectedRevision, data, actor: c.actor ?? 'skill-pack', reason: c.reason ?? null }));
   }
 
   #move(input, toState, states) {

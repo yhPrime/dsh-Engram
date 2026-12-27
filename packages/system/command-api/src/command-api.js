@@ -1,5 +1,6 @@
 // plan: K7c separate write-command API for UI. It only delegates to existing domain packs and the feature-switch hub;
 // it never writes SQLite/GAM directly and never re-implements review/evidence/lifecycle rules.
+import { runSkillReviewBatch, normalizeBatchRequest, SkillReviewBatchError } from './skill-review-batch.js';
 export class CommandApiError extends Error {
   constructor(code, message, details) { super(message ?? code); this.name = 'CommandApiError'; this.code = code; if (details !== undefined) this.details = details; }
 }
@@ -26,6 +27,7 @@ const ACTIONS = Object.freeze([
   Object.freeze({ action: 'rule.capture', title: 'Capture rule draft', group: 'inbox', uiSwitch: 'ui.inbox', required: Object.freeze(['title', 'text', 'recall']) }),
   Object.freeze({ action: 'controls.setEnabled', title: 'Set feature switch', group: 'controls', uiSwitch: 'ui.controls', required: Object.freeze(['id', 'enabled']) }),
   Object.freeze({ action: 'controls.clearOverride', title: 'Clear feature override', group: 'controls', uiSwitch: 'ui.controls', required: Object.freeze(['id']) }),
+  Object.freeze({ action: 'skill.reviewBatch', title: 'Review skills in batch', group: 'skill-manager', uiSwitch: 'ui.skill-manager', required: Object.freeze(['decision', 'items', 'reviewer']) }),
 ]);
 const BY_ACTION = new Map(ACTIONS.map((definition) => [definition.action, definition]));
 function isPlainObject(value) { if (!value || typeof value !== 'object' || Array.isArray(value)) return false; const p = Object.getPrototypeOf(value); return p === Object.prototype || p === null; }
@@ -68,6 +70,9 @@ export class CommandApi {
     if (definition.action.startsWith('experience.')) return this.#experience[definition.action.slice(11)](input);
     if (definition.action.startsWith('skill.')) {
       if (definition.action === 'skill.import') return this.#skill.importDraft(input, context);
+      if (definition.action === 'skill.reviewBatch') {
+        return runSkillReviewBatch({ skillPack: this.#skill, decision: input.decision, reviewer: input.reviewer, items: input.items, reason: input.reason, tags: input.tags, note: input.note, actor: context.actor, batchReason: context.reason ?? 'ui:skill.reviewBatch' });
+      }
       const routed = context === undefined ? input : { ...input, actor: context.actor, reason: context.reason ?? ('ui:' + definition.action) };
       return this.#skill[definition.action.slice(6)](routed);
     }
@@ -113,12 +118,16 @@ export class CommandApi {
       if (definition.action === 'rule.capture') {
         throw new CommandApiError('COMMAND_CAPTURE_CONTEXT_REQUIRED', 'rule.capture requires a trusted context with a non-empty actor');
       }
+      if (definition.action === 'skill.reviewBatch') {
+        throw new CommandApiError('COMMAND_REVIEW_BATCH_CONTEXT_REQUIRED', 'skill.reviewBatch requires a trusted context with a non-empty actor');
+      }
       throw error;
     }
     const c = { ...input };
     if (definition.action.startsWith('skill.')) {
       // Channel attribution is trusted-context only; browser-provided actor/reason are discarded for skill commands.
-      delete c.actor; delete c.reason;
+      delete c.actor;
+      if (definition.action !== 'skill.reviewBatch') delete c.reason;
     }
     if (definition.action === 'skill.import') {
       for (const key of Object.keys(c)) if (key !== 'filename' && key !== 'contentBase64') throw new CommandApiError('COMMAND_INVALID', 'unknown field: ' + key, { action });
@@ -143,6 +152,16 @@ export class CommandApi {
       for (const key of Object.keys(c)) if (forbiddenCaptureFields.has(key)) throw new CommandApiError('COMMAND_INVALID', 'field is not allowed for rule.capture: ' + key, { action });
       c.actor = trusted.actor;
       c.reason = trusted.reason ?? 'ui:rule.capture';
+    }
+    if (definition.action === 'skill.reviewBatch') {
+      if (trusted === undefined) throw new CommandApiError('COMMAND_REVIEW_BATCH_CONTEXT_REQUIRED', 'skill.reviewBatch requires a trusted context with a non-empty actor');
+      let normalized;
+      try { normalized = normalizeBatchRequest(c); }
+      catch (error) {
+        if (error instanceof SkillReviewBatchError) throw new CommandApiError(error.code, error.message, { action });
+        throw error;
+      }
+      return this.#delegate(definition, normalized, trusted);
     }
     return this.#delegate(definition, c, trusted);
   }

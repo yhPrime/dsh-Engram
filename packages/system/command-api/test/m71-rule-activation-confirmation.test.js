@@ -36,12 +36,12 @@ test('M7.1-C1 listActions keeps the old 20 actions and adds confirmationDigest o
   const stubs = makeStubs();
   const api = new CommandApi({ memoryPack: stubs.memoryPack, experiencePack: stubs.experiencePack, skillPack: stubs.skillPack, rulePack: { capture() {}, activate() {}, retire() {} }, switches: stubs.switches });
   const actions = api.listActions();
-  assert.equal(actions.length, 21);
+  assert.equal(actions.length, 22);
   assert.deepEqual(actions.map((item) => item.action), [
     'memory.promote', 'memory.reject', 'memory.retire', 'experience.verify', 'experience.activate', 'experience.retire',
     'experience.addSource', 'experience.attachEvidence', 'experience.recordOutcome', 'skill.draft', 'skill.import',
     'skill.activate', 'skill.deprecate', 'skill.retire', 'skill.restore', 'skill.revise', 'rule.activate', 'rule.retire', 'rule.capture',
-    'controls.setEnabled', 'controls.clearOverride',
+    'controls.setEnabled', 'controls.clearOverride', 'skill.reviewBatch',
   ]);
   const activate = actions.find((item) => item.action === 'rule.activate');
   assert.equal(activate.group, 'inbox');

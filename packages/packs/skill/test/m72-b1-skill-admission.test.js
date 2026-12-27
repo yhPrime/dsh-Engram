@@ -92,8 +92,9 @@ test('b1-main-1 skill.admission registers default false with dependency, disable
     id: 'skill.admission', title: 'Skill admission gate', owner: 'skill-pack', default: false, dependsOn: ['skill.pack'], effect: { frontend: 'controls.skill.admission', backend: 'skill-pack.admission' },
   });
   assert.equal(SKILL_SWITCHES.length, 9);
-  assert.equal(SKILL_PACK_CONTRACT.version, '1.2.0');
-  assert.equal(SKILL_PACK_METHODS.length, 14);
+  // M7.2b2 additive contract bump (reviseTags): version 1.3.0 and 15 methods; b1 admission behavior is unchanged.
+  assert.equal(SKILL_PACK_CONTRACT.version, '1.3.0');
+  assert.equal(SKILL_PACK_METHODS.length, 15);
   assert.equal(b.switches.isEnabled('skill.admission'), false);
   const before = counts(b);
   const disabled = b.pack.admitCandidate(GOOD, ctx());

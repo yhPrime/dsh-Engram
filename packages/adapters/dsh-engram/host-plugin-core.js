@@ -243,6 +243,9 @@ export function createCommandHandler({ getRuntime, external = null, getTrustedSe
             const trustedSessionId = await getTrustedSessionId(req);
             if (trustedSessionId !== undefined && trustedSessionId !== null) context.sessionId = trustedSessionId;
           }
+        } else if (body.action === 'skill.reviewBatch') {
+          // Batch review uses the same trusted host channel as the other skill commands; the browser never supplies actor/reason.
+          context.reason = 'ui:skill.reviewBatch';
         }
         result = rt.services.commandApi.execute(body.action, body.input ?? {}, context);
       }
@@ -259,7 +262,9 @@ export function createCommandHandler({ getRuntime, external = null, getTrustedSe
       else if (code === 'SKILL_IMPORT_TOO_LARGE') send(null, res, 413, { ok: false, error: code, details: { diagnostics: safeImportDiagnostics(errorDetails.diagnostics) } });
       else if (code === 'SKILL_IMPORT_DUPLICATE') { const existing = safeImportExisting(errorDetails.existing); send(null, res, 409, { ok: false, error: code, details: { diagnostics: [], ...(existing ? { existing } : {}) } }); }
       else if (code === 'SKILL_FEATURE_DISABLED') send(null, res, 409, { ok: false, error: 'COMMAND_FEATURE_DISABLED' });
+      else if (code === 'SKILL_GATE_FAILED') send(null, res, 422, { ok: false, error: code });
       else if (code === 'COMMAND_UNKNOWN' || code === 'COMMAND_INVALID' || code === 'EXTERNAL_SKILL_INVALID') send(null, res, 400, { ok: false, error: code });
+      else if (code === 'COMMAND_REVIEW_BATCH_CONTEXT_REQUIRED') send(null, res, 400, { ok: false, error: code });
       else if (code === 'COMMAND_FEATURE_DISABLED') send(null, res, 409, { ok: false, error: code });
       else if (code === 'EXTERNAL_SKILL_NOT_FOUND') send(null, res, 404, { ok: false, error: code });
       else if (code === 'EXTERNAL_SKILL_NOT_ACTIVE' || code === 'EXTERNAL_SKILL_CHANGED' || code === 'EXTERNAL_STATE_UNAVAILABLE') send(null, res, 409, { ok: false, error: code });

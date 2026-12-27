@@ -135,6 +135,13 @@ test('skillManager lists skill states/actions without body and runtimeTrace/cont
   assert.equal(skills.total, 2);
   const draft = skills.items.find((item) => item.state === 'draft'); const active = skills.items.find((item) => item.state === 'active');
   assert.equal(draft.name, 'Draft Skill'); assert.deepEqual(draft.actions, ['activate', 'revise', 'retire']);
+  assert.equal(typeof draft.ageDays, 'number'); assert.equal(draft.ageDays >= 0, true, 'draft age is derived from updatedAt and the injected clock');
+  assert.equal(draft.staleAdvice === null || (draft.staleAdvice.action === 'retire' && draft.staleAdvice.reason === 'draft-stale'), true);
+  assert.equal(active.ageDays, null); assert.equal(active.staleAdvice, null, 'non-draft skills never carry a stale suggestion');
+  const stale = b.views.skillManager({ staleDays: 1 }); const staleDraft = stale.items.find((item) => item.state === 'draft');
+  assert.equal(staleDraft.ageDays !== null, true); if (staleDraft.ageDays >= 1) assert.deepEqual(staleDraft.staleAdvice, { action: 'retire', reason: 'draft-stale', thresholdDays: 1, ageDays: staleDraft.ageDays });
+  for (const badStale of [0, -1, 1.5, '30', 3651, null, {}, NaN, true]) assert.throws(() => b.views.skillManager({ staleDays: badStale }), vErr('VIEW_INVALID'));
+  assert.doesNotThrow(() => b.views.skillManager({ staleDays: 1 })); assert.doesNotThrow(() => b.views.skillManager({ staleDays: 3650 }));
   assert.ok(active.actions.includes('deprecate') && active.actions.includes('revise'));
   assert.equal(skills.items.some((item) => 'body' in item), false);
   b.governance.startRun({ id: 'run-1', kind: 'test', cursorBefore: { n: 1 } });
@@ -179,10 +186,13 @@ test('skillManager nodeId returns read-only detail metadata, history, reviews an
   assert.equal(result.detail.whenToUse, 'When a skill needs review'); assert.deepEqual(result.detail.tags, ['ui', 'detail']); assert.equal(result.detail.userInvocable, false); assert.equal(result.detail.disableModelInvocation, null);
   assert.ok(result.detail.files.every((file) => ['document', 'script', 'reference', 'other'].includes(file.role)));
   assert.equal(result.detail.body, undefined, 'detail metadata never carries body'); assert.equal(JSON.stringify(result).includes('DETAIL_SECRET_BODY'), false);
+  assert.equal(result.detail.ageDays, null); assert.equal(result.detail.staleAdvice, null, 'active detail stays free of stale advice');
   assert.ok(result.detail.actions.includes('revise')); assert.ok(result.detail.actions.includes('deprecate')); assert.ok(result.detail.history.length >= 2); assert.equal(result.detail.reviews.length, 1); assert.equal(result.detail.reviews[0].reviewer, 'detail-reviewer'); assert.equal(result.detail.reviews[0].decision, 'approve');
   const manifestFile = result.detail.files.find((file) => file.path === 'SKILL.md'); assert.ok(manifestFile); assert.equal(manifestFile.role, 'document'); assert.equal(list.items[0].files[0].role, 'document');
   result.detail.history.length = 0; result.detail.reviews.length = 0; const again = b.views.skillManager({ nodeId: sd.id }); assert.ok(again.detail.history.length >= 2); assert.equal(again.detail.reviews.length, 1);
   const draft = b.skill.draft({ name: 'Draft Revise', description: 'draft editable', body: 'draft body' }); assert.deepEqual(b.views.skillManager({ nodeId: draft.id }).detail.actions, ['activate', 'revise', 'retire']);
+  const draftDetail = b.views.skillManager({ nodeId: draft.id }).detail; assert.deepEqual(draftDetail.actions, ['activate', 'revise', 'retire']);
+  assert.equal(draftDetail.ageDays, 0); assert.equal(draftDetail.staleAdvice, null);
   assert.throws(() => b.views.skillManager({ nodeId: 'missing-skill' }), vErr('VIEW_NOT_FOUND'));
   for (const bad of ['', '   ', 1, null, {}, []]) assert.throws(() => b.views.skillManager({ nodeId: bad }), vErr('VIEW_INVALID'));
 });

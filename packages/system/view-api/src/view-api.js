@@ -84,6 +84,22 @@ function limitOf(options, fallback, max) {
   if (!Number.isSafeInteger(options.limit) || options.limit < 1 || options.limit > max) throw new ViewApiError('VIEW_INVALID', 'limit must be an integer 1..' + max);
   return options.limit;
 }
+const STALE_DRAFT_DAYS_DEFAULT = 30;
+const STALE_DRAFT_DAYS_MAX = 3650;
+function staleDaysOf(options) {
+  if (options.staleDays === undefined) return STALE_DRAFT_DAYS_DEFAULT;
+  if (!Number.isSafeInteger(options.staleDays) || options.staleDays < 1 || options.staleDays > STALE_DRAFT_DAYS_MAX) throw new ViewApiError('VIEW_INVALID', 'staleDays must be an integer 1..' + STALE_DRAFT_DAYS_MAX);
+  return options.staleDays;
+}
+function skillAgeOf(node, thresholdDays, now) {
+  const none = { ageDays: null, staleAdvice: null };
+  if (node.state !== 'draft') return none;
+  const parsed = typeof node.updatedAt === 'string' ? Date.parse(node.updatedAt) : NaN;
+  if (!Number.isFinite(parsed) || !Number.isFinite(now)) return none;
+  const ageDays = Math.floor(Math.max(0, now - parsed) / 86400000);
+  const staleAdvice = ageDays >= thresholdDays ? { action: 'retire', reason: 'draft-stale', thresholdDays, ageDays } : null;
+  return { ageDays, staleAdvice };
+}
 
 export class ViewApi {
   #graph; #governance; #switches; #now;
@@ -280,7 +296,7 @@ export class ViewApi {
   }
 
   skillManager(options = {}) {
-    const c = validateOptions(options, ['limit', 'nodeId']); const limit = limitOf(c, 200, 500);
+    const c = validateOptions(options, ['limit', 'nodeId', 'staleDays']); const limit = limitOf(c, 200, 500); const thresholdDays = staleDaysOf(c); const now = this.#now();
     if (c.nodeId !== undefined && !text(c.nodeId)) throw new ViewApiError('VIEW_INVALID', 'nodeId must be a non-empty string');
     const nodes = this.#nodes().filter((node) => node.typeId === 'skill.entry' && node.schemaVersion === 1);
     let detail = null;
@@ -288,14 +304,15 @@ export class ViewApi {
       const node = nodes.find((entry) => entry.id === c.nodeId);
       if (!node) throw new ViewApiError('VIEW_NOT_FOUND', 'skill not found: ' + c.nodeId);
       const d = node.data ?? {};
+      const age = skillAgeOf(node, thresholdDays, now);
       let history = []; let reviews = [];
       try { history = typeof this.#graph.listRevisions === 'function' ? this.#graph.listRevisions(node.id).map((rev) => ({ revision: rev.revision, state: rev.state, revHash: rev.data?.revHash ?? null, actor: rev.actor ?? null, reason: rev.reason ?? null, createdAt: rev.createdAt ?? null })) : []; } catch {}
       try { reviews = typeof this.#governance.listReviews === 'function' ? this.#governance.listReviews({ nodeId: node.id }).map((row) => ({ id: row.id, decision: row.decision, reviewer: row.reviewer ?? null, note: row.note ?? null, createdAt: row.createdAt ?? null })) : []; } catch {}
-      detail = { id: node.id, name: d.name ?? null, description: d.description ?? '', whenToUse: d.whenToUse ?? null, tags: Array.isArray(d.tags) ? [...d.tags] : [], disableModelInvocation: typeof d.disableModelInvocation === 'boolean' ? d.disableModelInvocation : null, userInvocable: typeof d.userInvocable === 'boolean' ? d.userInvocable : null, state: node.state, revision: node.revision, revHash: d.revHash ?? null, files: skillFilesOf(node), updatedAt: node.updatedAt ?? null, actions: [...(SKILL_ACTIONS.get(node.state) ?? [])], history, reviews };
+      detail = { id: node.id, name: d.name ?? null, description: d.description ?? '', whenToUse: d.whenToUse ?? null, tags: Array.isArray(d.tags) ? [...d.tags] : [], disableModelInvocation: typeof d.disableModelInvocation === 'boolean' ? d.disableModelInvocation : null, userInvocable: typeof d.userInvocable === 'boolean' ? d.userInvocable : null, state: node.state, revision: node.revision, revHash: d.revHash ?? null, files: skillFilesOf(node), updatedAt: node.updatedAt ?? null, actions: [...(SKILL_ACTIONS.get(node.state) ?? [])], history, reviews, ageDays: age.ageDays, staleAdvice: age.staleAdvice };
     }
-    const items = nodes.map((node) => ({ id: node.id, name: node.data?.name ?? null, description: node.data?.description ?? '', state: node.state, revision: node.revision, tags: [...(node.data?.tags ?? [])], revHash: node.data?.revHash ?? null, files: skillFilesOf(node), updatedAt: node.updatedAt, actions: [...(SKILL_ACTIONS.get(node.state) ?? [])] }));
+    const items = nodes.map((node) => { const age = skillAgeOf(node, thresholdDays, now); return { id: node.id, name: node.data?.name ?? null, description: node.data?.description ?? '', state: node.state, revision: node.revision, tags: [...(node.data?.tags ?? [])], revHash: node.data?.revHash ?? null, files: skillFilesOf(node), updatedAt: node.updatedAt, actions: [...(SKILL_ACTIONS.get(node.state) ?? [])], ageDays: age.ageDays, staleAdvice: age.staleAdvice }; });
     items.sort((a, b) => String(b.updatedAt ?? '').localeCompare(String(a.updatedAt ?? '')) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-    return { generatedAt: this.#stamp(), total: items.length, items: items.slice(0, limit), ...(c.nodeId !== undefined ? { detail } : {}) };
+    return { generatedAt: new Date(now).toISOString(), total: items.length, items: items.slice(0, limit), ...(c.nodeId !== undefined ? { detail } : {}) };
   }
 
   runtimeTrace(options = {}) {

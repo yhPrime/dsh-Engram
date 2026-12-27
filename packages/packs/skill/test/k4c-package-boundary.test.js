@@ -298,7 +298,7 @@ test('public K4c export surface resolves by package name, matches by-path import
   assert.throws(() => mod.validateSkillFile('../escape'), (error) => error instanceof mod.SkillPackError && error.code === 'SKILL_INVALID');
 
   const contracts = await import('engram-contracts');
-  assert.deepEqual(contracts.SKILL_PACK_CONTRACT, { id: 'engram.skill', version: '1.2.0' });
+  assert.deepEqual(contracts.SKILL_PACK_CONTRACT, { id: 'engram.skill', version: '1.3.0' });
   assert.ok(contracts.K4_CONTRACTS.includes(contracts.SKILL_PACK_CONTRACT));
   assert.ok(contracts.K4_CONTRACTS.includes(contracts.EXPERIENCE_PACK_CONTRACT));
   assert.ok(contracts.K4_CONTRACTS.includes(contracts.MEMORY_PACK_CONTRACT));
@@ -306,13 +306,13 @@ test('public K4c export surface resolves by package name, matches by-path import
   assert.ok(Object.isFrozen(contracts.SKILL_PACK_CONTRACT));
   assert.ok(Object.isFrozen(contracts.K4_CONTRACTS));
   assert.ok(Object.isFrozen(contracts.MEMORY_PACK_CONTRACT));
-  const expectedMethods = ['draft', 'importDraft', 'revise', 'activate', 'deprecate', 'retire', 'restore', 'get', 'list', 'read', 'readText', 'listFiles', 'history', 'admitCandidate'];
-  assert.equal(contracts.SKILL_PACK_METHODS.length, 14);
+  const expectedMethods = ['draft', 'importDraft', 'revise', 'activate', 'deprecate', 'retire', 'restore', 'get', 'list', 'read', 'readText', 'listFiles', 'history', 'admitCandidate', 'reviseTags'];
+  assert.equal(contracts.SKILL_PACK_METHODS.length, 15);
   assert.deepEqual([...contracts.SKILL_PACK_METHODS], expectedMethods);
   assert.ok(Object.isFrozen(contracts.SKILL_PACK_METHODS));
   assert.throws(() => { contracts.SKILL_PACK_METHODS.push('extra'); }, TypeError);
   const prototypeNames = Object.getOwnPropertyNames(mod.SkillPack.prototype).sort();
-  assert.deepEqual(prototypeNames, ['constructor', ...expectedMethods].sort(), 'SkillPack.prototype must be exactly the frozen 14-method contract table plus constructor');
+  assert.deepEqual(prototypeNames, ['constructor', ...expectedMethods].sort(), 'SkillPack.prototype must be exactly the frozen 15-method contract table plus constructor');
   for (const method of contracts.SKILL_PACK_METHODS) assert.equal(typeof mod.SkillPack.prototype[method], 'function', 'SkillPack.prototype.' + method);
   assert.equal(Object.getOwnPropertySymbols(mod.SkillPack.prototype).length, 0);
 });

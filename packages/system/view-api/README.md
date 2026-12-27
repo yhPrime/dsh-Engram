@@ -17,6 +17,12 @@ Plugin: `viewApiPlugin` → `viewApi`; injects `gamGraph, governance, featureSwi
 
 The view API is intentionally domain-aware but storage-agnostic: no sqliteStore injection. No write, no migration. Pure UI rendering lives in `engram-ui-shell`; the host-facing client surface lives in `engram-client-adapter` and `dsh-engram`.
 
+## M7.2b2 skillManager draft aging (read-only)
+
+- `skillManager(options)` additionally accepts optional `staleDays` (positive safe integer 1..3650, default 30; anything else → `VIEW_INVALID`).
+- Each skill item and the nodeId `detail` gain two read-only derived fields: `ageDays: number|null` (only for `state==='draft'`, `floor(max(0, now - Date.parse(updatedAt)) / 86400000)` using the injected clock; missing/invalid updatedAt → null) and `staleAdvice: null|{action:'retire',reason:'draft-stale',thresholdDays,ageDays}` (object only when draft and ageDays ≥ threshold).
+- Non-draft skills never carry ageDays/staleAdvice (both null); active/deprecated/retired are never downgraded by age or missing telemetry. These fields are suggestions only: ViewApi performs no retire/deprecate/write, adds no switch or timestamp column, and does not change total/items.
+
 ## M7.2a2 inbox.rules read-only fields
 
 Each rule item in `inbox().rules.items` also projects `recall`, `proposedRecall`, `recallTier` (only from recall.positions), `proposedRecallTier`, `evidence`, `supportCount`, `conflictsWith`, `duplicateOf`, `origin` and `approvalBlockedReasons`. `rules.capabilities.canCapture` is true only when rule.capture and rule.pack are enabled. Pending totals/items remain pending-only; controls() is unchanged.

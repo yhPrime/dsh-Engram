@@ -138,6 +138,28 @@ test('skill studio lands on pending drafts and reads the full document and prove
   assert.ok(serialized.includes('session-42') && serialized.includes('batch-7'), 'sleep provenance is visible in the header summary');
   const recordsTab = tree.find((n) => n.props && n.props['data-engram-skill-subtab'] === 'records'); assert.ok(recordsTab); recordsTab.props.onClick(); const recordsTree = harness.renderChild(host); const recordsDetail = recordsTree.find((n) => n.props && n.props['data-engram-skill-detail'] === 'auto-1'); assert.ok(JSON.stringify(recordsDetail).includes('previous-reviewer') && JSON.stringify(recordsDetail).includes('kept history'), 'review history is visible in the records subpage');
   assert.ok(tree.some((n) => n.props && n.props['data-engram-skill-action'] === 'activate'));
+  // M7.2b2 batch queue in drafts mode: pending counts, per-draft checkbox, one reviewer gate, confirmation summary and cancel with zero POST.
+  const batchHost = () => harness.renderChild(harness.renderPage().find((n) => n.type && n.type.name === 'SkillStudioPanel'));
+  let batchTree = batchHost();
+  const batchSection = batchTree.find((n) => n.props && n.props['data-engram-skill-batch'] === '1'); assert.ok(batchSection);
+  assert.equal(batchSection.props['data-engram-skill-batch-pending'], '2'); assert.equal(batchSection.props['data-engram-skill-batch-stale'], '0');
+  assert.match(batchTree.find((n) => n.props && n.props['data-engram-skill-batch-stats'] !== undefined).children.join(''), /Pending 2 .* Stale 0/);
+  assert.equal(batchTree.find((n) => n.props && n.props['data-engram-skill-batch-action'] === 'activate').props.disabled, true);
+  batchTree.find((n) => n.props && n.props['data-engram-skill-batch-check'] === 'auto-1').props.onChange({ target: { checked: true } }); batchTree = batchHost();
+  assert.equal(batchTree.find((n) => n.props && n.props['data-engram-skill-batch-check'] === 'auto-1').props.checked, true);
+  assert.equal(batchTree.find((n) => n.props && n.props['data-engram-skill-batch-action'] === 'activate').props.disabled, true, 'empty reviewer keeps batch activate disabled');
+  batchTree.find((n) => n.props && n.props['data-engram-skill-batch-reviewer'] !== undefined).props.onChange({ target: { value: 'alice' } }); batchTree = batchHost();
+  assert.equal(batchTree.find((n) => n.props && n.props['data-engram-skill-batch-action'] === 'activate').props.disabled, false);
+  assert.equal(batchTree.find((n) => n.props && n.props['data-engram-skill-batch-action'] === 'retire').props.disabled, true, 'retire needs a reason');
+  assert.equal(batchTree.find((n) => n.props && n.props['data-engram-skill-batch-action'] === 'label').props.disabled, true, 'label needs tags');
+  batchTree.find((n) => n.props && n.props['data-engram-skill-batch-action'] === 'activate').props.onClick(); batchTree = batchHost();
+  const batchConfirm = batchTree.find((n) => n.props && n.props['data-engram-skill-batch-confirm'] === 'activate'); assert.ok(batchConfirm);
+  assert.equal(batchConfirm.props['data-engram-skill-batch-confirm-count'], '1');
+  assert.equal(batchTree.find((n) => n.props && n.props['data-engram-skill-batch-confirm-item'] === 'auto-1').props['data-revision'], '2');
+  assert.equal(batchTree.find((n) => n.props && n.props['data-engram-skill-batch-confirm-item'] === 'auto-1').props['data-revhash'], 'a'.repeat(64));
+  assert.equal(calls.filter((c) => c.method === 'POST').length, 0, 'opening the confirmation summary posts nothing');
+  batchTree.find((n) => n.props && n.props['data-engram-skill-batch-confirm-cancel'] !== undefined).props.onClick(); batchTree = batchHost();
+  assert.equal(batchTree.some((n) => n.props && n.props['data-engram-skill-batch-confirm']), false); assert.equal(calls.filter((c) => c.method === 'POST').length, 0, 'cancel posts nothing');
   const activeTab = tree.find((n) => n.props && n.props['data-engram-skill-filter'] === 'active'); activeTab.props.onClick();
   let switched = harness.renderChild(host); assert.ok(switched.find((n) => n.props && n.props['data-engram-skill-row'] === 'active-1')); assert.equal(switched.some((n) => n.props && n.props['data-engram-skill-row'] === 'auto-1'), false);
 });

@@ -33,7 +33,7 @@ const PACK_METHODS = Object.freeze({
 });
 const PACK_KEYS = Object.freeze({ memory: 'memoryPack', experience: 'experiencePack', skill: 'skillPack', rule: 'rulePack' });
 const UI_SWITCH_IDS = ['ui.shell', 'ui.inbox', 'ui.skill-manager', 'ui.controls'];
-const REQUIRED_VALUES = Object.freeze({ nodeId: 'node-1', expectedRevision: 7, reviewer: 'alice', confirmationDigest: 'a'.repeat(64), id: 'memory.capture', enabled: true, name: 'skill-name', description: 'skill description', body: 'skill body', filename: 'import.md', contentBase64: 'aGVsbG8=', kind: 'manual', sourceId: 'source-1', outcome: 'helped', title: 'rule title', text: 'rule text', recall: { positions: ['task-before'], text: 'recall text' } });
+const REQUIRED_VALUES = Object.freeze({ nodeId: 'node-1', expectedRevision: 7, reviewer: 'alice', confirmationDigest: 'a'.repeat(64), id: 'memory.capture', enabled: true, name: 'skill-name', description: 'skill description', body: 'skill body', filename: 'import.md', contentBase64: 'aGVsbG8=', kind: 'manual', sourceId: 'source-1', outcome: 'helped', title: 'rule title', text: 'rule text', recall: { positions: ['task-before'], text: 'recall text' }, decision: 'activate', items: [{ nodeId: 'node-1', expectedRevision: 7, revHash: 'c'.repeat(64) }] });
 const EXPECTED_ACTIONS = Object.freeze([
   { action: 'memory.promote', title: 'Promote memory', group: 'inbox', uiSwitch: 'ui.inbox', required: ['nodeId', 'expectedRevision', 'reviewer'] },
   { action: 'memory.reject', title: 'Reject memory', group: 'inbox', uiSwitch: 'ui.inbox', required: ['nodeId', 'expectedRevision', 'reviewer'] },
@@ -56,13 +56,18 @@ const EXPECTED_ACTIONS = Object.freeze([
   { action: 'rule.capture', title: 'Capture rule draft', group: 'inbox', uiSwitch: 'ui.inbox', required: ['title', 'text', 'recall'] },
   { action: 'controls.setEnabled', title: 'Set feature switch', group: 'controls', uiSwitch: 'ui.controls', required: ['id', 'enabled'] },
   { action: 'controls.clearOverride', title: 'Clear feature override', group: 'controls', uiSwitch: 'ui.controls', required: ['id'] },
+  { action: 'skill.reviewBatch', title: 'Review skills in batch', group: 'skill-manager', uiSwitch: 'ui.skill-manager', required: ['decision', 'items', 'reviewer'] },
 ]);
+// The generic one-call-per-action matrices below cover the 21 pre-existing actions; skill.reviewBatch has its own matrices in this file and in m72-b2-skill-review-batch.test.js.
+const NON_BATCH_ACTIONS = Object.freeze(EXPECTED_ACTIONS.filter((definition) => definition.action !== 'skill.reviewBatch'));
 
 const cErr = (code) => (error) => error instanceof CommandApiError && error.code === code;
 const RULE_TRUSTED_CONTEXT = Object.freeze({ actor: 'ui:inbox' });
+const BATCH_TRUSTED_CONTEXT = Object.freeze({ actor: 'ui:skill-manager', reason: 'ui:skill.reviewBatch' });
 // Generic matrices exercise every action; rule.activate always needs a server-issued context.
 function runCommand(api, action, input, context = undefined) {
-  return api.execute(action, input, context === undefined && (action === 'rule.activate' || action === 'rule.capture') ? RULE_TRUSTED_CONTEXT : context);
+  if (context === undefined) { if (action === 'rule.activate' || action === 'rule.capture') return api.execute(action, input, RULE_TRUSTED_CONTEXT); if (action === 'skill.reviewBatch') return api.execute(action, input, BATCH_TRUSTED_CONTEXT); }
+  return api.execute(action, input, context);
 }
 function validInput(definition) { const input = {}; for (const key of definition.required) input[key] = REQUIRED_VALUES[key]; return input; }
 
@@ -164,11 +169,11 @@ const DOMAIN_TABLES = ['gam_nodes', 'gam_node_revisions', 'gam_edges', 'gam_outb
 const tableCounts = (store) => Object.fromEntries(DOMAIN_TABLES.map((table) => [table, store.get('SELECT count(*) AS n FROM ' + table).n]));
 const deltas = (before, after) => Object.fromEntries(DOMAIN_TABLES.filter((table) => before[table] !== after[table]).map((table) => [table, after[table] - before[table]]));
 
-test('action catalogue is exact, frozen and copied: 21 rows match the documented matrix and caller mutations never reach internals', () => {
+test('action catalogue is exact, frozen and copied: 22 rows match the documented matrix and caller mutations never reach internals', () => {
   const { api } = makeApi();
   const actions = api.listActions();
   assert.deepEqual(actions, EXPECTED_ACTIONS);
-  assert.equal(actions.length, 21);
+  assert.equal(actions.length, 22);
   for (const definition of actions) {
     assert.deepEqual(Object.keys(definition).sort(), ['action', 'group', 'required', 'title', 'uiSwitch']);
     assert.equal(Object.isFrozen(definition), true, definition.action + ' descriptor frozen');
@@ -201,7 +206,7 @@ test('action catalogue is exact, frozen and copied: 21 rows match the documented
   assert.deepEqual(api.listActions(), EXPECTED_ACTIONS);
 });
 
-test('all 21 commands reach the real packs/hub, return their result unchanged and transition real state; extra fields reach the domain', async (t) => {
+test('all 22 commands reach the real packs/hub, return their result unchanged and transition real state; extra fields reach the domain', async (t) => {
   const b = await boot(t);
   // --- memory ---
   const mp = b.memory.capture({ text: 'promote through command', title: 'promote' });
@@ -259,6 +264,17 @@ test('all 21 commands reach the real packs/hub, return their result unchanged an
   const imported = runCommand(b.command, 'skill.import', { filename: 'imported.md', contentBase64: Buffer.from(importMd, 'utf8').toString('base64') }, { actor: 'ui:skill-manager' });
   assert.equal(imported.node.state, 'draft'); assert.equal(imported.node.data.name, 'Imported via command'); assert.deepEqual(imported.warnings, []);
   assert.equal(b.skill.get(imported.node.id).state, 'draft'); assert.equal(b.skill.history(imported.node.id)[0].actor, 'skill-import');
+
+  // --- skill.reviewBatch: per-item binding through the real SkillPack static gate, partial failure is honest ---
+  const batchA = b.skill.draft({ name: 'Adversarial Batch A', description: 'batch a', body: '## Steps\nOne.' });
+  const batchB = b.skill.draft({ name: 'Adversarial Batch B', description: 'batch b', body: '## Steps\nTwo.' });
+  const batchOutcome = runCommand(b.command, 'skill.reviewBatch', { decision: 'activate', reviewer: 'frank', items: [{ nodeId: batchA.id, expectedRevision: 1, revHash: batchA.data.revHash }, { nodeId: batchB.id, expectedRevision: 1, revHash: 'd'.repeat(64) }] }, { actor: 'ui:skill-manager', reason: 'ui:skill.reviewBatch' });
+  assert.equal(batchOutcome.ok, false); assert.equal(batchOutcome.partial, true); assert.deepEqual(batchOutcome.summary, { requested: 2, succeeded: 1, failed: 1 });
+  assert.equal(batchOutcome.results[0].ok, true); assert.equal(batchOutcome.results[0].state, 'active'); assert.equal(batchOutcome.results[0].revision, 2);
+  assert.equal(batchOutcome.results[1].ok, false); assert.equal(batchOutcome.results[1].code, 'SKILL_BATCH_REVHASH_MISMATCH');
+  assert.equal(b.skill.get(batchA.id).state, 'active'); assert.equal(b.skill.get(batchB.id).state, 'draft');
+  assert.equal(b.governance.listReviews({ nodeId: batchA.id }).length, 1); assert.equal(b.governance.listReviews({ nodeId: batchB.id }).length, 0);
+  assert.equal(b.graph.listRevisions(batchA.id).at(-1).actor, 'ui:skill-manager'); assert.equal(b.graph.listRevisions(batchA.id).at(-1).reason, 'ui:skill.reviewBatch');
 
   // --- rule: activation records the human review through rule-pack; retirement uses the rule lifecycle ---
   const ruleDraft = b.rule.capture({ title: '回答格式', text: '用户明确要求：所有回答先给结论。', recall: { positions: ['task-before'], text: '回答前检查格式规则' } });
@@ -376,9 +392,9 @@ test('domain preconditions keep their original error type/code/details; a disabl
   runCommand(b.command, 'controls.clearOverride', { id: 'skill.activate' });
 });
 
-test('required-field matrix over all 21 actions: every required field is an own, defined field, checked before any delegate call', () => {
+test('required-field matrix over the 21 pre-existing actions plus explicit skill.reviewBatch required fields: every required field is an own, defined field, checked before any delegate call', () => {
   const { api, spies, hub, delegateCalls } = makeApi({ missingMode: 'undefined' });
-  for (const definition of api.listActions()) {
+  for (const definition of NON_BATCH_ACTIONS) {
     const base = validInput(definition);
     assert.deepEqual(Object.keys(base).sort(), [...definition.required].sort());
     for (const field of definition.required) {
@@ -409,7 +425,7 @@ test('required-field matrix over all 21 actions: every required field is an own,
   // non-plain inputs are rejected for every action, before any delegate call
   class NotPlain { constructor() { Object.assign(this, validInput(EXPECTED_ACTIONS[0])); } }
   const badInputs = [null, [], 'text', 1, true, Symbol('x'), () => ({}), new Date(), /re/, new Map(), new Set(), new NotPlain(), Object.create({ nodeId: 'x' })];
-  for (const definition of api.listActions()) {
+  for (const definition of NON_BATCH_ACTIONS) {
     const before = delegateCalls();
     for (const bad of badInputs) assert.throws(() => runCommand(api, definition.action, bad), cErr('COMMAND_INVALID'), definition.action + ' non-plain input');
     assert.equal(delegateCalls(), before, definition.action + ' non-plain inputs never delegate');
@@ -435,7 +451,7 @@ test('input getters are read exactly once per own enumerable field (required and
     }
     return { input, reads, getters, expected };
   };
-  for (const definition of api.listActions()) {
+  for (const definition of NON_BATCH_ACTIONS) {
     const isControls = definition.action.startsWith('controls.');
     const strictExtra = isControls || definition.action === 'skill.import';
     const withExtraKeys = [...definition.required, 'extraField'];
@@ -491,7 +507,7 @@ test('input getters are read exactly once per own enumerable field (required and
 });
 
 test('UI gate matrix (stub hub): master ui.shell first, then the action switch, before any input validation; unrelated or unregistered switches never block', () => {
-  for (const definition of EXPECTED_ACTIONS.slice()) {
+  for (const definition of NON_BATCH_ACTIONS) {
     // all UI switches registered and on -> delegate
     let env = makeApi({ registered: allUiOn() });
     const baseline = env.delegateCalls();
@@ -714,7 +730,7 @@ test('controls return refreshed descriptors, really change the hub (override sem
 test('arbitrary thrown values from packs, hub, getters and the gate are rethrown by identity; CommandApiError/CommandApi guards and plugin surface are exact', async (t) => {
   const sentinels = [new RangeError('boom'), { custom: true }, 'string-throw', 0, null];
   const caught = (fn) => { try { fn(); } catch (error) { return { threw: true, error }; } return { threw: false }; };
-  for (const definition of EXPECTED_ACTIONS.slice()) {
+  for (const definition of NON_BATCH_ACTIONS) {
     for (const sentinel of sentinels) {
       const spies = makeSpies();
       const hub = makeHub({ registered: {} });
@@ -843,4 +859,55 @@ test('no extra command audit: a successful command writes exactly the same rows 
     assert.throws(attempt, (error) => error instanceof CommandApiError);
   }
   assert.deepEqual(tableCounts(b.store), beforeBlocked, 'blocked/invalid commands wrote no rows');
+  // skill.reviewBatch adversarial boundary: trusted context, strict shape, switch gate and no delegation on structural errors.
+  {
+  const spies = makeSpies();
+  const env = makeApi({ registered: allUiOn(), spies });
+  const base = validInput(EXPECTED_ACTIONS.find((definition) => definition.action === 'skill.reviewBatch'));
+  for (const context of [undefined, null, {}, { actor: '' }, { actor: '   ' }, { actor: 7 }, { actor: 'x', extra: 1 }, { actor: 'x', reason: '' }]) {
+    assert.throws(() => env.api.execute('skill.reviewBatch', base, context), cErr('COMMAND_REVIEW_BATCH_CONTEXT_REQUIRED'), 'context ' + JSON.stringify(context));
+  }
+  assert.equal(env.delegateCalls(), 0, 'context failures never reach any pack or hub write');
+  const calls = [];
+  const fake = (id) => ({ id, typeId: 'skill.entry', schemaVersion: 1, state: 'draft', revision: 7, data: { revHash: 'c'.repeat(64) } });
+  const skillPack = {
+    draft() {}, importDraft() {}, deprecate() {}, restore() {}, revise() {},
+    activate(input) { calls.push(['activate', input]); return { ...fake(input.nodeId), state: 'active', revision: 8 }; },
+    retire(input) { calls.push(['retire', input]); return { ...fake(input.nodeId), state: 'retired', revision: 8 }; },
+    reviseTags(input) { calls.push(['reviseTags', input]); return { ...fake(input.nodeId), revision: 8 }; },
+    get(id) { calls.push(['get', id]); return fake(id); },
+  };
+  const api = new CommandApi({ memoryPack: spies.memoryPack, experiencePack: spies.experiencePack, skillPack, rulePack: spies.rulePack, switches: makeHub({ registered: allUiOn() }) });
+  const ok = api.execute('skill.reviewBatch', { ...base, actor: 'browser-evil', reason: 'business reason' }, { actor: 'trusted:actor', reason: 'trusted:reason' });
+  assert.equal(ok.ok, true); assert.equal(ok.partial, false); assert.deepEqual(ok.summary, { requested: 1, succeeded: 1, failed: 0 });
+  assert.deepEqual(ok.results, [{ index: 0, nodeId: 'node-1', ok: true, action: 'activate', state: 'active', revision: 8, revHash: 'c'.repeat(64), reviewer: 'alice' }]);
+  assert.equal(calls.length, 2); assert.deepEqual(calls[0], ['get', 'node-1']);
+  assert.equal(calls[1][1].actor, 'trusted:actor', 'browser actor is dropped, trusted context actor wins');
+  assert.equal(calls[1][1].reason, 'trusted:reason', 'the trusted context reason wins for activate; browser/business reason never becomes channel attribution');
+  assert.equal(Object.hasOwn(calls[1][1], 'extra'), false, 'reviewBatch is strict: extra input fields never reach the domain');
+  const before = calls.length;
+  const item = { nodeId: 'node-1', expectedRevision: 7, revHash: 'c'.repeat(64) };
+  for (const bad of [
+    { ...base, extra: 1 }, { ...base, decision: 'delete' }, { ...base, reviewer: '   ' }, { ...base, reviewer: 7 },
+    { ...base, items: [] }, { ...base, items: 'x' }, { ...base, items: Array.from({ length: 101 }, (_, i) => ({ ...item, nodeId: 'n-' + i })) },
+    { ...base, items: [{ ...item, extra: 1 }] }, { ...base, items: [{ nodeId: 'n', expectedRevision: 7 }] }, { ...base, items: [{ ...item, revHash: 'C'.repeat(64) }] },
+    { ...base, items: [{ ...item, expectedRevision: 0 }] }, { ...base, items: [{ ...item, expectedRevision: 1.5 }] }, { ...base, items: [item, item] },
+    { ...base, tags: ['x'] }, { ...base, decision: 'retire', reason: '   ' }, { ...base, decision: 'retire', tags: ['x'], reason: 'r' },
+    { ...base, decision: 'label' }, { ...base, decision: 'label', tags: 'x' }, { ...base, decision: 'label', tags: Array.from({ length: 17 }, (_, i) => 't' + i) },
+    { ...base, decision: 'label', tags: ['x'.repeat(41)] }, { ...base, decision: 'label', tags: [''] }, { ...base, decision: 'label', tags: [7] },
+    { ...base, items: [Object.assign(Object.create({ nodeId: 'x' }), item)] },
+  ]) assert.throws(() => api.execute('skill.reviewBatch', bad, { actor: 'trusted:actor' }), cErr('COMMAND_INVALID'), JSON.stringify(bad).slice(0, 120));
+  assert.equal(calls.length, before, 'COMMAND_INVALID never delegates an item');
+  // switch gate: own workbench switch off blocks the whole batch before any getter read or domain call
+  const gated = makeApi({ registered: allUiOn({ 'ui.skill-manager': false }), spies });
+  const bomb = makeBomb();
+  let error = null; try { gated.api.execute('skill.reviewBatch', bomb.bomb, { actor: 'trusted:actor' }); } catch (caught) { error = caught; }
+  assert.ok(error instanceof CommandApiError && error.code === 'COMMAND_FEATURE_DISABLED');
+  assert.deepEqual(error.details, { action: 'skill.reviewBatch', switchId: 'ui.skill-manager' });
+  assert.equal(bomb.reads.count, 0); assert.equal(gated.delegateCalls(), 0);
+  // non-plain inputs are rejected before context or delegate
+  for (const bad of [null, [], 'text', 1]) assert.throws(() => api.execute('skill.reviewBatch', bad, { actor: 'trusted:actor' }), cErr('COMMAND_INVALID'));
+  assert.equal(calls.length, before);
+  }
 });
+

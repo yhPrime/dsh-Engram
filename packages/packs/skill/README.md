@@ -53,6 +53,13 @@ const active = skill.activate({ nodeId: draft.id, expectedRevision: draft.revisi
 - 第一关先做纯内存静态门（structure/resources/security 全 pass、execution 恒为 not-run，不执行脚本）再做业务 rubric：whenToUse、正文长度、至少两步、验证段、无私密路径/会话 UUID/密钥/一次性预算。第二关用本地 embedding 对 live draft/active/deprecated 做语义去重：exact canonical 或高分 duplicate、灰带只标可能同题、embedding 不可用保守 `semantic-unavailable`。第三关只接受 governance `skill.execution` 原始记录：host-tool-observer 的成功 exitCode 0 执行或 user 明确确认；脚本技能还必须另有 sandboxed 执行记录。模型自述、计划、非成功记录不算；有效证据以 supports 关联新 draft，不改节点正文或证据计数。
 - 写入是原子的：通过后只创建 `draft`（不调用 activate）并回指证据；证据写入失败会回滚节点并删除新 content 版本。旧 20 条 draft 不自动重评、不补造证据。
 
+## M7.2b2 activate 静态门与 reviseTags
+
+- `activate` 在 `#assertState([draft])` 之后、`#verifyAll` 与 `recordReview` 之前调用既有只读静态门 `assessSkillGate`；仅 structure/resources/security 全 pass（execution 恒 `not-run`，不执行技能脚本，不引入质量/证据门槛）才继续。未通过抛 `SkillPackError('SKILL_GATE_FAILED', ...)`，同一事务零 review、零 revision、状态仍 draft，且不吞成 `SKILL_INVALID`；修订（revise）修好后重试可过。
+- 新公开方法 `reviseTags({nodeId, expectedRevision, tags, actor?, reason?})`（契约第 15 项，SKILL_PACK_CONTRACT 1.3.0）：仅 `skill.draft` 开启且节点为 draft；tags 为 ≤16 条、每条 1..40 字符的非空字符串数组（允许 `[]` 清空）；只通过 `gate.submit({kind:'node.revise'})` 改 `data.tags`，name/description/whenToUse/files/revHash 与内容字节不变，state 不变，revision +1，不写 approve review。
+- 静态门结构校验以 `data.tags` 为权威：`reviseTags` 只改 `data.tags` 不重写 `SKILL.md`，因此 frontmatter 与 `data.tags` 的标签级差异不阻断激活（required 字段、name/description/whenToUse/开关字段、resources 与 security 仍严格校验）。被 label 改过标签的 draft 可直接 `activate`。
+- 不新增开关（仍 9 项）；不执行技能脚本；旧 draft 不自动重评、不自动退役、不自动加标签。
+
 ## 安全提示
 
 只启用你信任来源的技能。外部技能为只读输入；启用前阅读其正文和脚本，不要通过技能传递密钥或不必要的个人资料。存储与读取默认仅在本机 `dataRoot`。

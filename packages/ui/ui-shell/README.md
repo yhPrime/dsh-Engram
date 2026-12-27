@@ -57,6 +57,10 @@ Other workbenches (knowledge tree/inbox/skills/runtime/controls) render through 
 These functions do not start a server, install a profile or mount into DSH. Canvas drawing requires the star-map renderer bound by the host adapter.
 
 
+## M7.2b2 skill manager aging hints (read-only)
+
+`renderSkillManager(dto)` optionally renders read-only aging hints when the DTO carries them: `data-skill-age-days` on an item's `ageDays` and `data-skill-stale-advice` (plus `data-skill-stale-threshold`/`data-skill-stale-days`) for a `staleAdvice` object, with the text "Draft age N days" / "Retire suggested (advice only)". No button or command is added and no styling is rewritten: old DTOs without these fields keep the previous output unchanged, and active/deprecated/retired items never show advice.
+
 ## M7.2a2 shared rule form contract
 
 `renderRuleForm(rule, options)` exposes the shared functional rule form (no visual redesign): title, full text, four fixed recall positions (session-assembly, task-before, topic-hit, this-session), recall text, optional scope/environment/conditional/validity, read-only derived tier, read-only proposedRecall marked as a suggestion only, and save/confirm hooks. Missing recall, missing reviewer, unresolved conflicts or disabled capabilities disable confirmation. `renderControls` remains switches-only; the detailed layout belongs to m8.

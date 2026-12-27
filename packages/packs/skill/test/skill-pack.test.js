@@ -32,7 +32,7 @@ function err(code) { return (error) => error instanceof SkillPackError && error.
 const BASE = { name: 'Temp discipline', description: 'Close handles before deleting temp files', whenToUse: 'When running tests on Windows', tags: ['testing', 'windows'], userInvocable: true, body: 'Close handles, then remove temp directories.', scripts: [{ path: 'scripts/check.mjs', content: 'export const checked = true;\n' }] };
 function fileAt(root, node, name = 'SKILL.md') { return path.join(root, 'content', 'skills', node.id, node.data.revHash, ...name.split('/')); }
 
-test('skill pack registers type, nine switches, 14 frozen methods and idempotent definition', async (t) => {
+test('skill pack registers type, nine switches, 15 frozen methods and idempotent definition', async (t) => {
   const { pack, schemas, switches } = await boot(t);
   for (const method of SKILL_PACK_METHODS) assert.equal(typeof pack[method], 'function', 'SkillPack.' + method);
   assert.equal(schemas.require(SKILL_TYPE_ID, 1).initialState, 'draft');
@@ -100,6 +100,13 @@ test('activate requires explicit reviewer and records review; deprecate, retire,
   node = pack.activate({ nodeId: node.id, expectedRevision: node.revision, reviewer: 'bob' });
   assert.equal(node.state, 'active');
   assert.throws(() => pack.activate({ nodeId: node.id, expectedRevision: node.revision, reviewer: 'bob' }), err('SKILL_STATE_INVALID'));
+  // M7.2b2: draft-only reviseTags rewrites only data.tags (revHash/files/state unchanged, no review), rejects bad tags and non-draft states.
+  const tagNode = pack.draft({ ...BASE, name: 'Tag rewrite', tags: ['old'] });
+  const tagged = pack.reviseTags({ nodeId: tagNode.id, expectedRevision: 1, tags: ['new', 'needs-rewrite'] });
+  assert.equal(tagged.state, 'draft'); assert.equal(tagged.revision, 2); assert.deepEqual(tagged.data.tags, ['new', 'needs-rewrite']); assert.equal(tagged.data.revHash, tagNode.data.revHash);
+  assert.equal(governance.listReviews({ nodeId: tagNode.id }).length, 0);
+  assert.throws(() => pack.reviseTags({ nodeId: tagNode.id, expectedRevision: 2, tags: [''] }), err('SKILL_INVALID'));
+  assert.throws(() => pack.reviseTags({ nodeId: node.id, expectedRevision: node.revision, tags: ['x'] }), err('SKILL_STATE_INVALID'));
 });
 
 test('revise creates a new immutable revision, keeps old files, and edits active/deprecated back to draft', async (t) => {
@@ -135,14 +142,17 @@ test('revise creates a new immutable revision, keeps old files, and edits active
 });
 
 test('read verifies hashes, rejects manifest-external and corrupted content; activate also refuses corrupt content', async (t) => {
-  const { pack, root } = await boot(t);
+  const { pack, root, governance } = await boot(t);
   const node = pack.draft(BASE);
   assert.throws(() => pack.read({ nodeId: node.id, path: '../outside.txt' }), err('SKILL_FILE_NOT_FOUND'));
   assert.throws(() => pack.read({ nodeId: node.id, path: 'absent.txt' }), err('SKILL_FILE_NOT_FOUND'));
   fs.appendFileSync(fileAt(root, node), 'tampered');
   assert.throws(() => pack.read({ nodeId: node.id }), err('SKILL_CONTENT_CORRUPT'));
-  assert.throws(() => pack.activate({ nodeId: node.id, expectedRevision: 1, reviewer: 'alice' }), err('SKILL_CONTENT_CORRUPT'));
+  // The static gate runs before #verifyAll: tampered content fails closed as SKILL_GATE_FAILED with zero review/revision.
+  assert.throws(() => pack.activate({ nodeId: node.id, expectedRevision: 1, reviewer: 'alice' }), (error) => error.code === 'SKILL_GATE_FAILED' && Array.isArray(error.details.reasons) && error.details.reasons.includes('resources.size-mismatch'));
   assert.equal(pack.get(node.id).state, 'draft');
+  assert.equal(pack.get(node.id).revision, 1);
+  assert.equal(governance.listReviews({ nodeId: node.id }).length, 0);
 });
 
 test('feature switches block their write paths before mutation and pack off cascades', async (t) => {

@@ -68,6 +68,18 @@ test('skill-manager does not show body and renders actions with reviewer require
   assert.ok(html.includes('data-command="skill.activate"')); assert.ok(html.includes('data-requires-reviewer="true"'));
   assert.ok(html.indexOf('data-reviewer-input="true"') > html.indexOf('data-node-id="d1"'));
   assert.match(renderSkillManager({ total: 0, items: [] }), /data-empty="true"/);
+  // M7.2b2 optional read-only aging hints: legacy fixtures above stay byte-compatible; when present they render as escaped hints only.
+  const legacy = renderSkillManager(dto);
+  assert.equal(legacy.includes('data-skill-age-days'), false); assert.equal(legacy.includes('data-skill-stale-advice'), false);
+  const aged = renderSkillManager({ total: 2, items: [
+    { id: 'a30', name: 'Aged draft', description: 'old', state: 'draft', revision: 2, tags: [], files: [{ path: 'SKILL.md', size: 1 }], updatedAt: '2026-11-01T00:00:00.000Z', actions: ['activate', 'retire'], ageDays: 30, staleAdvice: { action: 'retire', reason: 'draft-stale', thresholdDays: 30, ageDays: 30 } },
+    { id: 'a0', name: 'Fresh active', description: 'new', state: 'active', revision: 3, tags: [], files: [], actions: ['retire'], ageDays: null, staleAdvice: null },
+  ] });
+  assert.ok(aged.includes('data-skill-age-days="30"')); assert.ok(aged.includes('Draft age 30 days'));
+  assert.ok(aged.includes('data-skill-stale-advice="draft-stale"')); assert.ok(aged.includes('data-skill-stale-threshold="30"')); assert.ok(aged.includes('data-skill-stale-days="30"')); assert.ok(aged.includes('Retire suggested (advice only)'));
+  assert.equal(aged.split('data-skill-stale-advice=').length - 1, 1, 'no stale advice for the active item');
+  assert.equal(aged.split('data-skill-age-days=').length - 1, 1, 'no age for the active item');
+  assert.ok(aged.includes('data-command="skill.retire"'), 'existing explicit actions are preserved'); assert.equal(/data-skill-stale-advice[^>]*data-command/.test(aged), false, 'advice is never a command');
 });
 
 test('runtime-trace tables escape values, omit payload, and controls reflects checked/enabled/override state', () => {

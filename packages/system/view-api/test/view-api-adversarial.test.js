@@ -40,7 +40,7 @@ const TREE_NODE_KEYS = ['id', 'revision', 'state', 'title'];
 const INBOX_KEYS = ['experience', 'generatedAt', 'items', 'rules', 'total'];
 const INBOX_ITEM_KEYS = ['actions', 'excerpt', 'id', 'revision', 'state', 'theme', 'themeId', 'title', 'typeId', 'updatedAt'];
 const SKILL_KEYS = ['generatedAt', 'items', 'total'];
-const SKILL_ITEM_KEYS = ['actions', 'description', 'files', 'id', 'name', 'revHash', 'revision', 'state', 'tags', 'updatedAt'];
+const SKILL_ITEM_KEYS = ['actions', 'ageDays', 'description', 'files', 'id', 'name', 'revHash', 'revision', 'staleAdvice', 'state', 'tags', 'updatedAt'];
 const SKILL_FILE_KEYS = ['path', 'role', 'sha256', 'size'];
 const TRACE_KEYS = ['generatedAt', 'outbox', 'runs', 'totals'];
 const RUN_KEYS = ['cursorAfter', 'cursorBefore', 'endedAt', 'error', 'id', 'kind', 'startedAt', 'stats', 'status'];
@@ -244,7 +244,7 @@ test('exact DTO shapes, titles, shapes, theme ids and edges for starMap/knowledg
   assert.deepEqual(keys(skill), SKILL_ITEM_KEYS);
   assert.deepEqual(skill, { id: 'skill-1', name: 'Skill One', description: 'Skill description one', state: 'draft', revision: 1,
     tags: ['ui', 'k7'], revHash: 'rev-hash-1', files: [{ path: 'SKILL.md', sha256: 'sha-1', size: 42, role: 'document' }],
-    updatedAt: '2026-12-21T00:00:00.000Z', actions: ['activate', 'revise', 'retire'] });
+    updatedAt: '2026-12-21T00:00:00.000Z', actions: ['activate', 'revise', 'retire'], ageDays: 2, staleAdvice: null });
   assert.deepEqual(keys(skill.files[0]), SKILL_FILE_KEYS);
 
   const serialized = JSON.stringify([map, tree, skills]);

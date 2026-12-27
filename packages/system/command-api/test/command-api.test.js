@@ -41,11 +41,13 @@ async function boot(t) {
 }
 function cErr(code) { return (error) => error instanceof CommandApiError && error.code === code; }
 
-test('action catalogue is complete, fresh, frozen and has the 21 UI command descriptors', async (t) => {
+test('action catalogue is complete, fresh, frozen and has the 22 UI command descriptors', async (t) => {
   const b = await boot(t);
   const actions = b.command.listActions();
-  assert.equal(actions.length, 21);
-  assert.deepEqual(actions.map((a) => a.action), ['memory.promote','memory.reject','memory.retire','experience.verify','experience.activate','experience.retire','experience.addSource','experience.attachEvidence','experience.recordOutcome','skill.draft','skill.import','skill.activate','skill.deprecate','skill.retire','skill.restore','skill.revise','rule.activate','rule.retire','rule.capture','controls.setEnabled','controls.clearOverride']);
+  assert.equal(actions.length, 22);
+  assert.deepEqual(actions.map((a) => a.action), ['memory.promote','memory.reject','memory.retire','experience.verify','experience.activate','experience.retire','experience.addSource','experience.attachEvidence','experience.recordOutcome','skill.draft','skill.import','skill.activate','skill.deprecate','skill.retire','skill.restore','skill.revise','rule.activate','rule.retire','rule.capture','controls.setEnabled','controls.clearOverride','skill.reviewBatch']);
+  const reviewBatch = actions.find((a) => a.action === 'skill.reviewBatch');
+  assert.deepEqual([reviewBatch.group, reviewBatch.uiSwitch, reviewBatch.required], ['skill-manager', 'ui.skill-manager', ['decision', 'items', 'reviewer']]);
   assert.deepEqual(new Set(actions.map((a) => a.group)), new Set(['inbox','skill-manager','controls']));
   for (const a of actions) { assert.equal(Object.isFrozen(a), true); assert.equal(Object.isFrozen(a.required), true); assert.ok(Array.isArray(a.required)); assert.ok(a.uiSwitch.startsWith('ui.')); }
   const again = b.command.listActions(); assert.notEqual(again, actions); assert.deepEqual(again, actions);
@@ -119,6 +121,21 @@ test('skill commands cover activate/deprecate/retire/restore/revise through the 
   const before = b.skill.get(draft.id);
   b.command.execute('skill.revise', { nodeId: draft.id, expectedRevision: before.revision, name: 'Command Skill v2', description: 'v2', body: '## Steps\nTwo.', tags: ['command'] });
   const after = b.skill.get(draft.id); assert.equal(after.state, 'draft'); assert.equal(after.revision, before.revision + 1); assert.equal(after.data.name, 'Command Skill v2');
+  // skill.reviewBatch real SkillPack flow: one context, per-item revisions, partial failure and zero review for failed items.
+  const a = b.skill.draft({ name: 'Batch real A', description: 'batch a', body: '## Steps\nOne.' });
+  const c = b.skill.draft({ name: 'Batch real C', description: 'batch c', body: '## Steps\nTwo.' });
+  const context = { actor: 'ui:skill-manager', reason: 'ui:skill.reviewBatch' };
+  const result = b.command.execute('skill.reviewBatch', { decision: 'activate', reviewer: 'erin', items: [{ nodeId: a.id, expectedRevision: 1, revHash: a.data.revHash }, { nodeId: c.id, expectedRevision: 99, revHash: c.data.revHash }] }, context);
+  assert.equal(result.ok, false); assert.equal(result.partial, true); assert.deepEqual(result.summary, { requested: 2, succeeded: 1, failed: 1 });
+  assert.equal(result.results[0].ok, true); assert.equal(result.results[0].state, 'active'); assert.equal(result.results[0].reviewer, 'erin'); assert.equal(result.results[0].revision, 2);
+  assert.equal(result.results[1].ok, false); assert.equal(result.results[1].code, 'SKILL_BATCH_STALE_REVISION');
+  assert.equal(b.skill.get(a.id).state, 'active'); assert.equal(b.skill.get(c.id).state, 'draft');
+  assert.equal(b.governance.listReviews({ nodeId: a.id }).length, 1); assert.equal(b.governance.listReviews({ nodeId: c.id }).length, 0);
+  assert.equal(b.graph.listRevisions(a.id).at(-1).actor, 'ui:skill-manager'); assert.equal(b.graph.listRevisions(a.id).at(-1).reason, 'ui:skill.reviewBatch');
+  const labelled = b.command.execute('skill.reviewBatch', { decision: 'label', reviewer: 'erin', tags: ['needs-rewrite'], items: [{ nodeId: c.id, expectedRevision: 1, revHash: c.data.revHash }] }, context);
+  assert.equal(labelled.ok, true); assert.deepEqual(b.skill.get(c.id).data.tags, ['needs-rewrite']); assert.equal(b.skill.get(c.id).state, 'draft'); assert.equal(b.skill.get(c.id).data.revHash, c.data.revHash); assert.equal(b.governance.listReviews({ nodeId: c.id }).length, 0);
+  const retired = b.command.execute('skill.reviewBatch', { decision: 'retire', reviewer: 'erin', reason: 'batch cleanup', items: [{ nodeId: a.id, expectedRevision: 2, revHash: a.data.revHash }] }, context);
+  assert.equal(retired.ok, true); assert.equal(b.skill.get(a.id).state, 'retired'); assert.equal(b.graph.listRevisions(a.id).at(-1).reason, 'batch cleanup');
 });
 
 test('controls commands change the hub and gates enforce both workbench and master switches before input validation', async (t) => {

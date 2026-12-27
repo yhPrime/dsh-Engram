@@ -401,6 +401,8 @@ window.__ModuleLoader__.load({
     Object.assign(messages.zh, {"inbox.tab.rules":"规则（{count}）","inbox.rules.heading":"规则","inbox.rules.empty":"暂无规则。","inbox.rules.detailUnavailable":"此草案的规则详情不可用。请刷新复核台后重新核对；摘要里的内容不能用于确认生效。","inbox.rules.pendingHint":"请在「规则」标签打开这个确切版本，对照完整正文与确认摘要。","inbox.rules.openReview":"打开规则复核","inbox.rules.digestLabel":"确认摘要","inbox.rules.conditional":"有条件规则","inbox.rules.unconditional":"无条件规则","inbox.rules.scope":"范围：{scope}","inbox.rules.environment":"环境：{environment}","inbox.rules.valid":"有效期：{from} → {until}","inbox.rules.confirmedBy":"已由 {reviewer} 于 {time} 确认（草案修订 {revision}）","inbox.rules.confirmationNone":"这条 active 规则没有可核实的用户确认记录。","inbox.rules.openConfirm":"复核并确认此版","inbox.rules.activationDisabled":"rule.review 开关关闭，不能确认生效。","inbox.rules.retirementDisabled":"rule.lifecycle 开关关闭，不能退役。","inbox.rules.retire":"退役规则","inbox.rules.cancel":"取消","inbox.rules.truncated":"仅显示 {shown} / {total} 条规则。","inbox.rules.confirm.title":"确认此版生效","inbox.rules.confirm.summary":"“{title}” · 修订 {revision} · 摘要 {digest}…","inbox.rules.confirm.consequence":"确认后，这一确切版本进入 active。此后的修改或退役仍由你操作。","inbox.rules.confirm.accept":"确认此版生效","inbox.rules.retire.title":"确认退役这条规则？","inbox.rules.retire.consequence":"退役后此规则不再生效，历史中保留这次状态变化。","inbox.rules.retire.accept":"确认退役","inbox.rules.error.stale":"此规则内容或修订已变化，本次未生效；请刷新后重新核对。","inbox.rules.error.conflict":"此版本已由另一份确认处理，本次未生效。","inbox.rules.error.required":"确认信息缺失或无效，本次未生效。","inbox.rules.error.featureOff":"所需规则功能开关已关闭，本次未生效。","inbox.rules.error.state":"此规则状态已变化，请刷新后重新核对。","inbox.rules.error.generic":"规则操作未完成（{code}）；规则状态未改变。"});
     Object.assign(messages.en, {"inbox.capture.new":"Add rule","inbox.capture.editTitle":"Edit rule draft","inbox.capture.title":"Add rule","inbox.capture.save":"Save draft","inbox.capture.saveEdit":"Save draft changes","inbox.capture.edit":"Edit recall and text","inbox.capture.proposed":"Suggestion (not a condition; not applied)","inbox.capture.noRecall":"No effective recall condition yet. Saving a rule draft does not activate it.","inbox.capture.conflicts":"Conflicts with: {ids}","inbox.capture.blocked":"Activation is blocked until the recorded conflict is resolved.","inbox.capture.ineligible":"Activation is unavailable until this draft has a valid recall condition and no unresolved conflict.","inbox.capture.duplicate":"A draft for this topic already exists ({title}). Add to it or create a separate marked draft.","inbox.capture.duplicateExisting":"Supplement the existing draft","inbox.capture.duplicateCreate":"Create separately and mark","inbox.rules.error.recall":"A valid semantic recall condition is required before activation. Nothing was activated.","inbox.rules.error.conflictUnresolved":"Resolve the conflict family before activating this rule.","inbox.rules.error.duplicate":"An open draft already exists for this topic. Choose to edit it or explicitly create another."});
     Object.assign(messages.zh, {"inbox.capture.new":"新增规则","inbox.capture.editTitle":"编辑规则草稿","inbox.capture.title":"新增规则","inbox.capture.save":"保存草稿","inbox.capture.saveEdit":"保存草稿修改","inbox.capture.edit":"编辑正文和召回条件","inbox.capture.proposed":"建议（不是条件，未生效）","inbox.capture.noRecall":"还没有有效召回条件。保存规则草稿不会使它生效。","inbox.capture.conflicts":"冲突族：{ids}","inbox.capture.blocked":"存在未裁冲突，解决前不能确认生效。","inbox.capture.ineligible":"需先填写有效召回条件并解决未裁冲突，才能确认生效。","inbox.capture.duplicate":"此主题已有草稿（{title}）。请选择补充已有，或明确另建并标记。","inbox.capture.duplicateExisting":"补充已有提案","inbox.capture.duplicateCreate":"仍另建并标记","inbox.rules.error.recall":"激活前必须填写有效的语义召回条件；本次未生效。","inbox.rules.error.conflictUnresolved":"此规则存在未裁冲突，解决前不能确认生效。","inbox.rules.error.duplicate":"此主题已有未关闭草稿，请选择补充已有或明确另建。"});
+    Object.assign(messages.en, {"studio.batch.title":"Pending review queue (batch)","studio.batch.stats":"Pending {pending} · Stale {stale}","studio.batch.selectAll":"Select all drafts","studio.batch.selectOne":"Select {name}","studio.batch.view":"View","studio.batch.age":"Draft age {days} days","studio.batch.staleHint":"Retire suggested (advice only) · {days} days ≥ {threshold} days","studio.batch.reason":"Retirement reason (required)","studio.batch.tags":"Tags (comma separated, max 16)","studio.batch.action.activate":"Approve selected","studio.batch.action.retire":"Retire selected","studio.batch.action.label":"Rewrite tags","studio.batch.confirmTitle":"Confirm batch {decision}","studio.batch.confirmLine":"{title} · rev {revision} · {revHash}","studio.batch.confirmNote":"Activation moves each draft to active. Retirement keeps content for restore. Tag rewriting only changes draft tags. Nothing is applied before you confirm.","studio.batch.confirm":"Confirm","studio.batch.cancel":"Cancel","studio.batch.running":"Batch review is running…","studio.batch.resultTitle":"{decision}: {succeeded} succeeded · {failed} failed","studio.batch.resultItemOk":"{title} · succeeded","studio.batch.resultItemFailed":"{title} · failed · {code}","studio.batch.error":"Batch review did not run: {code}","studio.batch.empty":"No drafts to review.","studio.batch.disabledHint":"Select drafts, enter a reviewer and provide the required reason or tags.","studio.batch.allOk":"All requested items succeeded.","studio.batch.partial":"Partial result: some items failed and stay selected.","studio.batch.failed":"No item succeeded.","studio.batch.staleOnly":"Retire suggested is advice only; nothing is retired automatically."});
+    Object.assign(messages.zh, {"studio.batch.title":"待审队列（批量审）","studio.batch.stats":"待审 {pending} 条 · 超龄 {stale} 条","studio.batch.selectAll":"全选草案","studio.batch.selectOne":"选择 {name}","studio.batch.view":"查看","studio.batch.age":"草案已停留 {days} 天","studio.batch.staleHint":"建议退役（仅建议）· {days} 天 ≥ {threshold} 天","studio.batch.reason":"退役原因（必填）","studio.batch.tags":"标签（逗号分隔，最多 16 项）","studio.batch.action.activate":"批准所选","studio.batch.action.retire":"退役所选","studio.batch.action.label":"改写标签","studio.batch.confirmTitle":"确认批量{action}","studio.batch.confirmLine":"{title} · 版本 {revision} · {revHash}","studio.batch.confirmNote":"批准后进入生效中；退役后内容保留可恢复；改写标签只改待审草案标签。确认前不会应用任何变更。","studio.batch.confirm":"确认执行","studio.batch.cancel":"取消","studio.batch.running":"批量审批执行中…","studio.batch.resultTitle":"{decision}：成功 {succeeded} 条 · 失败 {failed} 条","studio.batch.resultItemOk":"{title} · 成功","studio.batch.resultItemFailed":"{title} · 失败 · {code}","studio.batch.error":"批量审批未执行：{code}","studio.batch.empty":"没有待审草案。","studio.batch.disabledHint":"请勾选草案、填写审批人并补齐必填原因或合法标签。","studio.batch.allOk":"全部请求条目已成功。","studio.batch.partial":"部分成功：失败条目保留勾选，可重试。","studio.batch.failed":"没有任何条目成功。","studio.batch.staleOnly":"“建议退役”只是提示，不会自动退役。"});
     let localeRuntime = null;
     const fallback = (key, params) => interpolate(Object.prototype.hasOwnProperty.call(messages.en, key) ? messages.en[key] : key, params);
     let tr = fallback;
@@ -3320,6 +3322,13 @@ window.__ModuleLoader__.load({
       const importNoticeState = useState(''); const importNotice = importNoticeState[0]; const setImportNotice = importNoticeState[1];
       const importDiscardState = useState(false); const importDiscard = importDiscardState[0]; const setImportDiscard = importDiscardState[1];
       const importDialogRef = useRef(null); const importTriggerRef = useRef(null); const importKeyHandlerRef = useRef(null); const importFileLoadRef = useRef(0);
+      const batchSelectedState = useState([]); const batchSelected = batchSelectedState[0]; const setBatchSelected = batchSelectedState[1];
+      const batchReasonState = useState(''); const batchReason = batchReasonState[0]; const setBatchReason = batchReasonState[1];
+      const batchTagsState = useState(''); const batchTags = batchTagsState[0]; const setBatchTags = batchTagsState[1];
+      const batchConfirmState = useState(null); const batchConfirm = batchConfirmState[0]; const setBatchConfirm = batchConfirmState[1];
+      const batchResultState = useState(null); const batchResult = batchResultState[0]; const setBatchResult = batchResultState[1];
+      const batchBusyState = useState(false); const batchBusy = batchBusyState[0]; const setBatchBusy = batchBusyState[1];
+      const batchLockRef = useRef(false);
       const stamp = data.generatedAt || '';
       const counts = { drafts: items.filter((i) => i.state === 'draft').length, active: items.filter((i) => i.state === 'active').length, deprecated: items.filter((i) => i.state === 'deprecated').length, retired: items.filter((i) => i.state === 'retired').length, external: extEntries.length };
       const order = (a, b) => String(b.updatedAt ?? '').localeCompare(String(a.updatedAt ?? '')) || String(a.id).localeCompare(String(b.id));
@@ -3337,6 +3346,15 @@ window.__ModuleLoader__.load({
       const bodyText = current && typeof current.body === 'string' ? current.body : null;
       const bodyReady = !!current && !bodyError && bodyText !== null && bodyText.trim().length > 0;
       const trimmedReviewer = String(reviewer || '').trim();
+      const draftRows = items.filter((item) => item.state === 'draft');
+      const staleDraftCount = draftRows.filter((item) => item.staleAdvice && typeof item.staleAdvice === 'object').length;
+      const batchSelectedIds = batchSelected.filter((id) => draftRows.some((item) => item.id === id));
+      const batchTagsList = batchTags.split(',').map((value) => value.trim()).filter(Boolean);
+      const batchTagsValid = batchTags.trim().length > 0 && batchTagsList.length <= 16 && batchTagsList.every((tag) => [...tag].length <= 40);
+      const batchReasonValid = batchReason.trim().length > 0;
+      const batchReadonly = data.readonly === true || !!(data.capabilities && data.capabilities.readOnly === true);
+      const batchLocked = !!busy || batchBusy || batchReadonly;
+      const batchCan = (decision) => batchSelectedIds.length > 0 && trimmedReviewer.length > 0 && !batchLocked && (decision !== 'retire' || batchReasonValid) && (decision !== 'label' || batchTagsValid);
       const currentFiles = current && Array.isArray(current.files) ? current.files : [];
       const fileEntries = currentFiles.map((entry) => ({ ...entry, role: entry.role || skillFileRoleOf(entry.path) }));
       const activeFilePath = selectedFile && fileEntries.some((entry) => entry.path === selectedFile) ? selectedFile : (fileEntries[0] ? fileEntries[0].path : 'SKILL.md');
@@ -3393,6 +3411,45 @@ window.__ModuleLoader__.load({
         if (verb === 'activate') { const result = await onCommand('skill.activate', { nodeId: selected.id, expectedRevision: current.revision, reviewer: trimmedReviewer }); if (result) followNode(selected.id, result, 'active'); return afterCommand(result); }
         if (verb === 'restore') { const result = await onCommand('skill.restore', { nodeId: selected.id, expectedRevision: current.revision }); if (result) followNode(selected.id, result, 'draft'); return afterCommand(result); }
         return false;
+      };
+      const toggleBatch = (id, checked) => { if (batchLocked) return; setBatchSelected(checked ? Array.from(new Set([...batchSelectedIds, id])) : batchSelectedIds.filter((value) => value !== id)); setBatchConfirm(null); setBatchResult(null); };
+      const toggleBatchAll = (checked) => { if (batchLocked) return; setBatchSelected(checked ? draftRows.map((item) => item.id) : []); setBatchConfirm(null); setBatchResult(null); };
+      const buildBatchInput = (decision) => {
+        const wantedIds = new Set(batchSelectedIds);
+        const chosen = draftRows.filter((item) => wantedIds.has(item.id)).map((item) => ({ nodeId: item.id, expectedRevision: item.revision, revHash: item.revHash }));
+        const input = { decision, reviewer: trimmedReviewer, items: chosen };
+        if (decision === 'retire') input.reason = batchReason.trim();
+        else if (decision === 'label') { input.tags = batchTagsList; if (batchReason.trim().length > 0) input.reason = batchReason.trim(); }
+        return input;
+      };
+      const openBatchConfirm = (decision) => {
+        if (!batchCan(decision)) return;
+        const input = buildBatchInput(decision);
+        const titleFor = (id) => { const row = draftRows.find((item) => item.id === id); return row && typeof row.name === 'string' && row.name.length > 0 ? row.name : id; };
+        setBatchResult(null);
+        setBatchConfirm({ decision, input, items: input.items.map((entry) => ({ nodeId: entry.nodeId, title: titleFor(entry.nodeId), expectedRevision: entry.expectedRevision, revHash: entry.revHash })), reviewer: input.reviewer, reason: input.reason, tags: input.tags });
+      };
+      const cancelBatchConfirm = () => { if (batchLockRef.current) return; setBatchConfirm(null); };
+      const confirmBatch = async () => {
+        if (!batchConfirm || batchLockRef.current) return;
+        batchLockRef.current = true; setBatchBusy(true); setBatchResult(null);
+        const pending = batchConfirm; const decision = pending.decision;
+        try {
+          const outcome = await onCommand('skill.reviewBatch', pending.input, { detailed: true });
+          if (outcome && outcome.ok === true && outcome.result && typeof outcome.result === 'object' && Array.isArray(outcome.result.results)) {
+            const result = outcome.result;
+            const okIds = result.results.filter((entry) => entry && entry.ok === true).map((entry) => entry.nodeId);
+            setBatchSelected((currentSelection) => (Array.isArray(currentSelection) ? currentSelection : []).filter((id) => !okIds.includes(id)));
+            setBatchResult({ decision, ok: result.ok === true, partial: result.partial === true, summary: result.summary && typeof result.summary === 'object' ? result.summary : null, results: result.results, error: null });
+          } else {
+            const failure = outcome && outcome.error ? outcome.error : {};
+            setBatchResult({ decision, ok: false, partial: false, summary: null, results: [], error: { code: failure.code || null, message: failure.message || '' } });
+          }
+        } catch (error) {
+          setBatchResult({ decision, ok: false, partial: false, summary: null, results: [], error: { code: error && error.code ? String(error.code) : null, message: String(error && error.message || error) } });
+        } finally {
+          setBatchConfirm(null); batchLockRef.current = false; setBatchBusy(false);
+        }
       };
       const extRootIndexOf = (entry) => Number.isInteger(entry.rootIndex) ? entry.rootIndex : (Number(String(entry.id).split(':')[0]) || 0);
       const extRootChip = (entry) => { const index = extRootIndexOf(entry); return tr('studio.external.rootChip', { index, priority: tr('studio.external.priority.' + (index === 0 ? 'highest' : 'lower')) }); };
@@ -3647,6 +3704,48 @@ window.__ModuleLoader__.load({
       const extSwitchNote = mode === 'external' && (!capabilities.external || !capabilities.externalOverlay || !capabilities.externalFork) ? h('div', { className: 'ew-notice', 'data-engram-external-switch-note': '' }, !capabilities.external ? tr('studio.external.switchOff') : [!capabilities.externalOverlay ? tr('studio.external.overlayOff') : '', !capabilities.externalFork ? tr('studio.external.forkOff') : ''].filter(Boolean).join(' ')) : null;
       const warningsUI = importWarnings.length > 0 ? h('div', { className: 'ew-notice', role: 'status', 'data-engram-import-warnings': '' }, h('strong', null, tr('studio.import.warnings')), h('ul', { className: 'ew-diag-list' }, ...importWarnings.map((warning, index) => h('li', { key: 'iw:' + index, 'data-engram-import-warning': warning.code || '' }, String(warning.code || '') + (warning.field ? ' · ' + warning.field : '') + (Array.isArray(warning.sameNameIds) && warning.sameNameIds.length ? ' · ' + warning.sameNameIds.join(', ') : '') + ' — ' + String(warning.message || '')))), h('button', { type: 'button', className: 'ew-btn ew-btn-quiet', 'data-engram-import-warnings-dismiss': '', onClick: () => setImportWarnings([]) }, tr('studio.import.dismiss'))) : null;
       const noticeUI = importNotice ? h('div', { className: 'ew-notice', role: 'status', 'aria-live': 'polite', 'data-engram-import-notice': '' }, importNotice) : null;
+      const batchConfirmUI = batchConfirm ? h('div', { className: 'ew-alert', role: 'alert', 'data-engram-skill-batch-confirm': batchConfirm.decision, 'data-engram-skill-batch-confirm-count': String(batchConfirm.items.length), style: { marginTop: '8px', display: 'block' } },
+        h('strong', null, tr('studio.batch.confirmTitle', { action: tr('studio.batch.action.' + batchConfirm.decision) })),
+        h('ul', { className: 'ew-diag-list' }, ...batchConfirm.items.map((entry) => h('li', { key: 'bc:' + entry.nodeId, 'data-engram-skill-batch-confirm-item': entry.nodeId, 'data-revision': String(entry.expectedRevision), 'data-revhash': entry.revHash }, tr('studio.batch.confirmLine', { title: entry.title, revision: entry.expectedRevision, revHash: entry.revHash })))),
+        h('div', { className: 'ew-subtle' }, tr('studio.batch.confirmNote')),
+        h('div', { className: 'ew-form-actions' },
+          h('button', { type: 'button', className: 'ew-btn ew-btn-primary', 'data-engram-skill-batch-confirm-yes': batchConfirm.decision, disabled: batchLocked, onClick: confirmBatch }, tr('studio.batch.confirm')),
+          h('button', { type: 'button', className: 'ew-btn ew-btn-quiet', 'data-engram-skill-batch-confirm-cancel': '', disabled: batchBusy, onClick: cancelBatchConfirm }, tr('studio.batch.cancel')))) : null;
+      const batchResultUI = batchResult ? (() => {
+        const titleFor = (id) => { const row = items.find((entry) => entry.id === id); return row && typeof row.name === 'string' && row.name.length > 0 ? row.name : id; };
+        if (batchResult.error) return h('div', { className: 'ew-alert', role: 'alert', 'data-engram-skill-batch-result': batchResult.decision, 'data-engram-skill-batch-result-ok': 'false', 'data-engram-skill-batch-error': batchResult.error.code || 'SKILL_REVIEW_BATCH_FAILED' }, tr('studio.batch.error', { code: batchResult.error.code || tr('common.unknown') }) + (batchResult.error.message ? ' — ' + batchResult.error.message : ''));
+        const summary = batchResult.summary || { requested: batchResult.results.length, succeeded: batchResult.results.filter((entry) => entry.ok === true).length, failed: batchResult.results.filter((entry) => entry.ok !== true).length };
+        const failedCount = Number(summary.failed) || 0;
+        const statusKey = batchResult.ok === true ? 'studio.batch.allOk' : (batchResult.partial === true ? 'studio.batch.partial' : 'studio.batch.failed');
+        return h('div', { className: 'ew-alert', role: 'status', 'data-engram-skill-batch-result': batchResult.decision, 'data-engram-skill-batch-result-ok': batchResult.ok === true ? 'true' : 'false', 'data-engram-skill-batch-result-partial': batchResult.partial === true ? 'true' : 'false', 'data-engram-skill-batch-succeeded': String(summary.succeeded ?? 0), 'data-engram-skill-batch-failed': String(failedCount) },
+          h('strong', { 'data-engram-skill-batch-result-summary': '' }, tr('studio.batch.resultTitle', { decision: batchResult.decision, succeeded: summary.succeeded ?? 0, failed: failedCount }) + ' · ' + tr(statusKey)),
+          h('ul', { className: 'ew-diag-list' }, ...batchResult.results.map((entry) => h('li', { key: 'br:' + entry.index + ':' + entry.nodeId, 'data-engram-skill-batch-result-item': entry.nodeId, 'data-ok': entry.ok === true ? 'true' : 'false', 'data-code': entry.ok === true ? '' : String(entry.code || '') }, entry.ok === true ? tr('studio.batch.resultItemOk', { title: titleFor(entry.nodeId) }) : tr('studio.batch.resultItemFailed', { title: titleFor(entry.nodeId), code: String(entry.code || 'SKILL_BATCH_FAILED') + (entry.message ? ' — ' + entry.message : '') })))));
+      })() : null;
+      const batchUI = h('section', { className: 'ew-notice', 'data-engram-skill-batch': '1', 'data-engram-skill-batch-pending': String(draftRows.length), 'data-engram-skill-batch-stale': String(staleDraftCount), 'data-engram-skill-batch-busy': batchLocked ? 'true' : 'false', 'data-engram-skill-batch-readonly': batchReadonly ? 'true' : 'false', style: { marginBottom: '12px', display: 'block' } },
+        h('div', { style: { display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' } },
+          h('strong', null, tr('studio.batch.title')),
+          h('span', { 'data-engram-skill-batch-stats': '' }, tr('studio.batch.stats', { pending: draftRows.length, stale: staleDraftCount })),
+          h('label', { className: 'ew-reviewer' }, h('input', { type: 'checkbox', checked: draftRows.length > 0 && batchSelectedIds.length === draftRows.length, disabled: batchLocked || draftRows.length === 0, 'data-engram-skill-batch-select-all': '', 'aria-label': tr('studio.batch.selectAll'), onChange: (event) => toggleBatchAll(!!(event && event.target && event.target.checked)) }), tr('studio.batch.selectAll'))),
+        h('div', { 'data-engram-skill-batch-queue': '' }, ...(draftRows.length === 0 ? [h('div', { key: 'batch-empty', className: 'ew-subtle' }, tr('studio.batch.empty'))] : draftRows.map((item) => {
+          const checked = batchSelectedIds.includes(item.id); const stale = item.staleAdvice && typeof item.staleAdvice === 'object' ? item.staleAdvice : null;
+          return h('div', { key: 'batch:' + item.id, 'data-engram-skill-batch-row': item.id, 'data-engram-skill-batch-row-age': item.ageDays === null || item.ageDays === undefined ? '' : String(item.ageDays), style: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', padding: '2px 0' } },
+            h('input', { type: 'checkbox', checked, disabled: batchLocked, 'data-engram-skill-batch-check': item.id, 'aria-label': tr('studio.batch.selectOne', { name: item.name || item.id }), onChange: (event) => toggleBatch(item.id, !!(event && event.target && event.target.checked)) }),
+            h('span', null, (item.name || item.id) + ' · #' + String(item.revision ?? '')),
+            h('span', { className: 'ew-mono' }, String(item.revHash || '').slice(0, 12)),
+            item.ageDays !== null && item.ageDays !== undefined ? h('span', { className: 'ew-subtle', 'data-engram-skill-batch-row-age-label': String(item.ageDays) }, tr('studio.batch.age', { days: item.ageDays })) : null,
+            stale ? h('span', { className: 'ew-subtle', 'data-engram-skill-batch-row-stale': stale.reason || 'draft-stale' }, tr('studio.batch.staleHint', { days: stale.ageDays ?? item.ageDays ?? 0, threshold: stale.thresholdDays ?? 0 })) : null,
+            h('button', { type: 'button', className: 'ew-btn ew-btn-quiet', 'data-engram-skill-batch-open': item.id, disabled: !!busy, onClick: () => chooseRow(item.id) }, tr('studio.batch.view')));
+        }))),
+        staleDraftCount > 0 ? h('div', { className: 'ew-subtle', 'data-engram-skill-batch-stale-note': '' }, tr('studio.batch.staleOnly')) : null,
+        h('div', { className: 'ew-form-actions', style: { display: 'flex', alignItems: 'flex-end', gap: '10px', flexWrap: 'wrap' } },
+          h('label', { className: 'ew-reviewer' }, tr('reviewer.scope'), h('input', { type: 'text', value: reviewer, 'data-engram-reviewer': '', 'data-engram-skill-batch-reviewer': '', placeholder: tr('reviewer.placeholder'), 'aria-label': tr('reviewer.scope'), disabled: batchLocked, onChange: (event) => onReviewerChange(event && event.target ? event.target.value : '') })),
+          h('label', { className: 'ew-field' }, h('span', null, tr('studio.batch.reason')), h('input', { type: 'text', value: batchReason, 'data-engram-skill-batch-reason': '', disabled: batchLocked, onChange: (event) => setBatchReason(event && event.target ? event.target.value : '') })),
+          h('label', { className: 'ew-field' }, h('span', null, tr('studio.batch.tags')), h('input', { type: 'text', value: batchTags, 'data-engram-skill-batch-tags': '', disabled: batchLocked, onChange: (event) => setBatchTags(event && event.target ? event.target.value : '') }))),
+        h('div', { className: 'ew-form-actions' },
+          ...['activate', 'retire', 'label'].map((decision) => h('button', { key: 'batch-action:' + decision, type: 'button', className: 'ew-btn ' + (decision === 'activate' ? 'ew-btn-primary' : decision === 'retire' ? 'ew-btn-danger' : ''), 'data-engram-skill-batch-action': decision, disabled: !batchCan(decision), onClick: () => openBatchConfirm(decision) }, tr('studio.batch.action.' + decision))),
+          batchBusy ? h('span', { className: 'ew-subtle', 'data-engram-skill-batch-running': 'true' }, tr('studio.batch.running')) : null,
+          h('span', { className: 'ew-subtle', 'data-engram-skill-batch-hint': '' }, batchCan('activate') && batchCan('retire') && batchCan('label') ? '' : tr('studio.batch.disabledHint'))),
+        batchConfirmUI, batchResultUI);
       return h('div', { className: 'ew-studio', 'data-engram-skill-studio': '1' },
         h('header', { className: 'ew-head' }, h('div', null, h('p', { className: 'ew-eyebrow' }, tr('skills.eyebrow')), h('h2', { className: 'ew-title' }, tr('workbench.skill-manager')), h('p', { className: 'ew-lead' }, tr('skills.description'))), h('div', { className: 'ew-head-actions' },
           h('button', { type: 'button', className: 'ew-btn ew-btn-primary', 'data-engram-skill-new': '', disabled: busy, onClick: openEditor }, tr('studio.new')),
@@ -3657,6 +3756,7 @@ window.__ModuleLoader__.load({
         h('div', { className: 'ew-segments', role: 'tablist', 'aria-label': tr('workbench.skill-manager') }, ...tabDefs.map((key) => h('button', { key: key, type: 'button', role: 'tab', className: 'ew-segment', disabled: busy, 'aria-selected': mode === key ? 'true' : 'false', 'data-engram-skill-filter': key, onClick: () => chooseMode(key) }, tr('studio.filter.' + key), h('span', { className: 'ew-count' }, String(counts[key]))))),
         (mode === 'deprecated' || mode === 'retired') ? h('div', { className: 'ew-notice', 'data-engram-skill-mode-notice': mode }, tr(mode === 'deprecated' ? 'studio.notice.deprecated' : 'studio.notice.retired')) : null,
         h('div', { className: 'ew-tools' }, h('input', { type: 'search', className: 'ew-search', 'data-engram-skill-search': '', value: query, placeholder: tr('studio.search.placeholder'), 'aria-label': tr('studio.search'), onChange: (event) => setQuery(event && event.target ? event.target.value : '') }), h('span', { style: { color: 'var(--dsw-alias-label-caption)', fontSize: '12px' } }, needle.length > 0 && (mode === 'external' ? visibleExt.length + visibleMissing.length : visible.length) === 0 ? tr('studio.search.empty') : '')),
+        mode === 'drafts' ? batchUI : null,
         h('div', { className: 'ew-split' }, h('div', { className: 'ew-list', 'data-engram-skill-list': mode }, h('div', { className: 'ew-list-head' }, h('span', null, tr('studio.filter.' + mode))), listUI), documentUI));
     }
 

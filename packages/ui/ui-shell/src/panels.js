@@ -184,6 +184,8 @@ export function renderSkillManager(dto) {
     html += '<h3>' + escapeHtml(item.name ?? item.id) + '</h3><p class="engram-meta">' + stateBadge(item) + ' <span class="engram-revision">rev ' + escapeHtml(item.revision ?? '') + '</span></p>';
     if (item.description) html += '<p class="engram-description">' + escapeHtml(item.description) + '</p>';
     if (item.revHash) html += '<p class="engram-meta">revHash ' + escapeHtml(item.revHash) + '</p>';
+    if (item.ageDays !== undefined && item.ageDays !== null) html += '<p class="engram-meta" data-skill-age-days="' + escapeHtml(item.ageDays) + '">Draft age ' + escapeHtml(item.ageDays) + ' days</p>';
+    if (item.staleAdvice && typeof item.staleAdvice === 'object') html += '<p class="engram-hint" data-skill-stale-advice="' + escapeHtml(item.staleAdvice.reason ?? '') + '" data-skill-stale-threshold="' + escapeHtml(item.staleAdvice.thresholdDays ?? '') + '" data-skill-stale-days="' + escapeHtml(item.staleAdvice.ageDays ?? '') + '">Retire suggested (advice only): draft age ' + escapeHtml(item.staleAdvice.ageDays ?? '') + ' days reached threshold ' + escapeHtml(item.staleAdvice.thresholdDays ?? '') + ' days.</p>';
     if (arr(item.tags).length) html += '<ul class="engram-tags" aria-label="Tags">' + arr(item.tags).map((tag) => '<li>' + escapeHtml(tag) + '</li>').join('') + '</ul>';
     html += '<p class="engram-meta">' + arr(item.files).length + ' file' + (arr(item.files).length === 1 ? '' : 's') + '</p>';
     if (commands.length) {
