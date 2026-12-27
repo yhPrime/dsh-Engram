@@ -71,3 +71,14 @@ export {
 } from './rule-recall.js';
 
 export { RULE_RECALL_POLICY_VERSION, RULE_RECALL_MESSAGE_VERSION, RULE_RECALL_WITNESS_KIND, RULE_RECALL_SOURCE_KIND, renderRuleRecallBlock, readRuleRecallWitness, isRuleRecallWitnessFor } from './rule-injection.js';
+export {
+  EXPERIENCE_TELEMETRY_SCHEMA_VERSION,
+  EXPERIENCE_TELEMETRY_POLICY_VERSION,
+  EXPERIENCE_TELEMETRY_EVENTS,
+  EXPERIENCE_TELEMETRY_DERIVED_EVENTS,
+  EXPERIENCE_TELEMETRY_STAGES,
+  EXPERIENCE_TELEMETRY_FIELDS,
+  EXPERIENCE_TELEMETRY_META_FIELDS,
+  experienceTelemetryDedupeKey,
+  validateExperienceTelemetryEvent,
+} from './experience-telemetry.js';

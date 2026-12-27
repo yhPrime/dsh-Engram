@@ -18,7 +18,7 @@ import { gunzipSync } from 'node:zlib';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(HERE, '../../../..');
-const ITEM = { dir: 'packages/packs/experience', name: 'engram-experience-pack', version: '0.1.0-k4.0', src: ['experience-pack.js', 'index.js', 'plugin.js'] };
+const ITEM = { dir: 'packages/packs/experience', name: 'engram-experience-pack', version: '0.1.0-k4.0', src: ['experience-distill.js', 'experience-growth.js', 'experience-pack.js', 'index.js', 'plugin.js'] };
 const DEPENDENCIES = {
   'engram-contracts': '0.1.0-k1.0',
   'engram-feature-switch-hub': '0.1.0-k3.0',
@@ -210,9 +210,11 @@ test('engram-experience-pack is an MIT workspace package with exact local-only p
 
 test('shipped K4b sources stay inside the package with the allowlisted import boundary', () => {
   const expected = {
-    'experience-pack.js': { builtins: [], bare: [], relative: [] },
+    'experience-distill.js': { builtins: ['node:crypto'], bare: [], relative: [] },
+    'experience-growth.js': { builtins: ['node:crypto'], bare: [], relative: [] },
+    'experience-pack.js': { builtins: [], bare: [], relative: ['./experience-distill.js', './experience-growth.js'] },
     'plugin.js': { builtins: ['node:util'], bare: [], relative: ['./experience-pack.js'] },
-    'index.js': { builtins: [], bare: [], relative: ['./experience-pack.js', './plugin.js'] },
+    'index.js': { builtins: [], bare: [], relative: ['./experience-distill.js', './experience-growth.js', './experience-pack.js', './plugin.js'] },
   };
   const srcRoot = path.join(rootOf(ITEM), 'src');
   for (const rel of ITEM.src) {
@@ -222,7 +224,6 @@ test('shipped K4b sources stay inside the package with the allowlisted import bo
     assert.equal(code.includes('import('), false, rel + ' must not use dynamic import');
     const builtins = new Set(); const bare = new Set(); const relative = new Set();
     const specs = importSpecifiers(code);
-    if (rel === 'experience-pack.js') assert.equal(specs.length, 0, 'the domain logic must be dependency-free');
     for (const specifier of specs) {
       if (specifier.startsWith('node:')) { builtins.add(specifier); continue; }
       if (specifier.startsWith('./')) { relative.add(specifier); continue; }
@@ -244,7 +245,11 @@ test('shipped K4b sources stay inside the package with the allowlisted import bo
 test('public K4b export surface resolves by package name, matches by-path imports, blocks deep imports and freezes the 13-method contract table', async () => {
   const mod = await import('engram-experience-pack');
   const expectedKeys = ['EXPERIENCE_PACK_SERVICE', 'EXPERIENCE_SCHEMA_VERSION', 'EXPERIENCE_SWITCHES', 'EXPERIENCE_TYPE_DEFINITION',
-    'EXPERIENCE_TYPE_ID', 'ExperiencePack', 'ExperiencePackError', 'experiencePackPlugin', 'registerExperienceDefinition'];
+    'EXPERIENCE_TYPE_ID', 'ExperiencePack', 'ExperiencePackError', 'experiencePackPlugin', 'registerExperienceDefinition',
+    'EXPERIENCE_DISTILL_POLICY_VERSION', 'EXPERIENCE_DISTILL_ROUTES', 'EXPERIENCE_DISTILL_EMBEDDING_GRAY',
+    'EXPERIENCE_DISTILL_EMBEDDING_DUPLICATE', 'assessDistillCandidate',
+    'EXPERIENCE_GROWTH_POLICY_VERSION', 'EXPERIENCE_GROWTH_ACTOR', 'EXPERIENCE_GROWTH_REQUIRED_SUPPORTS',
+    'experienceGrowthDecision', 'experienceGrowthReviewId',];
   assert.deepEqual(Object.keys(mod).sort(), [...expectedKeys].sort(), 'engram-experience-pack export surface');
   assert.equal('default' in mod, false, 'engram-experience-pack must not grow a default export');
   const byPath = await import(pathToFileURL(path.join(rootOf(ITEM), 'src', 'index.js')).href);
@@ -256,7 +261,7 @@ test('public K4b export surface resolves by package name, matches by-path import
   assert.equal(mod.EXPERIENCE_PACK_SERVICE, 'experiencePack');
   assert.equal(mod.EXPERIENCE_TYPE_ID, 'experience.lesson');
   assert.equal(mod.EXPERIENCE_SCHEMA_VERSION, 1);
-  assert.equal(mod.EXPERIENCE_SWITCHES.length, 6);
+  assert.equal(mod.EXPERIENCE_SWITCHES.length, 9);
   assert.equal(mod.experiencePackPlugin.name, 'experience-pack');
   assert.deepEqual(mod.experiencePackPlugin.inject, ['writeGate', 'schemaRegistry', 'featureSwitches', 'gamGraph', 'governance', 'sqliteStore']);
   assert.equal(typeof mod.experiencePackPlugin.apply, 'function');
@@ -351,7 +356,11 @@ test('extracted K4b tarballs run a full Experience Pack lifecycle using only the
   const kernelMod = await mod('engram-kernel', 'src', 'index.js');
   const expMod = await mod('engram-experience-pack', 'src', 'index.js');
   assert.deepEqual(Object.keys(expMod).sort(), ['EXPERIENCE_PACK_SERVICE', 'EXPERIENCE_SCHEMA_VERSION', 'EXPERIENCE_SWITCHES', 'EXPERIENCE_TYPE_DEFINITION',
-    'EXPERIENCE_TYPE_ID', 'ExperiencePack', 'ExperiencePackError', 'experiencePackPlugin', 'registerExperienceDefinition']);
+    'EXPERIENCE_TYPE_ID', 'ExperiencePack', 'ExperiencePackError', 'experiencePackPlugin', 'registerExperienceDefinition',
+    'EXPERIENCE_DISTILL_POLICY_VERSION', 'EXPERIENCE_DISTILL_ROUTES', 'EXPERIENCE_DISTILL_EMBEDDING_GRAY',
+    'EXPERIENCE_DISTILL_EMBEDDING_DUPLICATE', 'assessDistillCandidate',
+    'EXPERIENCE_GROWTH_POLICY_VERSION', 'EXPERIENCE_GROWTH_ACTOR', 'EXPERIENCE_GROWTH_REQUIRED_SUPPORTS',
+    'experienceGrowthDecision', 'experienceGrowthReviewId'].sort());
 
   store = new sqliteMod.SqliteStore({ dataRoot });
   const graph = new graphMod.GamGraph(store);
@@ -365,7 +374,7 @@ test('extracted K4b tarballs run a full Experience Pack lifecycle using only the
   assert.equal(switches.isEnabled('experience.pack'), true);
   assert.equal(switches.isEnabled('experience.capture'), true);
   assert.doesNotThrow(() => expMod.registerExperienceDefinition(schemas, switches));
-  assert.equal(switches.snapshot().length, 6);
+  assert.equal(switches.snapshot().length, 9);
   const gate = new gateMod.WriteGate({ store, schemas, graph });
   const governance = new govMod.GovernanceStore(store);
   const experience = new expMod.ExperiencePack({ gate, schemaRegistry: schemas, graph, governance, switches, store });

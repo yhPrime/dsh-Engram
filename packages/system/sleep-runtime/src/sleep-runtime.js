@@ -142,7 +142,7 @@ export class SleepRuntime {
     return { reasons, policies, policyVersion };
   }
 
-  #storeItem(sourceId, batchId, itemIndex, item, admissionState) {
+  #storeItem(sourceId, batchId, itemIndex, item, admissionState, batch = undefined) {
     if (!isPlainObject(item)) throw new SleepRuntimeError('SLEEP_ITEM_FAILED', 'item must be an object');
     const c = { ...item };
     if (!KINDS.has(c.kind)) throw new SleepRuntimeError('SLEEP_ITEM_FAILED', 'unknown item kind: ' + String(c.kind));
@@ -201,7 +201,67 @@ export class SleepRuntime {
       return { status: 'admission', decision: outcome.decision };
     }
     let node;
+    let distill = null;
+    if (c.kind === 'experience') {
+      let distillEnabled = false;
+      try { distillEnabled = this.#switches.isEnabled('experience.distill') === true; } catch { distillEnabled = false; }
+      if (distillEnabled) {
+        if (typeof this.#experience.assessDistill !== 'function') {
+          const outcome = { decision: 'reject', reasons: ['distill-assessor-unavailable'], policyVersion: 'experience-distill-v1', route: null };
+          this.#recordAdmissionReport(sourceId, batchId, itemIndex, outcome, null, createdAt);
+          this.#store.run('INSERT OR REPLACE INTO engram_sleep_items(source_id,batch_id,item_index,kind,status,node_id,dedupe_key,error_code,error_message,created_at) VALUES (?,?,?,?,?,?,?,?,?,?)', sourceId, batchId, itemIndex, c.kind, 'admission:reject', null, dedupeKey, 'EXPERIENCE_DISTILL_REJECT', JSON.stringify({ reasons: outcome.reasons, policyVersion: outcome.policyVersion }), createdAt);
+          return { status: 'admission', decision: 'reject' };
+        }
+        const eventId = 'sleep:' + sourceId + ':' + batchId + ':' + String(itemIndex);
+        const plainBatch = isPlainObject(batch) ? batch : { id: batchId };
+        const assessed = this.#experience.assessDistill(c, {
+          batch: plainBatch, eventId, sessionId: text(batch.sessionId) ? batch.sessionId : sourceId,
+          sourceRef: c.sourceRef ?? eventId, excerpt: c.excerpt ?? undefined,
+        });
+        if (!assessed || assessed.decision !== 'accept') {
+          const decision = assessed && typeof assessed.decision === 'string' ? assessed.decision : 'reject';
+          const outcome = { decision, reasons: assessed && Array.isArray(assessed.reasons) ? assessed.reasons : ['distill-invalid'], policyVersion: assessed && assessed.policyVersion ? assessed.policyVersion : 'experience-distill-v1', route: assessed && assessed.route ? assessed.route : null };
+          const report = this.#recordAdmissionReport(sourceId, batchId, itemIndex, outcome, null, createdAt);
+          const rawMessage = JSON.stringify({ reasons: report.reasons, policyVersion: report.policyVersion, route: outcome.route });
+          this.#store.run('INSERT OR REPLACE INTO engram_sleep_items(source_id,batch_id,item_index,kind,status,node_id,dedupe_key,error_code,error_message,created_at) VALUES (?,?,?,?,?,?,?,?,?,?)', sourceId, batchId, itemIndex, c.kind, 'admission:' + decision, null, dedupeKey, 'EXPERIENCE_DISTILL_' + decision.toUpperCase().replace(/[^A-Z0-9]+/g, '_'), rawMessage.slice(0, 1200), createdAt);
+          return { status: 'admission', decision };
+        }
+        distill = assessed;
+      }
+    }
     if (c.kind === 'memory') node = this.#memory.capture(c.data);
+    else if (c.kind === 'experience' && distill !== null) {
+      try {
+        node = this.#experience.capture(distill.data);
+        const sourceKey = sha256('sleep:' + sourceId + ':' + batchId + ':' + String(itemIndex) + ':' + distill.sourceRef);
+        const evidenceSourceId = 'experience-source:' + sourceKey;
+        if (typeof this.#experience.addSource === 'function') {
+          try { this.#experience.addSource({ id: evidenceSourceId, kind: 'conversation', uri: 'sleep://' + evidenceSourceId, title: 'sleep distilled experience source' }); }
+          catch (error) { if (!error || error.code !== 'GOVERNANCE_DUPLICATE') throw error; }
+        }
+        if (typeof this.#experience.attachEvidence === 'function') {
+          try {
+            this.#experience.attachEvidence({
+              id: 'experience-evidence:' + sha256(sourceKey + ':supports:' + node.id), nodeId: node.id, sourceId: evidenceSourceId,
+              stance: 'supports', independenceKey: distill.independenceKey, excerpt: distill.excerpt, actor: 'sleep-runtime',
+            });
+          } catch (error) { if (!error || error.code !== 'GOVERNANCE_DUPLICATE') throw error; }
+        }
+        const realOutcome = (c.observedOutcome === 'helped' || c.observedOutcome === 'hurt')
+          && (c.outcomeObserved === true || text(c.outcomeSourceRef) || c.outcomeSource === 'tool-result') ? c.observedOutcome : null;
+        if (realOutcome !== null && typeof this.#experience.recordOutcome === 'function') {
+          try {
+            this.#experience.recordOutcome({
+              id: 'experience-feedback:' + sha256(sourceKey + ':outcome:' + node.id), nodeId: node.id, outcome: realOutcome,
+              actor: 'sleep-runtime', note: 'observed-outcome:' + realOutcome, reason: 'sleep-distill:' + sourceKey.slice(0, 16),
+            });
+          } catch (error) { if (!error || error.code !== 'GOVERNANCE_DUPLICATE') throw error; }
+        }
+      } catch (error) {
+        if (error && (error.code === 'EXPERIENCE_FEATURE_DISABLED' || error.code === 'EXPERIENCE_INVALID')) throw error;
+        throw error;
+      }
+    }
     else node = this.#experience.capture(c.data);
     this.#store.run('INSERT INTO engram_sleep_dedupe(dedupe_key,source_id,batch_id,item_index,kind,node_id,created_at) VALUES (?,?,?,?,?,?,?)', dedupeKey, sourceId, batchId, itemIndex, c.kind, node.id, createdAt);
     this.#store.run('INSERT OR REPLACE INTO engram_sleep_items(source_id,batch_id,item_index,kind,status,node_id,dedupe_key,error_code,error_message,created_at) VALUES (?,?,?,?,?,?,?,?,?,?)', sourceId, batchId, itemIndex, c.kind, 'created', node.id, dedupeKey, null, null, createdAt);
@@ -216,7 +276,7 @@ export class SleepRuntime {
         try {
           this.#store.transaction(() => {
             const item = isPlainObject(raw) ? { ...raw } : raw;
-            const outcome = this.#storeItem(sourceId, batch.id, i, item, admissionState);
+            const outcome = this.#storeItem(sourceId, batch.id, i, item, admissionState, batch);
             if (outcome.status === 'created') { counts.created += 1; if (outcome.admissionDecision) { const key = ADMISSION_STAT_KEYS[outcome.admissionDecision]; if (key) counts.admission[key] += 1; } }
             else if (outcome.status === 'duplicate') counts.duplicates += 1;
             else if (outcome.status === 'admission') { const key = ADMISSION_STAT_KEYS[outcome.decision]; if (key) counts.admission[key] += 1; }

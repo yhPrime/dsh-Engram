@@ -1,4 +1,7 @@
 // plan: K4b default Experience Pack.
+import { assessDistillCandidate, EXPERIENCE_DISTILL_POLICY_VERSION } from './experience-distill.js';
+import { experienceGrowthDecision, EXPERIENCE_GROWTH_ACTOR, EXPERIENCE_GROWTH_POLICY_VERSION } from './experience-growth.js';
+
 export class ExperiencePackError extends Error {
   constructor(code, message, details) {
     super(message ?? code);
@@ -61,6 +64,9 @@ export const EXPERIENCE_SWITCHES = deepFreeze([
   { id: 'experience.verify', title: 'Experience verification', owner: 'experience-pack', default: true, dependsOn: ['experience.pack'], effect: { frontend: 'controls.experience.verify', backend: 'experience-pack.verify' } },
   { id: 'experience.lifecycle', title: 'Experience activation and lifecycle', owner: 'experience-pack', default: true, dependsOn: ['experience.pack'], effect: { frontend: 'controls.experience.lifecycle', backend: 'experience-pack.lifecycle' } },
   { id: 'experience.feedback', title: 'Experience outcome feedback', owner: 'experience-pack', default: true, dependsOn: ['experience.pack'], effect: { frontend: 'controls.experience.feedback', backend: 'experience-pack.feedback' } },
+  { id: 'experience.distill', title: 'Experience distill evidence producer', owner: 'experience-pack', default: false, dependsOn: ['experience.pack'], effect: { frontend: 'controls.experience.distill', backend: 'experience-pack.distill' } },
+  { id: 'experience.telemetry', title: 'Experience usage telemetry', owner: 'experience-pack', default: false, dependsOn: ['experience.pack'], effect: { frontend: 'controls.experience.telemetry', backend: 'experience-pack.telemetry' } },
+  { id: 'experience.trial', title: 'Experience candidate trial recall', owner: 'experience-pack', default: false, dependsOn: ['experience.pack'], effect: { frontend: 'controls.experience.trial', backend: 'experience-pack.trial' } },
 ]);
 
 const DATA_FIELDS = new Set(['text', 'title', 'theme', 'conditions', 'tags', 'scope', 'confidence', 'environment', 'validFrom', 'validUntil']);
@@ -69,6 +75,7 @@ const EQUIVALENT_OUTCOMES = new Set(['helped', 'hurt']);
 const EXPERIENCE_CANDIDATE_KINDS = new Set(['experience', 'experience.lesson', 'experience.lesson@1']);
 const TERMINAL_STATES = new Set(['superseded', 'retired', 'rejected', 'expired']);
 const OUTCOMES = new Set(['helped', 'hurt', 'neutral']);
+const GROWTH_DECISIONS = new Set(['verify', 'activate', 'weaken', 'hold']);
 
 function isPlainObject(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
@@ -171,9 +178,9 @@ function experienceGateResult(decision, reasons) {
 }
 
 export class ExperiencePack {
-  #gate; #schemas; #graph; #governance; #switches; #store;
+  #gate; #schemas; #graph; #governance; #switches; #store; #telemetry; #growthBusy = false;
 
-  constructor({ gate, schemaRegistry, graph, governance, switches, store }) {
+  constructor({ gate, schemaRegistry, graph, governance, switches, store, telemetry = undefined }) {
     if (!gate || typeof gate.submit !== 'function') throw new ExperiencePackError('EXPERIENCE_INVALID', 'ExperiencePack needs writeGate');
     if (!schemaRegistry || typeof schemaRegistry.has !== 'function') throw new ExperiencePackError('EXPERIENCE_INVALID', 'ExperiencePack needs schemaRegistry');
     if (!graph || typeof graph.getNode !== 'function' || typeof graph.listNodes !== 'function') throw new ExperiencePackError('EXPERIENCE_INVALID', 'ExperiencePack needs gamGraph');
@@ -182,11 +189,29 @@ export class ExperiencePack {
     if (!store || typeof store.transaction !== 'function') throw new ExperiencePackError('EXPERIENCE_INVALID', 'ExperiencePack needs sqliteStore');
     this.#gate = gate; this.#schemas = schemaRegistry; this.#graph = graph; this.#governance = governance;
     this.#switches = switches; this.#store = store;
+    if (telemetry !== undefined && typeof telemetry !== 'function' && (typeof telemetry !== 'object' || telemetry === null)) throw new ExperiencePackError('EXPERIENCE_INVALID', 'telemetry must be a ledger object or resolver');
+    this.#telemetry = telemetry ?? null;
     // M2b-2 frozen-period transition shape: a read-only own property on each
     // instance, leaving the public export surface and the K4b prototype table unchanged.
     Object.defineProperties(this, {
       assessGate: {
         value: (candidate) => this.#assessGate(candidate),
+        enumerable: false, writable: false, configurable: false,
+      },
+      assessDistill: {
+        value: (input, context = undefined) => this.#assessDistill(input, context),
+        enumerable: false, writable: false, configurable: false,
+      },
+      applyGrowth: {
+        value: (input) => this.#applyGrowth(input),
+        enumerable: false, writable: false, configurable: false,
+      },
+      recordUsageTelemetry: {
+        value: (input) => this.#recordUsageTelemetry(input),
+        enumerable: false, writable: false, configurable: false,
+      },
+      lessonUsage: {
+        value: (options = undefined) => this.#lessonUsage(options),
         enumerable: false, writable: false, configurable: false,
       },
     });
@@ -340,6 +365,100 @@ export class ExperiencePack {
   #requireFeature(id) {
     if (!this.#switches.isEnabled(id)) throw new ExperiencePackError('EXPERIENCE_FEATURE_DISABLED', 'feature switch is off: ' + id, { switchId: id });
   }
+  #featureEnabled(id) {
+    try { return this.#switches.isEnabled(id) === true; } catch { return false; }
+  }
+  #telemetryLedger() {
+    if (typeof this.#telemetry === 'function') {
+      try { return this.#telemetry(); } catch { return null; }
+    }
+    return this.#telemetry;
+  }
+  #assessDistill(input, context = undefined) {
+    if (!this.#featureEnabled('experience.distill')) {
+      return deepFreeze({ decision: 'reject', reasons: ['feature-disabled'], policyVersion: EXPERIENCE_DISTILL_POLICY_VERSION, route: null, claimedOutcomeUsed: false });
+    }
+    const ctx = isPlainObject(context) ? { ...context } : {};
+    const existing = Array.isArray(ctx.existingTexts) ? ctx.existingTexts.slice() : [];
+    try {
+      for (const node of this.list()) if (node && node.data && typeof node.data.text === 'string') existing.push(node.data.text);
+    } catch { /* an unreadable pool only weakens dedupe; it never invents a node */ }
+    if (existing.length > 0) ctx.existingTexts = existing;
+    return assessDistillCandidate(input, ctx);
+  }
+  #applyGrowth(input) {
+    if (!isPlainObject(input)) throw new ExperiencePackError('EXPERIENCE_INVALID', 'input must be an object');
+    if (!text(input.nodeId)) throw new ExperiencePackError('EXPERIENCE_INVALID', 'nodeId must be a non-empty string');
+    if (this.#growthBusy) return deepFreeze({ decision: 'hold', reasons: ['growth-reentrant'], node: null, policyVersion: EXPERIENCE_GROWTH_POLICY_VERSION, actor: EXPERIENCE_GROWTH_ACTOR });
+    const contradictions = Array.isArray(input.contradictions) ? input.contradictions : [];
+    this.#growthBusy = true;
+    try {
+      return this.#store.transaction(() => {
+        const node = this.#experienceNode(input.nodeId);
+        const evidence = this.#governance.listEvidence({ nodeId: node.id });
+        const feedback = this.#governance.listFeedback({ nodeId: node.id });
+        const decision = experienceGrowthDecision({ lesson: node, evidence, feedback, contradictions });
+        if (!GROWTH_DECISIONS.has(decision.decision)) throw new ExperiencePackError('EXPERIENCE_INVALID', 'growth decision is invalid');
+        if (decision.decision === 'hold') {
+          return deepFreeze({ decision: 'hold', action: 'hold', reasons: decision.reasons, node, policyVersion: decision.policyVersion, actor: decision.actor, growth: decision });
+        }
+        if (!this.#featureEnabled('experience.lifecycle')) {
+          return deepFreeze({ decision: 'hold', action: 'hold', reasons: ['feature-disabled:experience.lifecycle'], node, policyVersion: decision.policyVersion, actor: decision.actor, growth: decision });
+        }
+        if ((decision.decision === 'verify' || decision.decision === 'activate') && !this.#featureEnabled('experience.verify')) {
+          return deepFreeze({ decision: 'hold', action: 'hold', reasons: ['feature-disabled:experience.verify'], node, policyVersion: decision.policyVersion, actor: decision.actor, growth: decision });
+        }
+        let reviewRecorded = false;
+        const reviewId = decision.reviewId;
+        if (reviewId !== null && typeof this.#governance.recordReview === 'function') {
+          const existing = typeof this.#governance.listReviews === 'function' ? this.#governance.listReviews({ nodeId: node.id }) : [];
+          if (!Array.isArray(existing) || !existing.some((item) => item && item.id === reviewId)) {
+            try {
+              this.#governance.recordReview({ id: reviewId, nodeId: node.id, decision: 'approve', reviewer: decision.actor, note: 'policy:' + decision.policyVersion + ' action:' + decision.action + ' supports:' + decision.independentSupports + ' outcomes:' + decision.realOutcomes });
+              reviewRecorded = true;
+            } catch (error) { if (!error || error.code !== 'GOVERNANCE_DUPLICATE') throw error; }
+          }
+        }
+        let currentNode = node;
+        let outcome = decision.decision;
+        if (decision.decision === 'verify' && node.state === 'candidate') {
+          currentNode = this.verify({ nodeId: node.id, expectedRevision: node.revision, actor: decision.actor, reason: 'experience-growth:' + decision.policyVersion + ':verify' });
+          if (this.#featureEnabled('experience.lifecycle')) {
+            currentNode = this.activate({ nodeId: node.id, expectedRevision: currentNode.revision, actor: decision.actor, reason: 'experience-growth:' + decision.policyVersion + ':activate' });
+            outcome = 'activate';
+          } else outcome = 'verify';
+        } else if (decision.decision === 'activate' && node.state === 'verified') {
+          currentNode = this.activate({ nodeId: node.id, expectedRevision: node.revision, actor: decision.actor, reason: 'experience-growth:' + decision.policyVersion + ':activate' });
+        } else if (decision.decision === 'weaken' && node.state === 'active') {
+          currentNode = this.weaken({ nodeId: node.id, expectedRevision: node.revision, actor: decision.actor, reason: 'experience-growth:' + decision.policyVersion + ':weaken' });
+        }
+        return deepFreeze({ decision: outcome, action: decision.action, reasons: decision.reasons, node: currentNode, previousState: node.state, reviewId, reviewRecorded, policyVersion: decision.policyVersion, actor: decision.actor, growth: decision });
+      });
+    } finally { this.#growthBusy = false; }
+  }
+  #maybeApplyGrowth(nodeId) {
+    if (!this.#featureEnabled('experience.telemetry') && !this.#featureEnabled('experience.trial')) return null;
+    if (this.#growthBusy) return null;
+    try {
+      const result = this.#applyGrowth({ nodeId });
+      return result && result.decision !== 'hold' ? result : null;
+    } catch { return null; }
+  }
+  #recordUsageTelemetry(input) {
+    const ledger = this.#telemetryLedger();
+    if (!this.#featureEnabled('experience.telemetry') || !ledger || typeof ledger.append !== 'function') {
+      return Object.freeze({ disabled: true, reason: 'experience.telemetry', events: Object.freeze([]), appended: false, duplicate: false });
+    }
+    return ledger.append(input);
+  }
+  #lessonUsage(options = undefined) {
+    const ledger = this.#telemetryLedger();
+    if (!this.#featureEnabled('experience.telemetry') || !ledger || typeof ledger.listEvents !== 'function') {
+      return Object.freeze({ disabled: true, reason: 'experience.telemetry', events: Object.freeze([]) });
+    }
+    const listed = ledger.listEvents(options);
+    return listed === undefined || listed === null ? Object.freeze({ disabled: false, reason: null, events: Object.freeze([]), count: 0 }) : listed;
+  }
   #experienceNode(nodeId) {
     if (!text(nodeId)) throw new ExperiencePackError('EXPERIENCE_INVALID', 'nodeId must be a non-empty string');
     const node = this.#graph.getNode(nodeId);
@@ -435,7 +554,9 @@ export class ExperiencePack {
     if (!isPlainObject(input)) throw new ExperiencePackError('EXPERIENCE_INVALID', 'input must be an object');
     const c = { ...input };
     const node = this.#experienceNode(c.nodeId);
-    return this.#governance.addEvidence({ nodeId: node.id, sourceId: c.sourceId, stance: c.stance, independenceKey: c.independenceKey, excerpt: c.excerpt, actor: c.actor, id: c.id });
+    const evidence = this.#governance.addEvidence({ nodeId: node.id, sourceId: c.sourceId, stance: c.stance, independenceKey: c.independenceKey, excerpt: c.excerpt, actor: c.actor, id: c.id });
+    this.#maybeApplyGrowth(node.id);
+    return evidence;
   }
   addSource(input) {
     this.#requireFeature('experience.evidence');
@@ -447,14 +568,17 @@ export class ExperiencePack {
     this.#requireFeature('experience.feedback');
     if (!isPlainObject(input)) throw new ExperiencePackError('EXPERIENCE_INVALID', 'input must be an object');
     const c = { ...input };
-    return this.#store.transaction(() => {
+    const recorded = this.#store.transaction(() => {
       const node = this.#experienceNode(c.nodeId);
-      const feedback = this.#governance.recordFeedback({ nodeId: node.id, outcome: c.outcome, actor: c.actor, note: c.note });
+      const feedback = this.#governance.recordFeedback({ nodeId: node.id, outcome: c.outcome, actor: c.actor, note: c.note, id: c.id });
       let updated = node;
       if (node.state === 'active' && c.outcome === 'hurt' && this.#switches.isEnabled('experience.lifecycle')) {
         updated = this.#transition({ nodeId: node.id, expectedRevision: node.revision, actor: c.actor ?? 'experience-pack', reason: c.reason ?? 'feedback: hurt' }, 'weakened');
       }
       return { feedback, node: updated };
     });
+    const grown = this.#maybeApplyGrowth(c.nodeId);
+    if (grown && grown.node) return { feedback: recorded.feedback, node: grown.node, growth: grown };
+    return recorded;
   }
 }

@@ -87,6 +87,9 @@ test('engram-contracts exposes exactly the frozen K1+K2+K3+K4 surface and no def
     'RULE_CONFIRMATION_KIND', 'RULE_CONFIRMATION_VERSION', 'RULE_CONFIRMATION_ACTION',
     'ruleConfirmationDigest', 'ruleActivationFingerprint', 'readRuleActivationConfirmation',
     'RULE_RECALL_POSITIONS', 'RULE_RECALL_TIERS', 'RULE_RECALL_TIER_LABELS', 'deriveRuleRecallTier',
+    'EXPERIENCE_TELEMETRY_SCHEMA_VERSION', 'EXPERIENCE_TELEMETRY_POLICY_VERSION', 'EXPERIENCE_TELEMETRY_EVENTS',
+    'EXPERIENCE_TELEMETRY_DERIVED_EVENTS', 'EXPERIENCE_TELEMETRY_STAGES', 'EXPERIENCE_TELEMETRY_FIELDS',
+    'EXPERIENCE_TELEMETRY_META_FIELDS', 'experienceTelemetryDedupeKey', 'validateExperienceTelemetryEvent',
   ].sort());
   assert.equal('default' in contractsModule, false);
   for (const name of ['BLOB_REF_SCHEMA', 'BLOB_REF_REQUIRED_FIELDS', 'CONTENT_CONTRACT', 'CONTENT_PORT_METHODS',
@@ -331,7 +334,7 @@ test('engram-contracts is a dependency-free MIT package whose src imports only n
     }
   }
   assert.deepEqual([...new Set(specifiers.map((item) => item.specifier))].sort(),
-    ['./blob-ref.js', './paths.js', './ports.js', './rule-confirmation.js', './rule-recall.js', './rule-injection.js', 'node:crypto', 'node:os', 'node:path'].sort());
+    ['./blob-ref.js', './experience-telemetry.js', './paths.js', './ports.js', './rule-confirmation.js', './rule-recall.js', './rule-injection.js', 'node:crypto', 'node:os', 'node:path'].sort());
   for (const { file, specifier } of specifiers) {
     if (specifier.startsWith('node:')) {
       assert.ok(['node:path', 'node:os', 'node:crypto'].includes(specifier), file + ' -> ' + specifier);

@@ -144,8 +144,9 @@ function parseSkillSections(body) {
 export class DisclosureGate {
   #switches; #graph; #index; #governance; #contentFs; #now; #secret; #ttlMs; #t1MaxRefs; #t1MaxChars; #t3MaxChars; #external;
   #tokenizer; #tokenizerId; #tokenizerProfile; #tokenizerCalibration; #recallBudget; #ledger; #queryPlannerProfile; #ruleRecallLedger; #ruleRecallOptions;
+  #telemetry;
 
-  constructor({ switches, graph, index, governance, contentFs, now = Date.now, secret, ttlMs = DISCLOSURE_DEFAULTS.ttlMs, t1MaxRefs = DISCLOSURE_DEFAULTS.t1MaxRefs, t1MaxChars = DISCLOSURE_DEFAULTS.t1MaxChars, t3MaxChars = DISCLOSURE_DEFAULTS.t3MaxChars, externalSkills, countTokens, tokenizerId, tokenizerProfile, recallBudget, queryPlannerProfile = QUERY_PLANNER_PROFILES.OFF, ruleRecall = undefined, ruleRecallLedger = undefined }) {
+  constructor({ switches, graph, index, governance, contentFs, now = Date.now, secret, ttlMs = DISCLOSURE_DEFAULTS.ttlMs, t1MaxRefs = DISCLOSURE_DEFAULTS.t1MaxRefs, t1MaxChars = DISCLOSURE_DEFAULTS.t1MaxChars, t3MaxChars = DISCLOSURE_DEFAULTS.t3MaxChars, externalSkills, countTokens, tokenizerId, tokenizerProfile, recallBudget, queryPlannerProfile = QUERY_PLANNER_PROFILES.OFF, ruleRecall = undefined, ruleRecallLedger = undefined, telemetry = undefined }) {
     if (!switches || typeof switches.isEnabled !== 'function') throw new DisclosureGateError('DISCLOSURE_INVALID', 'DisclosureGate needs featureSwitches');
     if (!graph || typeof graph.getNode !== 'function' || typeof graph.listNodes !== 'function') throw new DisclosureGateError('DISCLOSURE_INVALID', 'DisclosureGate needs gamGraph');
     if (!index || typeof index.search !== 'function') throw new DisclosureGateError('DISCLOSURE_INVALID', 'DisclosureGate needs indexEngine');
@@ -191,6 +192,10 @@ export class DisclosureGate {
     this.#ledger = new RecallBudgetLedger(this.#recallBudget);
     this.#ruleRecallOptions = normalizeRuleRecallOptions(ruleRecall);
     this.#ruleRecallLedger = ruleRecallLedger ?? new RuleInjectionLedger({ maxAudit: this.#ruleRecallOptions.maxAudit });
+    if (telemetry !== undefined && telemetry !== null && (typeof telemetry !== 'object' || typeof telemetry.append !== 'function' || typeof telemetry.listEvents !== 'function')) {
+      throw new DisclosureGateError('DISCLOSURE_INVALID', 'telemetry must provide append() and listEvents()');
+    }
+    this.#telemetry = telemetry ?? null;
     // M3b frozen-period transition shape: request-card/budget additions are own properties so
     // the frozen K5b prototype (six contract methods) and status() shape stay unchanged.
     Object.defineProperties(this, {
@@ -203,6 +208,7 @@ export class DisclosureGate {
       resolveRuleRecall: { value: (audit, request) => this.#resolveRuleRecall(audit, request), enumerable: false, writable: false, configurable: false },
       ruleRecallAudit: { value: (context, options) => this.#ruleRecallAudit(context, options), enumerable: false, writable: false, configurable: false },
       ruleRecallStatus: { value: (context) => this.#ruleRecallStatus(context), enumerable: false, writable: false, configurable: false },
+      lessonUsage: { value: (options = undefined) => this.#lessonUsage(options), enumerable: false, writable: false, configurable: false },
     });
   }
 
@@ -300,6 +306,18 @@ export class DisclosureGate {
       dedupeFields,
     };
   }
+  #trialEnabled() {
+    try { return this.#switches.isEnabled('experience.trial') === true && this.#packAllowed('experience'); } catch { return false; }
+  }
+  #selectionIndex() {
+    if (!this.#trialEnabled()) return this.#index;
+    const index = this.#index;
+    const widen = (options) => ({ ...(isPlainObject(options) ? options : {}), states: ['active', 'candidate'] });
+    return {
+      searchLexical: (query, options) => index.searchLexical(query, widen(options)),
+      searchSemantic: (query, options) => index.searchSemantic(query, widen(options)),
+    };
+  }
   #planSemanticCard(snapshot, filters = null) {
     if (this.#queryPlannerProfile === QUERY_PLANNER_PROFILES.V1) {
       const planned = planQueryForSnapshot(snapshot);
@@ -316,7 +334,7 @@ export class DisclosureGate {
     const describeFilters = filters ?? { asOfMs: this.#now() };
     const selection = selectSemanticCandidates({
       snapshot,
-      index: this.#index,
+      index: this.#selectionIndex(),
       describeCandidate: (nodeId) => this.#describeSelectionCandidate(nodeId, describeFilters),
       maxItems: this.#t1MaxRefs,
       ...(filters ? { filters } : {}),
@@ -372,7 +390,7 @@ export class DisclosureGate {
     try {
       step = this.#index.semanticStep({
         compute: (snapshot) => this.#planSemanticCard(snapshot, filters),
-        ...(filters ? { cacheKey: filters.cacheKey } : {}),
+        ...(filters ? { cacheKey: filters.cacheKey } : (this.#trialEnabled() ? { cacheKey: 'm72c1:trial' } : {})),
       });
     } catch (error) {
       if (error && error.pausedPlan === true) {
@@ -486,6 +504,11 @@ export class DisclosureGate {
       });
     }
     this.#ledger.prepareSemanticCard(audit, cardId);
+    for (const entry of chosen) {
+      if (entry.typeId === 'experience.lesson' && entry.node) {
+        this.#telemetryWrite(entry.node, 'recalled', { sessionId: audit.sessionId, epoch: audit.contextEpoch, cardId, tier: 1 });
+      }
+    }
     return this.#semanticResult({
       ...base, ...diagnostics, status: 'ok', tier: 1, injected: true, cardId, tokens,
       refs: card.refs,
@@ -524,6 +547,43 @@ export class DisclosureGate {
     return tokens;
   }
   #kindOf(node) { return TYPE_KIND.get(node.typeId) ?? null; }
+  #stageOf(node) {
+    if (!node) return null;
+    if (node.typeId !== 'experience.lesson' || node.schemaVersion !== 1) return null;
+    if (node.state === 'active') return 'active';
+    if (node.state === 'candidate') {
+      try { if (this.#switches.isEnabled('experience.trial') === true && this.#switches.isEnabled('experience.pack') === true) return 'trial'; } catch { return null; }
+    }
+    return null;
+  }
+  #telemetryWrite(node, event, { sessionId, epoch, token, cardId = null, tier = null, length = null } = {}) {
+    if (!this.#telemetry || typeof this.#telemetry.append !== 'function') return null;
+    let enabled;
+    try { enabled = this.#switches.isEnabled('experience.telemetry') === true; } catch { enabled = false; }
+    if (!enabled) return null;
+    const stage = this.#stageOf(node);
+    if (stage === null) return null;
+    if (!text(sessionId) || !text(String(epoch ?? ''))) return null;
+    const meta = { tier: tier ?? (event === 'recalled' ? 1 : (event === 'opened' ? 2 : 3)) };
+    if (Number.isSafeInteger(length) && length >= 0) meta.length = length;
+    const sourceRef = token !== undefined && token !== null ? token : String(cardId ?? '') + ':' + node.id + ':' + node.revision;
+    const evidence = String(cardId ?? '') + ':' + node.id + ':' + node.revision + ':' + (tier ?? 0);
+    try {
+      return this.#telemetry.append({
+        schemaVersion: 1, lessonId: node.id, sessionId, epoch: String(epoch), stage, event,
+        occurredAt: new Date(this.#now()).toISOString(),
+        sourceKind: event === 'recalled' ? 'disclosure-gate.semantic-card' : (event === 'opened' ? 'disclosure-gate.open' : 'disclosure-gate.read'),
+        sourceRefHash: sha256Hex(sourceRef), evidenceHash: sha256Hex(evidence), meta,
+      });
+    } catch { return null; }
+  }
+  #lessonUsage(options = undefined) {
+    if (!this.#telemetry || typeof this.#telemetry.listEvents !== 'function') return Object.freeze({ disabled: true, reason: 'experience.telemetry', events: Object.freeze([]) });
+    let enabled;
+    try { enabled = this.#switches.isEnabled('experience.telemetry') === true; } catch { enabled = false; }
+    if (!enabled) return Object.freeze({ disabled: true, reason: 'experience.telemetry', events: Object.freeze([]) });
+    return this.#telemetry.listEvents(options);
+  }
   #packAllowed(kind) {
     try { return this.#switches.isEnabled(PACK_SWITCH.get(kind)); }
     catch (error) { if (error && error.code === 'SWITCH_UNKNOWN') return false; throw error; }
@@ -531,7 +591,8 @@ export class DisclosureGate {
   #usableNode(node, filters = undefined) {
     if (!node) return false;
     const kind = this.#kindOf(node);
-    if (!kind || node.schemaVersion !== 1 || node.state !== 'active') return false;
+    if (!kind || node.schemaVersion !== 1) return false;
+    if (node.state !== 'active' && !(kind === 'experience' && this.#stageOf(node) === 'trial')) return false;
     const asOfMs = filters && Object.prototype.hasOwnProperty.call(filters, 'asOfMs') ? filters.asOfMs : this.#now();
     if (!validAt(node, asOfMs)) return false;
     const data = node.data || {};
@@ -542,7 +603,7 @@ export class DisclosureGate {
   #assertUsableNode(node) {
     if (!node) throw new DisclosureGateError('DISCLOSURE_REF_INVALID', 'reference target does not exist');
     if (!this.#kindOf(node) || node.schemaVersion !== 1) throw new DisclosureGateError('DISCLOSURE_REF_INVALID', 'reference target type is not supported');
-    if (node.state !== 'active') throw new DisclosureGateError('DISCLOSURE_REF_REVOKED', 'reference target is no longer active');
+    if (node.state !== 'active' && !(this.#kindOf(node) === 'experience' && this.#stageOf(node) === 'trial')) throw new DisclosureGateError('DISCLOSURE_REF_REVOKED', 'reference target is no longer active');
     if (!this.#packAllowed(this.#kindOf(node))) throw new DisclosureGateError('DISCLOSURE_REF_REVOKED', 'the target pack is disabled');
     if (!validAt(node, this.#now())) throw new DisclosureGateError('DISCLOSURE_REF_REVOKED', 'reference target is outside its validity window');
     return this.#kindOf(node);
@@ -1121,7 +1182,7 @@ export class DisclosureGate {
     return Object.freeze({ tier: 1, injected: true, messages: Object.freeze([Object.freeze({ role: 'user', channel: 'source', content })]), refs: Object.freeze(refs) });
   }
 
-  open(input) {
+  open(input, auditContext = undefined) {
     this.#requireEnabled();
     const parsed = this.#parseRef(input);
     if (parsed.external) {
@@ -1132,7 +1193,17 @@ export class DisclosureGate {
     const node = this.#graph.getNode(parsed.nodeId);
     if (!node) throw new DisclosureGateError('DISCLOSURE_REF_INVALID', 'reference target does not exist');
     const kind = this.#assertUsableNode(node);
-    return Object.freeze({ tier: 2, ref: parsed.token, kind, expiresAt: new Date(parsed.expiresAt).toISOString(), metadata: this.#metadata(node, kind) });
+    const result = Object.freeze({ tier: 2, ref: parsed.token, kind, expiresAt: new Date(parsed.expiresAt).toISOString(), metadata: this.#metadata(node, kind) });
+    if (kind === 'experience') {
+      let context = null;
+      if (auditContext !== undefined) { try { const audit = this.#auditContext(auditContext); context = { sessionId: audit.sessionId, epoch: audit.contextEpoch }; } catch { context = null; } }
+      if (context === null && this.#telemetry && typeof this.#telemetry.latestRecall === 'function') {
+        const latest = this.#telemetry.latestRecall(node.id);
+        if (latest) context = { sessionId: latest.sessionId, epoch: latest.epoch };
+      }
+      if (context !== null) this.#telemetryWrite(node, 'opened', { ...context, token: parsed.token, tier: 2 });
+    }
+    return result;
   }
 
   find(input) {
@@ -1182,6 +1253,16 @@ export class DisclosureGate {
         budgetKind: 'tokens', budget: charge.budget, used: charge.used, needed: charge.needed,
         tokens, tokenizerId: this.#tokenizerId,
       });
+    }
+    if (result.kind === 'experience') {
+      let context = audit === null ? null : { sessionId: audit.sessionId, epoch: audit.contextEpoch };
+      let node = null;
+      try { const parsed = this.#parseRef(input); if (!parsed.external) node = this.#graph.getNode(parsed.nodeId); } catch { node = null; }
+      if (context === null && node && this.#telemetry && typeof this.#telemetry.latestRecall === 'function') {
+        const latest = this.#telemetry.latestRecall(node.id);
+        if (latest) context = { sessionId: latest.sessionId, epoch: latest.epoch };
+      }
+      if (node && context !== null) this.#telemetryWrite(node, 'read', { ...context, token: result.ref ?? undefined, tier: 3, length: typeof result.content === 'string' ? charCount(result.content) : null });
     }
     return result;
   }

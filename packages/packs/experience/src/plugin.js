@@ -19,6 +19,7 @@ export const experiencePackPlugin = {
     ctx.provide(EXPERIENCE_PACK_SERVICE, new ExperiencePack({
       gate: ctx.writeGate, schemaRegistry: ctx.schemaRegistry, graph: ctx.gamGraph, governance: ctx.governance,
       switches: ctx.featureSwitches, store: ctx.sqliteStore,
+      telemetry: () => { try { return typeof ctx.get === 'function' ? ctx.get('experienceTelemetry') : undefined; } catch { return undefined; } },
     }));
   },
 };

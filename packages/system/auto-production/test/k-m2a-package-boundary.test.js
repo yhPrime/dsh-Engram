@@ -40,7 +40,7 @@ test('engram-auto-production is an MIT new-package workspace member with local-o
   assert.deepEqual([...pkg.files].sort(), ['LICENSE', 'README.md', 'src']);
   for (const entry of pkg.files) assert.ok(fs.existsSync(path.join(PKG_ROOT, entry)), 'files entry exists: ' + entry);
   const srcFiles = walk(path.join(PKG_ROOT, 'src')).map((file) => toPosix(path.relative(path.join(PKG_ROOT, 'src'), file))).sort();
-  assert.deepEqual(srcFiles, ['capture-runtime.js', 'event-journal.js', 'hot-rules.js', 'index.js', 'plugin.js']);
+  assert.deepEqual(srcFiles, ['capture-runtime.js', 'event-journal.js', 'experience-outcome-observer.js', 'hot-rules.js', 'index.js', 'plugin.js']);
   const testFiles = walk(path.join(PKG_ROOT, 'test')).map((file) => path.basename(file)).sort();
   for (const required of ['auto-production.test.js', 'k-m2a-package-boundary.test.js']) assert.ok(testFiles.includes(required), required + ' exists');
   assert.ok(fs.existsSync(path.join(PKG_ROOT, 'README.md')));
@@ -65,7 +65,7 @@ test('src imports only Node built-ins and package-local modules; no sleep-runtim
     for (const match of source.matchAll(/(?:from|import)\s*['"]([^'"]+)['"]/g)) specifiers.push({ file: path.basename(file), specifier: match[1] });
     assert.equal(/sleep-runtime|sleepRuntime|engram_sleep|contracts|gam-graph|gamGraph|memory-pack|experience-pack|skill-pack/.test(source), false, path.basename(file) + ' must not reference frozen/out-of-scope packages');
   }
-  assert.deepEqual([...new Set(specifiers.map((item) => item.specifier))].sort(), ['./capture-runtime.js', './event-journal.js', './hot-rules.js', './plugin.js', 'node:crypto'].sort());
+  assert.deepEqual([...new Set(specifiers.map((item) => item.specifier))].sort(), ['./capture-runtime.js', './event-journal.js', './experience-outcome-observer.js', './hot-rules.js', './plugin.js', 'node:crypto'].sort());
   for (const { file, specifier } of specifiers) {
     if (specifier.startsWith('node:')) { assert.equal(specifier, 'node:crypto', file + ' -> ' + specifier); continue; }
     const resolved = path.resolve(PKG_ROOT, 'src', specifier);

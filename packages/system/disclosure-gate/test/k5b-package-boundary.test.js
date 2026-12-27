@@ -18,7 +18,7 @@ import { gunzipSync } from 'node:zlib';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(HERE, '../../../..');
-const ITEM = { dir: 'packages/system/disclosure-gate', name: 'engram-disclosure-gate', src: ['card-renderer.js', 'context-budget.js', 'disclosure-gate.js', 'index.js', 'plugin.js', 'query-planner.js', 'relevance-calibration.js', 'relevance-selection.js', 'rule-injection-ledger.js', 'rule-recall-runtime.js'] };
+const ITEM = { dir: 'packages/system/disclosure-gate', name: 'engram-disclosure-gate', src: ['card-renderer.js', 'context-budget.js', 'disclosure-gate.js', 'index.js', 'lesson-usage-ledger.js', 'plugin.js', 'query-planner.js', 'relevance-calibration.js', 'relevance-selection.js', 'rule-injection-ledger.js', 'rule-recall-runtime.js'] };
 const DEPENDENCIES = {
   'engram-content-fs': '0.1.0-k1.0',
   'engram-contracts': '0.1.0-k1.0',
@@ -38,7 +38,8 @@ const IMPORTS = {
   'context-budget.js': { builtins: [], bare: [], relative: [] },
   'disclosure-gate.js': { builtins: ['node:crypto', 'node:fs', 'node:path'], bare: ['engram-contracts'], relative: ['./card-renderer.js', './context-budget.js', './query-planner.js', './relevance-calibration.js', './relevance-selection.js','./rule-injection-ledger.js','./rule-recall-runtime.js'] },
   'index.js': { builtins: [], bare: [], relative: ['./disclosure-gate.js', './plugin.js', './rule-injection-ledger.js', './rule-recall-runtime.js'] },
-  'plugin.js': { builtins: [], bare: [], relative: ['./disclosure-gate.js'] },
+  'lesson-usage-ledger.js': { builtins: ['node:crypto', 'node:fs', 'node:path'], bare: ['engram-contracts'], relative: [] },
+  'plugin.js': { builtins: [], bare: [], relative: ['./disclosure-gate.js', './lesson-usage-ledger.js'] },
   'query-planner.js': { builtins: [], bare: [], relative: ['./relevance-selection.js'] },
   'relevance-calibration.js': { builtins: [], bare: [], relative: [] },
   'relevance-selection.js': { builtins: [], bare: [], relative: ['./card-renderer.js'] },
@@ -240,7 +241,7 @@ test('public K5b export surface resolves by package name, matches by-path import
   }
   assert.equal(byName.DISCLOSURE_GATE_SERVICE, 'disclosureGate');
   assert.equal(byName.disclosureGatePlugin.name, 'disclosure-gate');
-  assert.deepEqual(byName.disclosureGatePlugin.inject, ['featureSwitches', 'gamGraph', 'indexEngine', 'governance', 'contentFs']);
+  assert.deepEqual(byName.disclosureGatePlugin.inject, ['featureSwitches', 'gamGraph', 'indexEngine', 'governance', 'contentFs', 'sqliteStore']);
   assert.equal(typeof byName.disclosureGatePlugin.apply, 'function');
   assert.equal(typeof byName.registerDisclosureDefinition, 'function');
   assert.equal(byName.DISCLOSURE_SWITCHES.length, 1);

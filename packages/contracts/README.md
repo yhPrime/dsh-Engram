@@ -33,3 +33,9 @@ This package defines only the storage-adjacent surface: the blob reference, stor
 
 - `SKILL_PACK_CONTRACT` is `{ id: 'engram.skill', version: '1.3.0' }` (additive minor from 1.2.0). `SKILL_PACK_METHODS` keeps all 14 existing names and appends `reviseTags` as the 15th public method. `COMMAND_API_METHODS` stays 2; no other contract, version or method table changed.
 - `SkillPack.admitCandidate(candidateInput, context)` is the sleep-only admission entry. `candidateInput` adds `evidenceSourceIds` to the original content fields; `context` carries the trusted actor/reason. It returns a structured decision and may create only a `draft` plus governance evidence, never an `active` skill.
+
+## M7.2c1 experience usage telemetry contract (additive, pure)
+- `EXPERIENCE_TELEMETRY_SCHEMA_VERSION = 1`, `EXPERIENCE_TELEMETRY_POLICY_VERSION = 'experience-telemetry-v1'`, `EXPERIENCE_TELEMETRY_EVENTS` has exactly seven frozen events: `recalled`, `opened`, `read`, `used`, `outcome_observed`, `session_ended`, plus the internal-only derived `weakened_signal` (`EXPERIENCE_TELEMETRY_DERIVED_EVENTS`). Stages are `active` or `trial` (`EXPERIENCE_TELEMETRY_STAGES`).
+- Event fields are closed (`EXPERIENCE_TELEMETRY_FIELDS`): `schemaVersion, lessonId, sessionId, epoch, stage, event, occurredAt, sourceKind, sourceRefHash, evidenceHash, meta`. Hashes must be lowercase 64-hex sha256 digests; raw refs/tokens are never fields.
+- `meta` is closed to lengths, hashes and short enum/reason tokens (`EXPERIENCE_TELEMETRY_META_FIELDS`: `tier, count, length, bytes, hash, enum, reason`). Prompt, answer, body text, tokens and confidence are rejected by `validateExperienceTelemetryEvent(event)` (returns an issues array; empty means valid).
+- `experienceTelemetryDedupeKey(event)` is the stable unique key `(lessonId, sessionId, epoch, stage, event)` serialized as a JSON array. These exports are additive; all existing contracts and method tables are unchanged.

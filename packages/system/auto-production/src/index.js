@@ -15,3 +15,7 @@ export {
   builtinHotRulesExtractor, extractBuiltinHotRules,
   BUILTIN_HOT_RULES_EXTRACTOR_ID, BUILTIN_HOT_RULES_POLICY_VERSION,
 } from './hot-rules.js';
+export {
+  ExperienceOutcomeObserver, createExperienceOutcomeObserver,
+  EXPERIENCE_OBSERVER_POLICY_VERSION, EXPERIENCE_OBSERVER_ACTOR, EXPERIENCE_OBSERVER_DECISIONS,
+} from './experience-outcome-observer.js';

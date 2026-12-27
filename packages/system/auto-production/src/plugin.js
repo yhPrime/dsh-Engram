@@ -7,8 +7,10 @@ import {
 import {
   AutoProductionError, AUTO_PRODUCTION_SWITCHES, AUTO_PRODUCTION_SWITCH_ID, AUTO_PRODUCTION_DEFAULTS, isPlainObject,
 } from './event-journal.js';
+import { ExperienceOutcomeObserver } from './experience-outcome-observer.js';
 
 export const AUTO_PRODUCTION_SERVICE = 'autoProduction';
+export const EXPERIENCE_OUTCOME_OBSERVER_SERVICE = 'experienceOutcomeObserver';
 
 export function registerAutoProductionDefinition(switches) {
   if (!switches || typeof switches.register !== 'function') throw new AutoProductionError('AUTO_INVALID', 'featureSwitches must expose register()');
@@ -86,6 +88,14 @@ export const autoProductionPlugin = {
     });
     registerAutoProductionDefinition(ctx.featureSwitches);
     ctx.provide(AUTO_PRODUCTION_SERVICE, runtime);
+    let getService = (name) => { try { return typeof ctx.get === 'function' ? ctx.get(name) : undefined; } catch { return undefined; } };
+    const observer = new ExperienceOutcomeObserver({
+      switches: ctx.featureSwitches, now: config.now,
+      telemetry: () => getService('experienceTelemetry'),
+      experiencePack: () => getService('experiencePack'),
+    });
+    try { ctx.provide(EXPERIENCE_OUTCOME_OBSERVER_SERVICE, observer); } catch { /* duplicate observer provider stays optional */ }
+    try { Object.defineProperty(runtime, 'experienceOutcomeObserver', { value: observer, enumerable: false, writable: false, configurable: false }); } catch { /* runtime shape stays authoritative */ }
     registerColdDrainJob(ctx, runtime);
     // Startup recovery: without waiting for a new observe/enqueue kick, recover expired leases
     // and drain hot then cold due work through the same public paths. Extractor failures are
