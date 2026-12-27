@@ -180,15 +180,15 @@ test('[REGRESSION] missing uiShell.bootstrap is rejected at construction with CL
   assert.throws(() => new ClientAdapter({ uiShell: { listContributions() { return []; }, bootstrap() {} }, commandApi: { execute() {} } }), isClientInvalid('uiShell without getView'));
 });
 
-test('listContributions returns fresh shallow copies of the uiShell catalogue: six workbench descriptors, no cache, receiver and errors untouched', () => {
+test('listContributions returns fresh shallow copies of the uiShell catalogue: seven workbench descriptors, no cache, receiver and errors untouched', () => {
   const ui = makeUi();
   const adapter = new ClientAdapter({ uiShell: ui, commandApi: makeCommand() });
   const source = ui.contributions;
   const first = adapter.listContributions();
   assert.deepEqual(first, source);
-  assert.deepEqual(first.map((c) => c.id), ['star-map', 'knowledge-tree', 'inbox', 'skill-manager', 'runtime-trace', 'controls']);
+  assert.deepEqual(first.map((c) => c.id), ['home', 'star-map', 'knowledge-tree', 'inbox', 'skill-manager', 'runtime-trace', 'controls']);
   assert.deepEqual(first.map((c) => c.id), UI_WORKBENCHES.map((w) => w.id));
-  assert.equal(first.length, 6);
+  assert.equal(first.length, 7);
   for (const entry of first) assert.equal(typeof entry.enabled, 'boolean');
   assert.notEqual(first, source, 'the array itself is a copy');
   for (let i = 0; i < first.length; i += 1) assert.notEqual(first[i], source[i], 'each descriptor is copied: ' + first[i].id);
@@ -210,7 +210,7 @@ test('listContributions returns fresh shallow copies of the uiShell catalogue: s
   // no cache: a live state change in the catalogue is reflected, and every call delegates again
   ui.contributions = UI_WORKBENCHES.map((entry) => ({ ...entry, enabled: false }));
   const afterStateChange = adapter.listContributions();
-  assert.equal(afterStateChange.length, 6);
+  assert.equal(afterStateChange.length, 7);
   assert.equal(afterStateChange.every((entry) => entry.enabled === false), true, 'disabled flags are read live, not cached');
   const callCount = ui.calls.length;
   adapter.listContributions(); adapter.listContributions();
@@ -598,8 +598,8 @@ test('renderLocalPage treats non-object, array and function args (and objects wi
   }
 });
 
-test('real UiShell integration: six enabled contributions, disabled/unknown/shell-disabled states and UI errors pass through without re-gating', () => {
-  const enabled = { shell: true, 'star-map': true, 'knowledge-tree': true, inbox: true, 'skill-manager': true, 'runtime-trace': true, controls: true };
+test('real UiShell integration: seven enabled contributions, disabled/unknown/shell-disabled states and UI errors pass through without re-gating', () => {
+  const enabled = { shell: true, home: true, 'star-map': true, 'knowledge-tree': true, inbox: true, 'skill-manager': true, 'runtime-trace': true, controls: true };
   const viewCalls = [];
   const viewData = [];
   const switches = {
@@ -615,7 +615,7 @@ test('real UiShell integration: six enabled contributions, disabled/unknown/shel
   const adapter = new ClientAdapter({ uiShell: ui, commandApi });
 
   const list = adapter.listContributions();
-  assert.equal(list.length, 6);
+  assert.equal(list.length, 7);
   assert.deepEqual(list.map((entry) => entry.id), UI_WORKBENCHES.map((entry) => entry.id));
   assert.equal(list.every((entry) => entry.enabled === true), true);
   const directList = ui.listContributions();
@@ -639,7 +639,7 @@ test('real UiShell integration: six enabled contributions, disabled/unknown/shel
   assert.equal(viewCalls.length, beforeDisabled);
   // listContributions reads the live disabled flag (no cache, no new registry)
   assert.equal(adapter.listContributions().find((entry) => entry.id === 'inbox').enabled, false);
-  assert.equal(adapter.listContributions().filter((entry) => entry.enabled).length, 5);
+  assert.equal(adapter.listContributions().filter((entry) => entry.enabled).length, 6);
   const disabledPage = adapter.renderLocalPage({ active: 'inbox' });
   assert.ok(disabledPage.includes('data-view-state="disabled"'));
   assert.equal(disabledPage.includes('data-workbench'), false);
@@ -665,7 +665,7 @@ test('real UiShell integration: six enabled contributions, disabled/unknown/shel
 
   // shell disabled: every contribution is reported disabled and the local page shows the global state
   enabled.shell = false;
-  assert.equal(adapter.listContributions().length, 6);
+  assert.equal(adapter.listContributions().length, 7);
   assert.equal(adapter.listContributions().every((entry) => entry.enabled === false), true);
   const shellOffPage = adapter.renderLocalPage({ active: 'inbox' });
   assert.ok(shellOffPage.includes('data-view-state="shell-disabled"'));

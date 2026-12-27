@@ -5,6 +5,7 @@ import { UiShellError } from './errors.js';
 export { UiShellError };
 
 export const UI_WORKBENCHES = Object.freeze([
+  Object.freeze({ id: 'home', title: '概览', view: 'home', switchId: 'ui.home', readOnly: true, description: 'Read-only overview of pending work, domains, switches and anomalies.' }),
   Object.freeze({ id: 'star-map', title: '知识地图 / 星图', view: 'starMap', switchId: 'ui.star-map', readOnly: true, description: 'Read-only theme and relation map.' }),
   Object.freeze({ id: 'knowledge-tree', title: '知识树', view: 'knowledgeTree', switchId: 'ui.knowledge-tree', readOnly: true, description: 'Theme/type knowledge tree.' }),
   Object.freeze({ id: 'inbox', title: '沉淀台', view: 'inbox', switchId: 'ui.inbox', readOnly: true, description: 'Review candidates and pending draft actions.' }),
@@ -18,6 +19,7 @@ function switchEntry(id, title, dependsOn, extra = {}) {
 }
 export const UI_SWITCHES = Object.freeze([
   switchEntry('ui.shell', '界面外壳', [], { group: '界面与星图/界面外壳' }),
+  switchEntry('ui.home', '概览', ['ui.shell'], { group: '界面与星图/工作台' }),
   switchEntry('ui.star-map', '星图', ['ui.shell'], { group: '界面与星图/工作台' }),
   switchEntry('ui.knowledge-tree', '知识树', ['ui.shell'], { group: '界面与星图/工作台' }),
   switchEntry('ui.inbox', '沉淀台', ['ui.shell'], { group: '界面与星图/工作台' }),

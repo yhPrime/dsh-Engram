@@ -22,7 +22,7 @@ const EXPECTED_PLUGIN_ORDER = [
   'memory-pack', 'experience-pack', 'skill-pack', 'rule-pack', 'embedding-local', 'index-engine', 'disclosure-gate',
   'auto-production', 'graph-organize', 'background-jobs', 'view-api', 'ui-shell', 'command-api', 'server-adapter', 'client-adapter',
 ];
-const EXPECTED_CONTRIBUTIONS = ['star-map', 'knowledge-tree', 'inbox', 'skill-manager', 'runtime-trace', 'controls'];
+const EXPECTED_CONTRIBUTIONS = ['home', 'star-map', 'knowledge-tree', 'inbox', 'skill-manager', 'runtime-trace', 'controls'];
 const EMPTY_QUERY = 'k8c1-no-such-engram-content-zzz-9f3a';
 
 function createFarm(t) {
@@ -139,11 +139,11 @@ test('real boot: 22 frozen services in kernel order, six enabled contributions, 
   assert.deepEqual(empty.refs, []);
 
   const contributions = services.uiShell.listContributions();
-  assert.equal(contributions.length, 6);
+  assert.equal(contributions.length, 7);
   assert.deepEqual(contributions.map((entry) => entry.id), EXPECTED_CONTRIBUTIONS);
   assert.equal(contributions.every((entry) => entry.enabled === true), true);
   const viaAdapter = services.clientAdapter.listContributions();
-  assert.equal(viaAdapter.length, 6);
+  assert.equal(viaAdapter.length, 7);
   assert.deepEqual(viaAdapter, contributions);
   assert.notEqual(viaAdapter, contributions);
 
@@ -332,7 +332,7 @@ test('dispose is idempotent and concurrency-safe: every concurrent caller awaits
   const rebooted = await createEngramRuntime({ dataRoot: root });
   farm.track(rebooted);
   assert.equal(rebooted.kernel.healthSnapshot().every((record) => record.state === 'active'), true);
-  assert.equal(rebooted.services.uiShell.listContributions().length, 6);
+  assert.equal(rebooted.services.uiShell.listContributions().length, 7);
   await rebooted.dispose();
   assert.equal(rebooted.kernel.healthSnapshot().every((record) => record.state === 'stopped'), true);
 });
@@ -389,7 +389,7 @@ test('concurrent boots on isolated roots use independent kernels and databases; 
   assert.equal(a.kernel.healthSnapshot().every((record) => record.state === 'stopped'), true);
   assert.equal(b.kernel.healthSnapshot().every((record) => record.state === 'active'), true, 'disposing A must not stop B');
   assert.equal(b.services.sqliteStore.isOpen, true);
-  assert.equal(b.services.uiShell.listContributions().length, 6);
+  assert.equal(b.services.uiShell.listContributions().length, 7);
   assert.equal(b.services.disclosureGate.propose(EMPTY_QUERY).tier, 0);
   await b.dispose();
   assert.equal(b.kernel.healthSnapshot().every((record) => record.state === 'stopped'), true);

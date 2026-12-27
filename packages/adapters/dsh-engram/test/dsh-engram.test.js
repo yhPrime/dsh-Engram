@@ -22,12 +22,12 @@ test('full default runtime boots on explicit temp dataRoot with 22 services, no 
   assert.equal('sleepRuntime' in rt.services, false, 'the default manifest has no legacy sleepRuntime service');
   assert.ok(rt.services.autoProduction !== undefined && rt.services.graphOrganize !== undefined);
   for (const name of ENGRAM_SERVICE_NAMES) assert.ok(rt.services[name] !== undefined && rt.services[name] !== null, name + ' should be available');
-  assert.equal(rt.services.uiShell.listContributions().length, 6);
+  assert.equal(rt.services.uiShell.listContributions().length, 7);
   const empty = rt.services.disclosureGate.propose('an empty query with no matching engram content zzz');
   assert.equal(empty.tier, 0); assert.equal(empty.injected, false); assert.deepEqual(empty.messages, []); assert.deepEqual(empty.refs, []);
   assert.equal(typeof rt.services.serverAdapter.propose, 'function');
   assert.equal(typeof rt.services.clientAdapter.renderLocalPage, 'function');
-  assert.equal(rt.services.clientAdapter.listContributions().length, 6);
+  assert.equal(rt.services.clientAdapter.listContributions().length, 7);
   await rt.dispose(); await rt.dispose();
 });
 

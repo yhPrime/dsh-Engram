@@ -336,7 +336,7 @@ test('workspace wiring (lockfile, node_modules link, require.resolve, test globs
     '注入 `uiShell, commandApi`',
     '`ClientAdapterError` 的 `CLIENT_INVALID` 只用于构造器协作者缺失或形状错误',
     '`listContributions()` → shallow copies of `uiShell.listContributions()`',
-    '返回六个工作台描述符及启用标志，不建立新注册表，也不缓存结果',
+    '返回七个工作台描述符及启用标志，不建立新注册表，也不缓存结果',
     '`getView(name,options={})` → delegates `uiShell.getView`',
     '原样透传禁用状态',
     '`executeCommand(action,input={})` → delegates `commandApi.execute`',

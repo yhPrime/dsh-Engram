@@ -203,7 +203,7 @@ test('default manifest keeps full 22-plugin equivalence and exposes the explicit
   assert.deepEqual(health.map((record) => record.name), PLUGIN_IDS);
   assert.equal(health.length, 22);
   assert.equal(health.every((record) => record.state === 'active' && record.error === null && record.quarantined === false), true);
-  assert.equal(rt.services.uiShell.listContributions().length, 6);
+  assert.equal(rt.services.uiShell.listContributions().length, 7);
   const empty = rt.services.disclosureGate.propose('w5-no-such-engram-content-zzz');
   assert.equal(empty.tier, 0);
   assert.equal(empty.injected, false);
@@ -352,7 +352,7 @@ test('omitting memory-pack degrades exactly command-api and client-adapter; the 
   assert.deepEqual(rt.services.serverAdapter.listTools().map((tool) => tool.name), ['engram_find', 'engram_open', 'engram_read', 'engram_feedback']);
   assert.equal(rt.services.clientAdapter, undefined);
   // Unaffected capabilities keep working: UI contributions and T0 disclosure still respond.
-  assert.equal(rt.services.uiShell.listContributions().length, 6);
+  assert.equal(rt.services.uiShell.listContributions().length, 7);
   assert.equal(rt.services.disclosureGate.propose('w5-degraded-empty-query-zzz').tier, 0);
   await rt.dispose();
 
@@ -363,7 +363,7 @@ test('omitting memory-pack degrades exactly command-api and client-adapter; the 
   assert.equal('sleepRuntime' in rebooted.services, false);
   assert.ok(rebooted.services.autoProduction !== undefined && rebooted.services.graphOrganize !== undefined);
   assert.equal(rebooted.assembly.groups.mechanism.includes('sleep-runtime'), false);
-  assert.equal(rebooted.services.uiShell.listContributions().length, 6);
+  assert.equal(rebooted.services.uiShell.listContributions().length, 7);
 });
 
 test('omitting a critical storage gateway fails closed with an explicit error before creating a kernel or writing any file', async (t) => {

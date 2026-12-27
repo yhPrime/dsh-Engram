@@ -205,7 +205,7 @@ test('K6 contract descriptors freeze sleep runtime method surface', () => {
 test('K7 contract descriptors freeze view-api and ui-shell method surfaces', () => {
   assert.deepEqual(VIEW_API_CONTRACT, { id: 'engram.view.api', version: '1.0.0' });
   assert.deepEqual(UI_SHELL_CONTRACT, { id: 'engram.ui.shell', version: '1.0.0' });
-  assert.deepEqual([...VIEW_API_METHODS], ['overview', 'starMap', 'knowledgeTree', 'inbox', 'skillManager', 'runtimeTrace', 'controls', 'getView']);
+  assert.deepEqual([...VIEW_API_METHODS], ['overview', 'starMap', 'knowledgeTree', 'inbox', 'skillManager', 'runtimeTrace', 'controls', 'home', 'getView']);
   assert.deepEqual([...UI_SHELL_METHODS], ['bootstrap', 'getView', 'listContributions', 'registerContribution']);
   assert.deepEqual(COMMAND_API_CONTRACT, { id: 'engram.command.api', version: '1.0.0' });
   assert.deepEqual([...COMMAND_API_METHODS], ['listActions', 'execute']);

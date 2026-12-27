@@ -6,10 +6,10 @@ UI shell foundation for Engram v5. It owns the UI feature-switch manifest and th
 
 Plugin: `uiShellPlugin` → `uiShell`; injects `viewApi, featureSwitches`; local contract `engram.ui.shell`, 4 methods: `bootstrap, getView, listContributions, registerContribution`. `UiShellError` codes: `UI_INVALID`, `UI_UNKNOWN_VIEW`, `UI_CONTRIBUTION_CONFLICT`.
 
-## Switch manifest (13)
+## Switch manifest (14)
 
 - master `ui.shell` (default true)
-- workbenches (each dependsOn `ui.shell`): `ui.star-map`, `ui.knowledge-tree`, `ui.inbox`, `ui.skill-manager`, `ui.runtime-trace`, `ui.controls`
+- workbenches (each dependsOn `ui.shell`): `ui.home`, `ui.star-map`, `ui.knowledge-tree`, `ui.inbox`, `ui.skill-manager`, `ui.runtime-trace`, `ui.controls`
 - star-map front-end flags (each dependsOn `ui.star-map`): `ui.star-map.labels` (default **false**), `ui.star-map.layers`, `ui.star-map.relations`, `ui.star-map.motion`, `ui.star-map.breathing`, `ui.star-map.stardust` (others default true)
 
 Every switch is rendered by the front-end via bootstrap's switchManifest and is enforced by `getView` before View API is called. Off = no data, not a reduced parameter.
@@ -17,11 +17,11 @@ Every switch is rendered by the front-end via bootstrap's switchManifest and is 
 ## API
 
 - `bootstrap()`: `{enabled,version:1,contributions,switchManifest}`; switchManifest is the **full** hub snapshot (all domains) so every function is visible. Contributions include an enabled flag (master AND workbench switch).
-- `listContributions()`: built-ins in order `star-map, knowledge-tree, inbox, skill-manager, runtime-trace, controls`, each `{id,title,view,switchId,readOnly,description,enabled}`.
+- `listContributions()`: built-ins in order `home, star-map, knowledge-tree, inbox, skill-manager, runtime-trace, controls`, each `{id,title,view,switchId,readOnly,description,enabled}`.
 - `getView(name, options?)`: name is a contribution id. If `ui.shell` or its switch is off → `{enabled:false,view,data:null,reason}` without calling View API; otherwise `{enabled:true,view,data}` where data is the View API DTO. Unknown name → `UI_UNKNOWN_VIEW`; invalid options → `UI_INVALID`.
 - `registerContribution({id,title,view,switchId,description?,readOnly?})`: adds an in-memory contribution for later Client Adapter UI plugins. id must be kebab-case and unique; view must be a View API view name (not getView); switchId must already be registered. Returns the described entry. No persistence.
 
-All public inputs snapshot once. Contributions are metadata only; the six built-ins name their target views and switches. Colors by theme, shape drawings, label suppression, star-orbit/3D layouts and motion freeze are pure render functions exposed by the star-map renderer and wired by the Client Adapter. No DB access here; only View API. No install.
+All public inputs snapshot once. Contributions are metadata only; the seven built-ins name their target views and switches. Colors by theme, shape drawings, label suppression, star-orbit/3D layouts and motion freeze are pure render functions exposed by the star-map renderer and wired by the Client Adapter. No DB access here; only View API. No install.
 
 ## Star map renderer
 
@@ -37,7 +37,7 @@ Exports: `buildStarMapScene(viewModel, options)`, `drawStarMap(ctx, viewModel, o
 - `drawStarMap` draws background, stardust, layouts (when layers on), edges (when relations on), theme/root/node halos and wireframes, then labels last. It returns `{layout,width,height,nodes,edges,themes,textDraws}`; `edges` is the scene edge total, not the number drawn when relations is off. Required ctx methods are validated per chosen options: always beginPath/moveTo/lineTo/stroke/fill/arc, plus fillText when labels on, ellipse when orbit+layers on, and closePath for layers layout. clearRect/save/restore/fillRect are optional. It uses only standard canvas primitives: beginPath/moveTo/lineTo/closePath/stroke/fill/arc/ellipse/fillRect/clearRect/fillText/save/restore.
 - Every switch maps to an existing `ui.star-map.*` manifest entry; gate with `uiShell.getView('star-map')` first and pass the enabled switch values. Nothing here reads storage or performs a transition.
 
-Other workbenches (knowledge tree/inbox/skills/runtime/controls) render through their View DTOs; their DOM panels are provided below, the local app shell by `src/local-app.js`, and write commands by `engram-command-api`.
+Other workbenches (overview, knowledge tree/inbox/skills/runtime/controls) render through their View DTOs; their DOM panels are provided below, the local app shell by `src/local-app.js`, and write commands by `engram-command-api`.
 
 ## Workbench panels and local UI document
 
@@ -48,9 +48,10 @@ Other workbenches (knowledge tree/inbox/skills/runtime/controls) render through 
 - skill-manager: name/description/state/tags/revHash/file count and action buttons with the same data attributes; `revise` is marked `data-needs-form="true"` (no inline form); the body is never rendered.
 - runtime-trace: semantic tables for recent governance runs and outbox events; payloads are not expanded/rendered; empty states for each.
 - controls: one row per switch with `data-switch-id`, checked checkbox reflecting `enabled`, visible id/owner/default/override/enabled state and `data-command="controls.setEnabled"`.
+- home: read-only overview cards for to-dos, four knowledge domains, capability switches (critical-off list, summary counts) and anomalies (failed jobs/runs); it renders View data only and adds no command buttons.
 - star-map: a focusable `<canvas data-engram-star-map="true">` shell (width/height/layout, role img + aria label) plus a theme legend with themeColor swatches. `drawStarMap` paints the actual canvas in the client.
 
-`renderWorkbench(name, dto, options?)` dispatches the six contribution ids; unknown id → UiShellError `UI_UNKNOWN_VIEW`. It never reads storage or calls commands.
+`renderWorkbench(name, dto, options?)` dispatches the seven contribution ids; unknown id → UiShellError `UI_UNKNOWN_VIEW`. It never reads storage or calls commands.
 
 `src/local-app.js` builds a complete self-contained HTML document for the local workbench: `renderLocalPage({uiShell, active='star-map', options={}})` calls `bootstrap()` and `getView(active, options)`, emits nav tabs (enabled links, disabled spans), switch count, inline CSS, no script, and one of: enabled panel, disabled workbench notice, shell-disabled notice, unknown-workbench notice. `normalizeLocalRequest(url='')` parses a `?view=` query (fragment ignored, missing/blank → star-map). It uses URLSearchParams only; no server, no network, no host slot. Private/sensitive data is never embedded as script; the host adapter provides HTTP routes and client event wiring. Footer and labels are English; `lang="zh-CN"` is the document language setting.
 

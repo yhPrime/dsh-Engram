@@ -103,7 +103,7 @@ test('star-map canvas shell and dispatch are safe and keys map to the right view
   assert.ok(html.includes('data-engram-star-map="true"')); assert.ok(html.includes('data-layout="layers"')); assert.ok(html.includes('width="800"'));
   assert.ok(html.includes('tabindex="0"') && html.includes('role="img"')); assert.ok(!html.includes('<img')); assert.ok(html.includes('aria-label="Knowledge star map with 2 nodes in 1 themes'));
   assert.equal(renderWorkbench('star-map', sm), renderStarMapPanel(sm, {})); assert.equal(renderWorkbench('controls', { switches: [] }).includes('data-workbench="controls"'), true);
-  for (const name of ['knowledge-tree','inbox','skill-manager','runtime-trace','controls']) assert.equal(renderWorkbench(name, name === 'knowledge-tree' ? {themes:[]} : name === 'inbox' ? {items:[], total:0} : name === 'skill-manager' ? {items:[], total:0} : name === 'runtime-trace' ? {runs:[], outbox:[]} : {switches:[]}).includes('data-workbench="' + name + '"'), true);
+  for (const name of ['home','knowledge-tree','inbox','skill-manager','runtime-trace','controls']) assert.equal(renderWorkbench(name, name === 'home' ? {} : name === 'knowledge-tree' ? {themes:[]} : name === 'inbox' ? {items:[], total:0} : name === 'skill-manager' ? {items:[], total:0} : name === 'runtime-trace' ? {runs:[], outbox:[]} : {switches:[]}).includes('data-workbench="' + name + '"'), true);
   assert.throws(() => renderWorkbench('nope', {}), (e) => e instanceof UiShellError && e.code === 'UI_UNKNOWN_VIEW');
 });
 

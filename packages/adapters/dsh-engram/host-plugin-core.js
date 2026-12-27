@@ -24,7 +24,7 @@ export function createExternalDisclosurePort(external, { isEnabled = null } = {}
 
 export const ENGRAM_VIEW_PATH = '/engram-api/view';
 export const ENGRAM_COMMAND_PATH = '/engram-api/command';
-const WORKBENCH_VIEWS = new Set(['star-map', 'knowledge-tree', 'inbox', 'skill-manager', 'runtime-trace', 'controls']);
+const WORKBENCH_VIEWS = new Set(['home', 'star-map', 'knowledge-tree', 'inbox', 'skill-manager', 'runtime-trace', 'controls']);
 const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' };
 function json(status, payload) { return new Response(JSON.stringify(payload), { status, headers: JSON_HEADERS }); }
 export function readExternalDigestState(file) { return readExternalState(file)?.digests ?? null; }

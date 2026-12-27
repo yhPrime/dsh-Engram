@@ -6,7 +6,7 @@ Engram 的宿主无关客户端适配核心。它在 UI 外壳的贡献目录、
 
 Contract `engram.client.adapter`, 4 methods：契约 `engram.client.adapter`，共 4 个方法。插件 `clientAdapterPlugin` 提供服务 `clientAdapter`，注入 `uiShell, commandApi`。`ClientAdapterError` 的 `CLIENT_INVALID` 只用于构造器协作者缺失或形状错误。
 
-- `listContributions()` → shallow copies of `uiShell.listContributions()`：返回六个工作台描述符及启用标志，不建立新注册表，也不缓存结果。
+- `listContributions()` → shallow copies of `uiShell.listContributions()`：返回七个工作台描述符及启用标志，不建立新注册表，也不缓存结果。
 - `getView(name,options={})` → delegates `uiShell.getView`：原样透传禁用状态（`{enabled:false,...}`）、未知视图与非法选项错误；开关关闭时不会越过外壳访问视图数据。
 - `executeCommand(action,input={})` → delegates `commandApi.execute`：原样透传 UI 功能闸门、输入校验、领域错误与返回结果，不提供绕过入口。
 - `renderLocalPage({active?,options?})` → delegates the local HTML document renderer in ui-shell：始终使用本适配器注入的 `uiShell`（调用方不能借参数替换为另一个外壳）；其余参数沿用本地页的快照语义，非对象参数使用本地页默认视图。

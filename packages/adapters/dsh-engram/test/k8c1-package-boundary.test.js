@@ -86,7 +86,7 @@ const DEP_DIRS = {
 const EXPECTED_SRC_FILES = ['index.js'];
 const EXPECTED_PACK_PATHS = ['LICENSE', 'README.md', 'client.js', 'cordis.patch.yml', 'external-skill-manager.js', 'host-hooks.js', 'host-plugin-core.js', 'host-skill-provider.js', 'package.json', 'plugin.js', 'src/index.js'].sort();
 const EXPECTED_EXPORTS = ['ENGRAM_SERVICE_NAMES', 'EngramShellError', 'createEngramRuntime'].sort();
-const EXPECTED_TEST_FILES = ['client-shell.test.js', 'dsh-engram-adversarial.test.js', 'dsh-engram.test.js', 'external-skill-manager.test.js', 'host-hooks.test.js', 'host-skill-provider.test.js', 'host-wiring.test.js', 'k11-capture-scope.test.js', 'k8c1-package-boundary.test.js', 'm2c1-wiring.test.js', 'm72-a3-rule-recall-host.test.js', 'm72-c2-host-observer-wiring.test.js', 'm72-c3-supervision-wiring.test.js', 'shell-assembly.test.js'];
+const EXPECTED_TEST_FILES = ['client-shell.test.js', 'dsh-engram-adversarial.test.js', 'dsh-engram.test.js', 'external-skill-manager.test.js', 'host-hooks.test.js', 'host-skill-provider.test.js', 'host-wiring.test.js', 'k11-capture-scope.test.js', 'k8c1-package-boundary.test.js', 'm2c1-wiring.test.js', 'm72-a3-rule-recall-host.test.js', 'm72-c2-host-observer-wiring.test.js', 'm72-c3-supervision-wiring.test.js', 'm8-home-overview.test.js', 'shell-assembly.test.js'];
 const EXPECTED_SERVICE_NAMES = [
   'sqliteStore', 'contentFs', 'schemaRegistry', 'gamGraph', 'writeGate', 'governance', 'featureSwitches',
   'memoryPack', 'experiencePack', 'skillPack', 'rulePack', 'embeddingLocal', 'indexEngine', 'disclosureGate', 'autoProduction', 'graphOrganize',
@@ -379,7 +379,7 @@ test('workspace wiring (lockfile, node_modules link, require.resolve, test globs
   assert.equal(existsSync(path.join(PKG_ROOT, 'node_modules')), false, 'no nested node_modules');
 
   const packageTests = globSync('test/*.test.js', { cwd: PKG_ROOT }).map(toPosix).sort();
-  assert.deepEqual(packageTests, ['test/client-shell.test.js', 'test/dsh-engram-adversarial.test.js', 'test/dsh-engram.test.js', 'test/external-skill-manager.test.js', 'test/host-hooks.test.js', 'test/host-skill-provider.test.js', 'test/host-wiring.test.js', 'test/k11-capture-scope.test.js', 'test/k8c1-package-boundary.test.js', 'test/m2c1-wiring.test.js', 'test/m6-3-host-wiring.test.js', 'test/m7-s2a-rule-wiring.test.js', 'test/m7-s3b-context-epoch.test.js', 'test/m71-rule-confirmation-flow.test.js', 'test/m72-a1-rule-v2-wiring.test.js', 'test/m72-a2-rule-capture-flow.test.js', 'test/m72-a3-rule-recall-host.test.js', 'test/m72-b2-skill-batch-flow.test.js', 'test/m72-c1-host-experience-telemetry.test.js', 'test/m72-c2-host-observer-wiring.test.js', 'test/m72-c3-supervision-wiring.test.js', 'test/m8-switch-panel.test.js', 'test/shell-assembly.test.js']);
+  assert.deepEqual(packageTests, ['test/client-shell.test.js', 'test/dsh-engram-adversarial.test.js', 'test/dsh-engram.test.js', 'test/external-skill-manager.test.js', 'test/host-hooks.test.js', 'test/host-skill-provider.test.js', 'test/host-wiring.test.js', 'test/k11-capture-scope.test.js', 'test/k8c1-package-boundary.test.js', 'test/m2c1-wiring.test.js', 'test/m6-3-host-wiring.test.js', 'test/m7-s2a-rule-wiring.test.js', 'test/m7-s3b-context-epoch.test.js', 'test/m71-rule-confirmation-flow.test.js', 'test/m72-a1-rule-v2-wiring.test.js', 'test/m72-a2-rule-capture-flow.test.js', 'test/m72-a3-rule-recall-host.test.js', 'test/m72-b2-skill-batch-flow.test.js', 'test/m72-c1-host-experience-telemetry.test.js', 'test/m72-c2-host-observer-wiring.test.js', 'test/m72-c3-supervision-wiring.test.js', 'test/m8-home-overview.test.js', 'test/m8-switch-panel.test.js', 'test/shell-assembly.test.js']);
   const rootTests = globSync('packages/**/*.test.js', { cwd: REPO_ROOT }).map(toPosix);
   for (const required of EXPECTED_TEST_FILES) assert.ok(rootTests.includes(ITEM.dir + '/test/' + required), 'root test glob includes ' + required);
 
@@ -514,7 +514,7 @@ test('extracted tarball imports and boots the shell by package name once only th
     "  assert.deepEqual(Object.keys(rt.services), [...mod.ENGRAM_SERVICE_NAMES]);",
     "  assert.equal(Object.isFrozen(rt.services), true);",
     "  for (const name of mod.ENGRAM_SERVICE_NAMES) assert.equal(rt.services[name], rt.kernel.ctx.get(name));",
-    "  assert.equal(rt.services.uiShell.listContributions().length, 6);",
+    "  assert.equal(rt.services.uiShell.listContributions().length, 7);",
     "  const empty = rt.services.disclosureGate.propose('k8c1-no-such-engram-content-zzz-9f3a');",
     "  assert.equal(empty.tier, 0);",
     "  assert.equal(empty.injected, false);",

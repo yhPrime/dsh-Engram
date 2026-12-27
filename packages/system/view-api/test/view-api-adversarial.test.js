@@ -23,7 +23,7 @@ import { ViewApi, ViewApiError, viewApiPlugin, VIEW_API_SERVICE } from '../src/i
 
 const FIXED_NOW = Date.UTC(2026, 11, 23, 0, 0, 0);
 const ISO = new Date(FIXED_NOW).toISOString();
-const VIEWS = ['overview', 'starMap', 'knowledgeTree', 'inbox', 'skillManager', 'runtimeTrace', 'controls'];
+const VIEWS = ['overview', 'starMap', 'knowledgeTree', 'inbox', 'skillManager', 'runtimeTrace', 'controls', 'home'];
 const vErr = (code) => (error) => error instanceof ViewApiError && error.code === code;
 const keys = (object) => Object.keys(object).sort();
 
@@ -428,7 +428,7 @@ test('limit boundaries and option validation for every view and getView', () => 
     assert.throws(() => api.runtimeTrace({ limit: bad }), vErr('VIEW_INVALID'), 'runtimeTrace limit ' + String(bad));
   }
 
-  for (const name of ['overview', 'starMap', 'knowledgeTree', 'controls']) {
+  for (const name of ['overview', 'starMap', 'knowledgeTree', 'controls', 'home']) {
     assert.throws(() => api[name]({ limit: 1 }), vErr('VIEW_INVALID'), name + ' accepts no options');
   }
   for (const name of ['inbox', 'skillManager', 'runtimeTrace']) {
@@ -476,6 +476,7 @@ test('every view snapshots option getters once, calls only the documented provid
     skillManager: { listNodes: 1, listEdges: 0, listOutbox: 0, listRuns: 0, snapshot: 0 },
     runtimeTrace: { listNodes: 0, listEdges: 0, listOutbox: 1, listRuns: 1, snapshot: 0 },
     controls: { listNodes: 0, listEdges: 0, listOutbox: 0, listRuns: 0, snapshot: 1 },
+    home: { listNodes: 1, listEdges: 0, listOutbox: 0, listRuns: 1, snapshot: 1 },
   };
   for (const name of VIEWS) {
     env.resetCalls();
@@ -485,7 +486,10 @@ test('every view snapshots option getters once, calls only the documented provid
     assert.deepEqual(actual, expected[name], name + ' provider call counts');
     assert.equal(env.calls.now, 1, name + ' calls now exactly once');
     assert.equal(out.generatedAt, ISO);
-    for (const list of Object.values(env.args)) for (const argument of list) assert.deepEqual(argument, {});
+    if (name === 'home') {
+      assert.deepEqual(env.args.listRuns, [{ status: 'failed' }], 'home asks governance for failed runs only');
+      for (const key of ['listNodes', 'listEdges', 'listOutbox']) for (const argument of env.args[key]) assert.deepEqual(argument, {});
+    } else for (const list of Object.values(env.args)) for (const argument of list) assert.deepEqual(argument, {});
   }
   env.resetCalls();
   assert.equal(api.getView('starMap').generatedAt, ISO);
@@ -723,7 +727,7 @@ test('live kernel: all eight methods are read-only and mutating every returned D
   const baseline = shape();
   const collect = () => ({
     overview: b.views.overview(), starMap: b.views.starMap(), knowledgeTree: b.views.knowledgeTree(),
-    inbox: b.views.inbox(), skillManager: b.views.skillManager(), runtimeTrace: b.views.runtimeTrace(), controls: b.views.controls(),
+    inbox: b.views.inbox(), skillManager: b.views.skillManager(), runtimeTrace: b.views.runtimeTrace(), controls: b.views.controls(), home: b.views.home(),
     getViewInbox: b.views.getView('inbox'), getViewStarMap: b.views.getView('starMap'),
   });
   const first = collect();

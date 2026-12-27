@@ -513,8 +513,9 @@ function HTMLTagCloseCount(html) {
   return (html.match(/<canvas\b/g) || []).length + (html.match(/<\/canvas>/g) || []).length;
 }
 
-test('renderWorkbench dispatches all six contribution ids, passes options only to star-map, and rejects every unknown/prototype name with UiShellError UI_UNKNOWN_VIEW', () => {
+test('renderWorkbench dispatches all seven contribution ids, passes options only to star-map, and rejects every unknown/prototype name with UiShellError UI_UNKNOWN_VIEW', () => {
   const dtoByView = {
+    home: { todos: { total: 0, items: [] }, domains: {}, switches: { total: 0, enabled: 0, disabled: 0, overridden: 0, criticalOff: [] }, anomalies: { total: 0, jobs: { status: 'unavailable', failed: [] }, items: [] } },
     'knowledge-tree': { themes: [] }, inbox: { total: 0, items: [] }, 'skill-manager': { total: 0, items: [] },
     'runtime-trace': { runs: [], outbox: [] }, controls: { enabled: 0, disabled: 0, switches: [] },
   };
@@ -523,12 +524,13 @@ test('renderWorkbench dispatches all six contribution ids, passes options only t
   assert.equal(renderWorkbench('skill-manager', dtoByView['skill-manager']), renderSkillManager(dtoByView['skill-manager']));
   assert.equal(renderWorkbench('runtime-trace', dtoByView['runtime-trace']), renderRuntimeTrace(dtoByView['runtime-trace']));
   assert.equal(renderWorkbench('controls', dtoByView.controls), renderControls(dtoByView.controls));
+  assert.ok(renderWorkbench('home', dtoByView.home).includes('data-workbench="home"'));
   const starDto = { themes: [], nodes: [], edges: [] };
   assert.equal(renderWorkbench('star-map', starDto, { layout: 'layers', width: 800, height: 600 }), renderStarMapPanel(starDto, { layout: 'layers', width: 800, height: 600 }));
   assert.equal(renderWorkbench('star-map', starDto), renderStarMapPanel(starDto, {}));
   assert.equal(renderWorkbench('controls', dtoByView.controls, { layout: 'layers', width: 800 }), renderControls(dtoByView.controls), 'non-star views ignore options');
   // undefined DTOs still produce the empty shell rather than throwing
-  for (const name of ['knowledge-tree', 'inbox', 'skill-manager', 'runtime-trace', 'controls', 'star-map']) {
+  for (const name of ['home', 'knowledge-tree', 'inbox', 'skill-manager', 'runtime-trace', 'controls', 'star-map']) {
     assert.ok(renderWorkbench(name).includes('data-workbench="' + name + '"'), 'undefined DTO renders empty ' + name);
   }
   for (const bad of ['nope', '', 'INBOX', 'star-map ', 'star-map/x', 'constructor', '__proto__', 'toString', 'hasOwnProperty', 'valueOf', undefined, null, 0, 42, true, {}, ['inbox'], Symbol('x')]) {

@@ -234,7 +234,59 @@ export function renderStarMapPanel(dto, options = {}) {
   return html;
 }
 
+function renderHome(dto) {
+  const todos = dto && typeof dto.todos === 'object' && !Array.isArray(dto.todos) ? dto.todos : {};
+  const items = arr(todos.items); const counts = todos.counts && typeof todos.counts === 'object' && !Array.isArray(todos.counts) ? todos.counts : {};
+  const todoTotal = Number.isFinite(todos.total) ? todos.total : items.length;
+  const domains = dto && dto.domains && typeof dto.domains === 'object' && !Array.isArray(dto.domains) ? dto.domains : {};
+  const switches = dto && dto.switches && typeof dto.switches === 'object' && !Array.isArray(dto.switches) ? dto.switches : {};
+  const criticalOff = arr(switches.criticalOff);
+  const anomalies = dto && dto.anomalies && typeof dto.anomalies === 'object' && !Array.isArray(dto.anomalies) ? dto.anomalies : {};
+  const jobs = anomalies.jobs && typeof anomalies.jobs === 'object' && !Array.isArray(anomalies.jobs) ? anomalies.jobs : {};
+  const failedJobs = arr(jobs.failed); const anomalyRuns = arr(anomalies.items);
+  let html = '<section class="engram-panel" data-workbench="home" aria-labelledby="engram-home-title"><h2 id="engram-home-title">Overview</h2>';
+  html += '<h3>To-dos <span class="engram-count" data-home-todos-total="' + escapeHtml(todoTotal) + '">' + escapeHtml(todoTotal) + '</span></h3>';
+  if (!items.length) html += '<p class="engram-empty" data-empty="true" data-empty-of="todos">Nothing needs attention.</p>';
+  else {
+    html += '<ul class="engram-card-list" data-home-todos="true">';
+    for (const item of items) html += '<li class="engram-card" data-workbench-item="home" data-home-todo="' + escapeHtml(item.id) + '" data-home-todo-kind="' + escapeHtml(item.kind) + '" data-home-todo-reason="' + escapeHtml(item.reason) + '"><h3>' + escapeHtml(item.title) + '</h3><p class="engram-meta">' + escapeHtml(item.kind) + ' · ' + escapeHtml(item.reason) + '</p></li>';
+    html += '</ul>';
+  }
+  html += '<p class="engram-meta" data-home-counts="true">rule ' + escapeHtml(counts.rule ?? 0) + ' · skill ' + escapeHtml(counts.skill ?? 0) + ' · experience ' + escapeHtml(counts.experience ?? 0) + ' · memory ' + escapeHtml(counts.memory ?? 0) + ' · jobs ' + escapeHtml(counts.jobs === null || counts.jobs === undefined ? 'unavailable' : counts.jobs) + '</p>';
+  html += '<h3>Domains</h3><ul class="engram-card-list" data-home-domains="true">';
+  for (const key of ['memory', 'experience', 'skill', 'rule']) {
+    const value = domains[key] && typeof domains[key] === 'object' && !Array.isArray(domains[key]) ? domains[key] : {};
+    html += '<li class="engram-card" data-home-domain="' + key + '" data-home-domain-total="' + escapeHtml(value.total ?? 0) + '" data-home-domain-active="' + escapeHtml(value.active ?? 0) + '" data-home-domain-pending="' + escapeHtml(value.pending ?? 0) + '">' + key + ' · total ' + escapeHtml(value.total ?? 0) + ' · active ' + escapeHtml(value.active ?? 0) + ' · pending ' + escapeHtml(value.pending ?? 0) + '</li>';
+  }
+  html += '</ul>';
+  html += '<h3>Switches <span class="engram-count">' + escapeHtml(switches.total ?? 0) + '</span></h3>';
+  html += '<p class="engram-meta" data-home-switches-summary="true">enabled ' + escapeHtml(switches.enabled ?? 0) + ' · disabled ' + escapeHtml(switches.disabled ?? 0) + ' · overridden ' + escapeHtml(switches.overridden ?? 0) + '</p>';
+  if (!criticalOff.length) html += '<p class="engram-empty" data-empty="true" data-empty-of="critical-off">Every critical capability is on.</p>';
+  else {
+    html += '<ul class="engram-switch-list" data-home-critical-off="true">';
+    for (const entry of criticalOff) html += '<li class="engram-switch" data-home-switch="' + escapeHtml(entry.id) + '" data-home-switch-state="' + escapeHtml(entry.state) + '">' + escapeHtml(entry.title ?? entry.id) + ' · ' + escapeHtml(entry.id) + ' · ' + escapeHtml(entry.group ?? '') + ' · ' + escapeHtml(entry.state) + '</li>';
+    html += '</ul>';
+  }
+  html += '<h3>Anomalies <span class="engram-count" data-home-anomalies-total="' + escapeHtml(anomalies.total ?? 0) + '">' + escapeHtml(anomalies.total ?? 0) + '</span></h3>';
+  if (jobs.status === 'unavailable') html += '<p class="engram-meta" data-home-jobs-status="unavailable">Background jobs status is unavailable.</p>';
+  else if (jobs.status === 'paused') html += '<p class="engram-meta" data-home-jobs-status="paused">Background jobs are paused.</p>';
+  if (failedJobs.length) {
+    html += '<ul class="engram-card-list" data-home-failed-jobs="true">';
+    for (const job of failedJobs) html += '<li class="engram-card" data-home-job="' + escapeHtml(job.id) + '" data-home-job-status="' + escapeHtml(job.status) + '">Job ' + escapeHtml(job.id) + ' · ' + escapeHtml(job.status) + '</li>';
+    html += '</ul>';
+  }
+  if (!anomalyRuns.length && !failedJobs.length) html += '<p class="engram-empty" data-empty="true" data-empty-of="anomalies">No failed jobs or runs.</p>';
+  if (anomalyRuns.length) {
+    html += '<table class="engram-table" data-table="home-anomalies"><thead><tr><th scope="col">Run</th><th scope="col">Kind</th><th scope="col">Status</th><th scope="col">Started</th></tr></thead><tbody>';
+    for (const run of anomalyRuns) html += '<tr data-home-run="' + escapeHtml(run.id) + '"><td>' + escapeHtml(run.id) + '</td><td>' + escapeHtml(run.kind ?? '') + '</td><td>' + escapeHtml(run.status) + '</td><td>' + escapeHtml(run.startedAt ?? '') + '</td></tr>';
+    html += '</tbody></table>';
+  }
+  html += '</section>';
+  return html;
+}
+
 const RENDERERS = new Map([
+  ['home', renderHome],
   ['knowledge-tree', renderKnowledgeTree], ['inbox', renderInbox], ['skill-manager', renderSkillManager],
   ['runtime-trace', renderRuntimeTrace], ['controls', renderControls],
 ]);
@@ -286,4 +338,3 @@ export function experienceObservationPresentation(dto) {
     label, notice, items: Object.freeze(items), exits: topExits, approvalRequired: false,
   });
 }
-

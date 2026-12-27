@@ -354,14 +354,43 @@ window.__ModuleLoader__.load({
       '[data-engram-client] .ew-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-wrap: anywhere; }',
       '[data-engram-client] .ew-subtle { color: var(--dsw-alias-label-caption); font-size: 12px; line-height: 1.6; }',
       '[data-engram-client] .ew-stack-gap { display: grid; gap: 10px; }',
+      '[data-engram-client] .wb-home { display: flex; flex-direction: column; gap: 16px; min-width: 0; }',
+      '[data-engram-client] .wb-home-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; align-items: start; min-width: 0; }',
+      '[data-engram-client] .wb-home-card { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 16px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 14px; background: color-mix(in srgb, var(--dsw-alias-bg-layer-1) 78%, transparent); }',
+      '[data-engram-client] .wb-home-card-title { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 10px; min-width: 0; font-size: 13px; font-weight: 650; letter-spacing: .02em; color: var(--dsw-alias-label-primary); }',
+      '[data-engram-client] .wb-home-count { font-size: 12px; font-weight: 500; color: var(--dsw-alias-label-caption); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }',
+      '[data-engram-client] .wb-home-number { font-size: 20px; line-height: 1.15; font-weight: 650; color: var(--dsw-alias-label-primary); font-variant-numeric: tabular-nums; }',
+      '[data-engram-client] .wb-home-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; width: 100%; padding: 8px 10px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 10px; background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 60%, transparent); color: var(--dsw-alias-label-primary); font-size: 12px; line-height: 1.55; text-align: left; overflow-wrap: anywhere; }',
+      '[data-engram-client] button.wb-home-row { cursor: pointer; }',
+      '[data-engram-client] button.wb-home-row:hover:not(:disabled) { border-color: var(--dsw-alias-border-l3); background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 82%, transparent); }',
+      '[data-engram-client] button.wb-home-row:disabled { opacity: .6; cursor: default; }',
+      '[data-engram-client] .wb-home-row-title { flex: 1 1 auto; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }',
+      '[data-engram-client] .wb-home-row-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; color: var(--dsw-alias-label-secondary); font-size: 12px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }',
+      '[data-engram-client] .wb-home-empty { margin: 0; font-size: 12px; line-height: 1.6; color: var(--dsw-alias-label-caption); }',
+      '[data-engram-client] .wb-home-note { margin: 0; font-size: 12px; line-height: 1.6; color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere; }',
+      '[data-engram-client] .wb-home-domain { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 10px; min-width: 0; }',
+      '[data-engram-client] .wb-home-domain-name { min-width: 0; font-size: 12px; font-weight: 600; color: var(--dsw-alias-label-primary); }',
+      '[data-engram-client] .wb-home-domain-meta { display: flex; flex-wrap: wrap; gap: 6px 10px; min-width: 0; color: var(--dsw-alias-label-secondary); font-size: 12px; font-variant-numeric: tabular-nums; }',
+      '[data-engram-client] .wb-home-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }',
+      '[data-engram-client] .wb-home-stats { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-width: 0; font-size: 12px; color: var(--dsw-alias-label-secondary); font-variant-numeric: tabular-nums; }',
+      '[data-engram-client] .wb-home-stat { white-space: nowrap; font-variant-numeric: tabular-nums; }',
+      '[data-engram-client] .wb-home-detail { display: block; }',
+      '[data-engram-client] .wb-home-detail > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; cursor: pointer; list-style: none; }',
+      '[data-engram-client] .wb-home-detail > summary::-webkit-details-marker { display: none; }',
+      '[data-engram-client] .wb-home-detail > summary::before { content: "+"; flex: none; width: 12px; font-size: 12px; color: var(--dsw-alias-label-caption); }',
+      '[data-engram-client] .wb-home-detail[open] > summary::before { content: "-"; }',
+      '[data-engram-client] .wb-home-detail-body { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; margin-top: 8px; }',
+      '@media (max-width: 980px) { [data-engram-client] .wb-home-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }',
       '@media (max-width: 640px) { [data-engram-client] .ew-file-split { grid-template-columns: minmax(0, 1fr); } [data-engram-client] .ew-dialog-backdrop { padding: 14px; } [data-engram-client] .ew-dialog { max-height: calc(100vh - 28px); padding: 16px; } [data-engram-client] .ew-tabs { margin-left: 18px; margin-right: 18px; } }',
 ].join('\n');
     const WORKBENCHES = [
+      ['home', 'workbench.home'],
       ['star-map', 'workbench.star-map'], ['knowledge-tree', 'workbench.knowledge-tree'], ['inbox', 'workbench.inbox'],
       ['skill-manager', 'workbench.skill-manager'], ['runtime-trace', 'workbench.runtime-trace'], ['controls', 'workbench.controls'],
     ];
     const messages = {
       en: {
+        'workbench.home': 'Overview',
         'workbench.star-map': 'Star map', 'workbench.knowledge-tree': 'Knowledge map', 'workbench.inbox': 'Inbox', 'workbench.skill-manager': 'Skills', 'workbench.runtime-trace': 'Runtime trace', 'workbench.controls': 'Controls',
         'shell.subtitle': 'Host-connected workbench shell.', 'view.loading': 'Loading View data…', 'view.loadFailed': 'View load failed: {error}', 'command.running': 'Command: {action}', 'command.accepted': 'Command accepted: {action}', 'command.failed': 'Command failed: {error}',
         'reviewer.label': 'Reviewer', 'reviewer.placeholder': 'reviewer', 'reviewer.required': 'Enter reviewer first',
@@ -375,6 +404,7 @@ window.__ModuleLoader__.load({
         'stance.supports': 'Supports', 'stance.contradicts': 'Contradicts', 'stance.context': 'Context', 'outcome.helped': 'Helped', 'outcome.hurt': 'Hurt', 'outcome.neutral': 'Neutral',
       },
       zh: {
+        'workbench.home': '概览',
         'workbench.star-map': '星图', 'workbench.knowledge-tree': '知识地图', 'workbench.inbox': '沉淀台', 'workbench.skill-manager': '技能管理', 'workbench.runtime-trace': '运行轨迹', 'workbench.controls': '控制台',
         'shell.subtitle': '已连接宿主的 Engram 工作台。', 'view.loading': '正在加载 View 数据…', 'view.loadFailed': 'View 加载失败：{error}', 'command.running': '命令：{action}', 'command.accepted': '命令已接受：{action}', 'command.failed': '命令失败：{error}',
         'reviewer.label': '复核人', 'reviewer.placeholder': '复核人', 'reviewer.required': '请先输入复核人',
@@ -388,6 +418,8 @@ window.__ModuleLoader__.load({
         'stance.supports': '支持', 'stance.contradicts': '反驳', 'stance.context': '背景', 'outcome.helped': '有帮助', 'outcome.hurt': '有害', 'outcome.neutral': '中性',
       },
     };
+    Object.assign(messages.en, {"home.eyebrow":"Home","home.lead":"What needs your attention now, how each knowledge domain is doing, which critical capabilities are off, and what failed recently.","home.todo.title":"Needs attention","home.todo.empty":"Nothing needs attention right now.","home.todo.jump":"Open","home.todo.openInbox":"Open inbox","home.todo.openSkills":"Open skills","home.todo.jobs":"Jobs","home.todo.reason.pending-review":"Waiting for review","home.todo.reason.draft":"Skill draft awaiting approval","home.todo.reason.stale-draft":"Skill draft is aging","home.todo.reason.missing-evidence":"Missing evidence","home.todo.reason.missing-outcome":"Missing outcome","home.todo.reason.dead-letter":"Job failed permanently","home.todo.reason.retrying-job":"Job failing and retrying","home.todo.jobsUnavailable":"Background job status is unavailable; failed jobs cannot be listed.","home.domains.title":"Knowledge domains","home.domains.active":"Active","home.domains.pending":"Pending","home.domains.empty":"No knowledge has been captured yet.","home.switches.title":"Capability switches","home.switches.total":"{enabled} on · {disabled} off · {overridden} overridden (total {total})","home.switches.criticalOff":"Critical capabilities off: {count}","home.switches.noneOff":"Every critical capability is on.","home.switches.openAll":"Open controls","home.switches.empty":"No switches are registered.","home.anomalies.title":"Anomalies and failures","home.anomalies.none":"No anomalies.","home.anomalies.jobsUnavailable":"Background job status is unavailable.","home.anomalies.jobsPaused":"Background jobs are paused by a switch.","home.anomalies.job":"Job {id} · {status}","home.anomalies.run":"Run {id} · {kind} · {status}","home.anomalies.nextStep":"Open Runtime trace to inspect the failed run; failed jobs retry on their own schedule or from their owner page.","home.anomalies.openTrace":"Open runtime trace","home.anomalies.dismiss":"Dismiss","home.anomalies.clientRefresh":"The last data read failed: {message}","home.anomalies.clientCommand":"The last command failed ({action}): {message}","home.anomalies.stale":"Recorded while you were on another tab ({tab})."});
+    Object.assign(messages.zh, {"home.eyebrow":"首页","home.lead":"现在需要你处理什么、四类知识各自的状态、哪些关键能力被关闭、最近出了什么失败，一屏看清。","home.todo.title":"待处理","home.todo.empty":"当前没有需要处理的事项。","home.todo.jump":"前往处理","home.todo.openInbox":"打开沉淀台","home.todo.openSkills":"打开技能管理","home.todo.jobs":"后台任务","home.todo.reason.pending-review":"等待复核","home.todo.reason.draft":"技能草案待批准","home.todo.reason.stale-draft":"技能草案已超龄","home.todo.reason.missing-evidence":"缺少证据","home.todo.reason.missing-outcome":"缺少结果记录","home.todo.reason.dead-letter":"后台任务已失败终止","home.todo.reason.retrying-job":"后台任务失败重试中","home.todo.jobsUnavailable":"后台任务状态不可用，无法列出失败任务。","home.domains.title":"知识域","home.domains.active":"生效中","home.domains.pending":"待处理","home.domains.empty":"还没有沉淀任何知识。","home.switches.title":"能力开关","home.switches.total":"已启用 {enabled} · 已停用 {disabled} · 已覆盖 {overridden}（共 {total}）","home.switches.criticalOff":"关键能力已关闭：{count}","home.switches.noneOff":"所有关键能力均已开启。","home.switches.openAll":"打开控制台","home.switches.empty":"还没有登记任何功能开关。","home.anomalies.title":"异常与失败","home.anomalies.none":"无异常。","home.anomalies.jobsUnavailable":"后台任务状态不可用。","home.anomalies.jobsPaused":"后台任务已被开关停用。","home.anomalies.job":"任务 {id} · {status}","home.anomalies.run":"运行 {id} · {kind} · {status}","home.anomalies.nextStep":"可打开运行轨迹查看失败运行的详情；失败的后台任务会按计划重试，或到其所属页面处理。","home.anomalies.openTrace":"打开运行轨迹","home.anomalies.dismiss":"知道了","home.anomalies.clientRefresh":"最近一次读取数据失败：{message}","home.anomalies.clientCommand":"最近一次命令失败（{action}）：{message}","home.anomalies.stale":"这条失败记录发生在其他页签（{tab}）。"});
     Object.assign(messages.en, {"ui.badge":"v5 · local knowledge runtime","ui.refresh":"Refresh","ui.retry":"Try again","ui.updated":"Updated {time}","ui.type.memory":"Memory","ui.type.experience":"Experience","ui.type.skill":"Skill","ui.type.rule":"Rule","ui.type.other":"Knowledge","stat.nodes":"nodes","stat.themes":"themes","stat.relations":"relations","stat.pending":"pending","stat.runs":"runs","star.description":"A deep-space star sea: Engram’s sun sits at the centre, themes are the main stars, and memories, experiences and skills orbit them; switch to Layered 3D to separate the three bands. Drag to orbit and scroll to zoom.","star.layout":"Layout","star.orbit":"Star sea","star.layered":"Layered 3D","star.flags":"Display","star.flag.labels":"Labels","star.flag.layers":"Layers","star.flag.relations":"Relations","star.flag.motion":"Motion","star.flag.breathing":"Breathing","star.flag.stardust":"Stardust","star.legend":"Theme legend","star.selected":"Selected node","star.selectHint":"Select a node on the canvas to inspect its metadata.","star.empty":"No nodes have been captured yet.","star.canvas":"Knowledge star map with {nodes} nodes in {themes} themes. The legend and selected-node details provide text alternatives.","tree.description":"Themes group memories, experiences and skills by topic. This map is read-only.","tree.empty":"No themes yet.","tree.nodeCount":"{count} nodes","inbox.description":"Review pending memories, experiences and skills. Each action follows the feature switches and domain rules.","inbox.empty":"Your review queue is clear.","skills.description":"Agent-drafted skills wait for your review. Read the full skill and its provenance, then approve, revise or pause it. External skills stay read-only.","skills.empty":"No skills yet. Create a draft below.","trace.description":"Governance runs and recent GAM outbox events. This trace is read-only.","trace.runs":"Governance runs","trace.outbox":"Recent outbox","trace.empty":"No governance runs recorded yet.","trace.outboxEmpty":"No outbox events yet.","trace.started":"Started","trace.ended":"Finished","trace.status":"Status","trace.kind":"Kind","trace.error":"Error","trace.duration":"Duration","trace.actor":"Actor","trace.revision":"revision {revision}","controls.description":"Live feature switches. Changes are applied by the host and logged by the control plane.","controls.on":"On","controls.off":"Off","controls.clear":"Clear override","controls.override":"Override: {value}","controls.group.other":"Other","common.unknown":"unknown","common.notAvailable":"—"});
     Object.assign(messages.en, { 'star.zoom': 'Zoom', 'star.zoomIn': 'Zoom in', 'star.zoomOut': 'Zoom out', 'star.resetZoom': 'Reset zoom', 'star.types': 'Node types', 'star.resetView': 'Reset view', 'star.interactionHint': 'Drag to orbit the star sea, scroll to zoom, hover or select a star to light its neighbors, and use the arrow keys to step through nodes.' });
     Object.assign(messages.zh, { 'star.zoom': '缩放', 'star.zoomIn': '放大', 'star.zoomOut': '缩小', 'star.resetZoom': '重置缩放', 'star.resetView': '重置视角', 'star.types': '节点类型', 'star.interactionHint': '拖拽旋转星海视角，滚轮缩放；悬停或点击恒星点亮相邻节点，聚焦画布后可用方向键逐个浏览。' });
@@ -2619,15 +2651,17 @@ window.__ModuleLoader__.load({
     }
     function emptyRuleForm() { return { title: '', text: '', positions: [], recallText: '', scope: '', environment: '', conditional: false, validFrom: '', validUntil: '', nodeId: null, expectedRevision: null }; }
     function ruleRecallComplete(rule) { return Boolean(rule && rule.recall && Array.isArray(rule.recall.positions) && rule.recall.positions.length > 0 && typeof rule.recall.text === 'string' && rule.recall.text.trim().length > 0); }
-    function InboxPanel({ data, busy, onCommand, reviewer, onReviewerChange, onOpenSkill, commandError = '', onClearCommand = () => {} }) {
+    function InboxPanel({ data, busy, onCommand, reviewer, onReviewerChange, onOpenSkill, commandError = '', onClearCommand = () => {}, focus = null }) {
       const useState = React.useState || ((v) => [v, function () {}]);
-      const modeState = useState('pending'); const mode = modeState[0]; const setMode = modeState[1];
+      const focusMode = focus && (focus.mode === 'pending' || focus.mode === 'library' || focus.mode === 'rules') ? focus.mode : null;
+      const focusId = focusMode && typeof focus.id === 'string' && focus.id.length > 0 ? focus.id : null;
+      const modeState = useState(focusMode || 'pending'); const mode = modeState[0]; const setMode = modeState[1];
       const filterState = useState('all'); const filter = filterState[0]; const setFilter = filterState[1];
-      const pendingChosenState = useState(null); const pendingChosen = pendingChosenState[0]; const setPendingChosen = pendingChosenState[1];
-      const expChosenState = useState(null); const expChosen = expChosenState[0]; const setExpChosen = expChosenState[1];
+      const pendingChosenState = useState(focusMode === 'pending' ? focusId : null); const pendingChosen = pendingChosenState[0]; const setPendingChosen = pendingChosenState[1];
+      const expChosenState = useState(focusMode === 'library' ? focusId : null); const expChosen = expChosenState[0]; const setExpChosen = expChosenState[1];
       const expFormState = useState(null); const expForm = expFormState[0]; const setExpForm = expFormState[1];
       const ruleFilterState = useState('all'); const ruleFilter = ruleFilterState[0]; const setRuleFilter = ruleFilterState[1];
-      const ruleChosenState = useState(null); const ruleChosen = ruleChosenState[0]; const setRuleChosen = ruleChosenState[1];
+      const ruleChosenState = useState(focusMode === 'rules' ? focusId : null); const ruleChosen = ruleChosenState[0]; const setRuleChosen = ruleChosenState[1];
       const ruleDialogState = useState(null); const ruleDialog = ruleDialogState[0]; const setRuleDialog = ruleDialogState[1];
       const ruleNoticeState = useState(''); const ruleNotice = ruleNoticeState[0]; const setRuleNotice = ruleNoticeState[1];
       const ruleInFlightRef = React.useRef ? React.useRef(false) : { current: false };
@@ -3155,8 +3189,9 @@ window.__ModuleLoader__.load({
         h('span', { className: 'wb-meta' }, tr('wb.loading')));
     }
 
-    function ControlsPanel({ data, busy, onCommand }) {
+    function ControlsPanel({ data, busy, onCommand, focusId = null, onFocusConsumed = () => {} }) {
       const useState = React.useState || ((v) => [v, function () {}]);
+      const useEffect = React.useEffect || function () {};
       const queryState = useState(''); const query = queryState[0]; const setQuery = queryState[1];
       const filterState = useState('all'); const filter = filterState[0]; const setFilter = filterState[1];
       const collapsedState = useState({}); const collapsed = collapsedState[0] && typeof collapsedState[0] === 'object' ? collapsedState[0] : {}; const setCollapsed = collapsedState[1];
@@ -3177,6 +3212,8 @@ window.__ModuleLoader__.load({
       const visible = switches.filter((sw) => matchesQuery(sw) && matchesFilter(sw));
       const otherGroup = tr('controls.group.other');
       const groupPathOf = (sw) => { const raw = typeof sw.group === 'string' ? sw.group : ''; const parts = raw.split('/').map((part) => part.trim()).filter((part) => part.length > 0); return parts.length > 0 ? parts : [otherGroup]; };
+      const focusSwitch = focusId ? switches.find((sw) => sw.id === focusId) : null;
+      const focusPath = focusSwitch ? groupPathOf(focusSwitch).join('/') : '';
       const groupTree = { name: '', path: '', depth: 0, children: new Map(), rows: [] };
       for (const sw of visible) { let node = groupTree; let path = ''; for (const part of groupPathOf(sw)) { path = path ? path + '/' + part : part; if (!node.children.has(part)) node.children.set(part, { name: part, path, depth: node.depth + 1, children: new Map(), rows: [] }); node = node.children.get(part); } node.rows.push(sw); }
       const groupCount = (node) => node.rows.length + [...node.children.values()].reduce((total, child) => total + groupCount(child), 0);
@@ -3187,7 +3224,7 @@ window.__ModuleLoader__.load({
         const effect = sw.effect && typeof sw.effect === 'object' ? sw.effect : null;
         const effectText = effect && (effect.frontend || effect.backend) ? tr('controls.effectValue', { frontend: effect.frontend || '—', backend: effect.backend || '—' }) : tr('controls.effectUnavailable');
         const depNodes = deps.length ? deps.map((dep) => { const target = byId.get(dep); const ok = !!target && target.enabled === true; const text = !target ? tr('controls.dependsMissing', { id: dep }) : ok ? tr('controls.dependsActive', { id: dep }) : tr('controls.dependsOff', { id: dep }); return h('span', { key: dep, className: 'wb-dep' + (ok ? '' : ' wb-dep-warn'), 'data-engram-switch-dep': dep, 'data-engram-dep-satisfied': ok ? 'true' : 'false' }, text); }) : [h('span', { key: 'none', className: 'wb-meta' }, tr('controls.dependsNone'))];
-        return h('div', { key: sw.id, 'data-engram-switch': sw.id, 'data-engram-switch-state': stateKey, className: 'wb-control-row' },
+        return h('div', { key: sw.id, 'data-engram-switch': sw.id, 'data-engram-switch-state': stateKey, ...(sw.id === focusId ? { 'data-engram-switch-focus': 'true' } : {}), className: 'wb-control-row' },
           h('div', { style: { minWidth: 0 } },
             h('div', { className: 'wb-control-title' }, sw.title || sw.id),
             h('div', { className: 'wb-mono' }, sw.id),
@@ -3199,13 +3236,14 @@ window.__ModuleLoader__.load({
             h('div', { className: 'wb-meta', 'data-engram-switch-effect': sw.id, style: { marginTop: '6px' } }, tr('controls.effect') + ': ' + effectText)),
           h('div', { className: 'wb-control-side' },
             h('span', { className: 'wb-pill ' + (stateKey === 'active' ? 'wb-pill-accent' : stateKey === 'blocked' ? 'wb-pill-danger' : 'wb-pill-quiet'), 'data-engram-switch-status': sw.id }, stateText(sw)),
-            h('button', { type: 'button', className: 'wb-switch', role: 'switch', 'aria-checked': requested ? 'true' : 'false', 'aria-label': tr('controls.toggle', { title: sw.title || sw.id }), disabled: busy, 'data-engram-command': 'controls.setEnabled:' + sw.id, 'data-engram-switch-requested': requested ? 'true' : 'false', onClick: () => onCommand('controls.setEnabled', { id: sw.id, enabled: !requested }) }, h('span', { 'aria-hidden': 'true', className: 'wb-switch-knob' }), requested ? tr('controls.switchOn') : tr('controls.switchOff')),
+            h('button', { type: 'button', className: 'wb-switch', role: 'switch', 'aria-checked': requested ? 'true' : 'false', 'aria-label': tr('controls.toggle', { title: sw.title || sw.id }), disabled: busy, autoFocus: sw.id === focusId, 'data-engram-command': 'controls.setEnabled:' + sw.id, 'data-engram-switch-requested': requested ? 'true' : 'false', onClick: () => onCommand('controls.setEnabled', { id: sw.id, enabled: !requested }) }, h('span', { 'aria-hidden': 'true', className: 'wb-switch-knob' }), requested ? tr('controls.switchOn') : tr('controls.switchOff')),
             sw.override !== null && sw.override !== undefined ? h('button', { type: 'button', className: 'ew-btn ew-btn-quiet', disabled: busy, 'data-engram-command': 'controls.clearOverride:' + sw.id, onClick: () => onCommand('controls.clearOverride', { id: sw.id }) }, tr('controls.restoreDefault')) : null));
       };
       const renderGroup = (node, top) => {
         const forceOpen = (needle.length > 0 || filter !== 'all') && groupCount(node) > 0;
-        const open = forceOpen ? true : collapsed[node.path] !== true;
-        return h('details', { key: node.path, className: (top ? 'wb-list ' : '') + 'wb-group wb-group-depth-' + node.depth, open, 'aria-expanded': open ? 'true' : 'false', 'data-engram-switch-group': node.path, 'data-engram-switch-group-depth': String(node.depth), ...(top ? { style: { borderRadius: '16px' } } : {}), onToggle: (event) => { const target = event && event.currentTarget ? event.currentTarget : event && event.target; if (!target || typeof target.open !== 'boolean' || target.open === open) return; toggleGroup(node.path, target.open); } },
+        const focusPathMatches = focusPath.length > 0 && (node.path === focusPath || focusPath.startsWith(node.path + '/'));
+        const open = forceOpen || focusPathMatches ? true : collapsed[node.path] !== true;
+        return h('details', { key: node.path, className: (top ? 'wb-list ' : '') + 'wb-group wb-group-depth-' + node.depth, open, 'aria-expanded': open ? 'true' : 'false', 'data-engram-switch-group': node.path, 'data-engram-switch-group-depth': String(node.depth), ...(top ? { style: { borderRadius: '16px' } } : {}), onToggle: (event) => { const target = event && event.currentTarget ? event.currentTarget : event && event.target; if (!target || typeof target.open !== 'boolean' || target.open === open) return; if (target.open === false && focusPathMatches) onFocusConsumed(); toggleGroup(node.path, target.open); } },
           h('summary', { className: 'wb-group-summary' }, h('span', { className: 'wb-group-name' }, node.name), h('span', { className: 'wb-group-count' }, String(groupCount(node)))),
           open ? h('div', { className: 'wb-group-body' }, ...node.rows.map(row), ...[...node.children.values()].map((child) => renderGroup(child, false))) : null);
       };
@@ -3218,6 +3256,83 @@ window.__ModuleLoader__.load({
         switches.length === 0 ? h('div', { className: 'wb-empty', 'data-engram-controls-empty': 'all' }, h('strong', null, tr('controls.empty'))) : null,
         switches.length > 0 && visible.length === 0 ? h('div', { className: 'wb-empty', 'data-engram-controls-empty': 'filter' }, h('div', null, tr('controls.noMatch')), h('button', { type: 'button', className: 'ew-btn ew-btn-quiet', style: { marginTop: '8px' }, 'data-engram-controls-clear': '', onClick: clearFilters }, tr('wb.common.clearFilters'))) : null,
         ...(visible.length > 0 ? [...groupTree.children.values()].map((node) => renderGroup(node, true)) : []));
+    }
+
+    function HomePanel({ data, busy, lastFailure = null, refreshError = '', onJump = () => {}, onOpenSwitch = () => {}, onDismissFailure = () => {} }) {
+      const home = data && typeof data === 'object' ? data : {};
+      const todos = home.todos && typeof home.todos === 'object' ? home.todos : {};
+      const todoItems = Array.isArray(todos.items) ? todos.items : [];
+      const counts = todos.counts && typeof todos.counts === 'object' ? todos.counts : {};
+      const todoTotal = Number.isFinite(todos.total) ? todos.total : todoItems.length;
+      const domains = home.domains && typeof home.domains === 'object' ? home.domains : {};
+      const switches = home.switches && typeof home.switches === 'object' ? home.switches : {};
+      const criticalOff = Array.isArray(switches.criticalOff) ? switches.criticalOff : [];
+      const anomalies = home.anomalies && typeof home.anomalies === 'object' ? home.anomalies : {};
+      const jobs = anomalies.jobs && typeof anomalies.jobs === 'object' ? anomalies.jobs : {};
+      const failedJobs = Array.isArray(jobs.failed) ? jobs.failed : [];
+      const failedRuns = Array.isArray(anomalies.items) ? anomalies.items : [];
+      const anomalyTotal = Number.isFinite(anomalies.total) ? anomalies.total : failedJobs.length + failedRuns.length;
+      const jobsStatus = jobs.status === 'ready' || jobs.status === 'paused' || jobs.status === 'unavailable' ? jobs.status : 'unavailable';
+      const anomalyEmpty = anomalyTotal === 0 && failedJobs.length === 0 && failedRuns.length === 0 && jobsStatus === 'ready';
+      const domainDefs = [['memory', 'ui.type.memory'], ['experience', 'ui.type.experience'], ['skill', 'ui.type.skill'], ['rule', 'ui.type.rule']];
+      const domainValue = (key) => domains[key] && typeof domains[key] === 'object' ? domains[key] : {};
+      const domainsEmpty = domainDefs.every(([key]) => { const value = domainValue(key); return !Number.isFinite(value.total) || value.total === 0; });
+      const switchTotal = Number.isFinite(switches.total) ? switches.total : 0;
+      const reasonText = (reason) => { const key = 'home.todo.reason.' + String(reason || ''); const label = tr(key); return label === key ? String(reason || '') : label; };
+      const num = (value) => Number.isFinite(value) ? value : 0;
+      const todoTarget = (item) => item.kind === 'skill' ? { tab: 'skill-manager', skillId: item.id } : item.kind === 'job' ? { tab: 'runtime-trace' } : item.kind === 'rule' ? { tab: 'inbox', mode: 'rules', id: item.id } : item.kind === 'experience' ? { tab: 'inbox', mode: 'library', id: item.id } : { tab: 'inbox', mode: 'pending', id: item.id };
+      const todoRows = todoItems.map((item) => h('button', { key: String(item.kind || '') + ':' + String(item.id || ''), type: 'button', className: 'wb-home-row', disabled: busy, 'data-engram-home-todo-row': item.id, 'data-engram-home-todo-kind': item.kind || '', 'data-engram-home-todo-reason': item.reason || '', 'aria-label': tr('home.todo.jump') + ': ' + String(item.title || item.id || ''), onClick: () => onJump(todoTarget(item)) },
+        h('span', { className: 'wb-home-row-title' }, item.title || item.id || ''),
+        item.message ? h('span', { className: 'wb-home-row-meta', 'data-engram-home-todo-message': '' }, String(item.message)) : null,
+        h('span', { className: 'wb-home-row-meta' }, h('span', { className: 'wb-pill wb-pill-quiet' }, reasonText(item.reason)), h('span', null, tr('home.todo.jump')))));
+      const todoCountRows = [['memory', 'ui.type.memory'], ['experience', 'ui.type.experience'], ['skill', 'ui.type.skill'], ['rule', 'ui.type.rule'], ['jobs', 'home.todo.jobs']].map(([key, labelKey]) => { const value = counts[key]; const display = value === null || value === undefined || !Number.isFinite(value) ? '—' : String(value); return h('span', { key, className: 'wb-home-stat', 'data-engram-home-todo-count': key, 'data-engram-home-todo-count-value': display }, tr(labelKey) + ' ' + display); });
+      const todosBlock = h('section', { className: 'wb-home-card', 'data-engram-home-block': 'todos', 'aria-label': tr('home.todo.title') },
+        h('h3', { className: 'wb-home-card-title' }, h('span', null, tr('home.todo.title')), h('span', { className: 'wb-home-count', 'data-engram-home-todo-total': String(todoTotal) }, String(todoTotal))),
+        h('div', { className: 'wb-home-stats' }, ...todoCountRows),
+        todoItems.length === 0 ? h('p', { className: 'wb-home-empty', 'data-engram-home-todo-empty': '' }, tr('home.todo.empty')) : null,
+        ...todoRows,
+        counts.jobs === null ? h('p', { className: 'wb-home-note', 'data-engram-home-jobs-unavailable': '' }, tr('home.todo.jobsUnavailable')) : null,
+        h('div', { className: 'wb-home-actions' },
+          h('button', { type: 'button', className: 'ew-btn ew-btn-quiet', disabled: busy, 'data-engram-home-open-inbox': '', onClick: () => onJump({ tab: 'inbox', mode: 'pending' }) }, tr('home.todo.openInbox')),
+          h('button', { type: 'button', className: 'ew-btn ew-btn-quiet', disabled: busy, 'data-engram-home-open-skills': '', onClick: () => onJump({ tab: 'skill-manager' }) }, tr('home.todo.openSkills'))));
+      const domainRows = domainDefs.map(([key, labelKey]) => { const value = domainValue(key); const total = num(value.total); const active = num(value.active); const pending = num(value.pending); return h('div', { key, className: 'wb-home-domain', 'data-engram-home-domain': key, 'data-engram-home-domain-total': String(total), 'data-engram-home-domain-active': String(active), 'data-engram-home-domain-pending': String(pending) }, h('span', { className: 'wb-home-domain-name' }, tr(labelKey)), h('span', { className: 'wb-home-number' }, String(total)), h('span', { className: 'wb-home-domain-meta' }, tr('home.domains.active') + ' ' + active + ' · ' + tr('home.domains.pending') + ' ' + pending)); });
+      const domainsBlock = h('section', { className: 'wb-home-card', 'data-engram-home-block': 'domains', 'aria-label': tr('home.domains.title') },
+        h('h3', { className: 'wb-home-card-title' }, h('span', null, tr('home.domains.title'))),
+        domainsEmpty ? h('p', { className: 'wb-home-empty', 'data-engram-home-domains-empty': '' }, tr('home.domains.empty')) : null,
+        ...domainRows);
+      const switchCountRows = [['total', 'controls.filter.all', switches.total], ['enabled', 'controls.filter.active', switches.enabled], ['disabled', 'controls.filter.off', switches.disabled], ['overridden', 'controls.filter.overridden', switches.overridden]].map(([key, labelKey, value]) => { const n = num(value); return h('span', { key, className: 'wb-home-stat', 'data-engram-home-switch-count': key, 'data-engram-home-switch-count-value': String(n) }, tr(labelKey) + ' ' + String(n)); });
+      const criticalRows = criticalOff.map((entry) => { const stateKey = 'controls.state.' + String(entry.state || ''); const stateRaw = tr(stateKey); const stateLabel = stateRaw === stateKey ? String(entry.state || '') : stateRaw; return h('button', { key: String(entry.id || ''), type: 'button', className: 'wb-home-row', disabled: busy, 'data-engram-home-switch': entry.id, 'data-engram-home-switch-state': entry.state || '', onClick: () => onOpenSwitch(entry.id) }, h('span', { className: 'wb-home-row-title' }, entry.title || entry.id), h('span', { className: 'wb-home-row-meta' }, entry.group ? h('span', null, String(entry.group)) : null, h('span', { className: 'wb-pill wb-pill-danger' }, stateLabel))); });
+      const switchesBlock = h('section', { className: 'wb-home-card', 'data-engram-home-block': 'switches', 'aria-label': tr('home.switches.title') },
+        h('h3', { className: 'wb-home-card-title' }, h('span', null, tr('home.switches.title')), h('span', { className: 'wb-home-count', 'data-engram-home-switch-total': String(switchTotal) }, String(switchTotal))),
+        h('div', { className: 'wb-home-stats' }, ...switchCountRows),
+        switchTotal === 0 ? h('p', { className: 'wb-home-empty', 'data-engram-home-switches-empty': '' }, tr('home.switches.empty')) : null,
+        criticalOff.length === 0 ? h('p', { className: 'wb-home-empty', 'data-engram-home-critical-none': '' }, tr('home.switches.noneOff')) : h('span', { className: 'wb-home-note', 'data-engram-home-critical-off': String(criticalOff.length) }, tr('home.switches.criticalOff', { count: criticalOff.length })),
+        ...criticalRows,
+        switchTotal > 0 ? h('div', { className: 'wb-home-actions' }, h('button', { type: 'button', className: 'ew-btn ew-btn-quiet', disabled: busy, 'data-engram-home-open-controls': '', onClick: () => onJump({ tab: 'controls' }) }, tr('home.switches.openAll'))) : null);
+      const anomalyDetail = (kind, entry, label, message, idLine) => h('details', { key: kind + ':' + String(entry.id || ''), className: 'wb-home-detail wb-home-row', 'data-engram-home-anomaly': kind + ':' + String(entry.id || ''), ['data-engram-home-' + kind]: entry.id },
+        h('summary', null, h('span', { className: 'wb-home-row-title' }, label), message ? h('span', { className: 'wb-home-row-meta', 'data-engram-home-anomaly-message': '' }, message) : null),
+        h('div', { className: 'wb-home-detail-body' },
+          h('span', { className: 'wb-home-row-meta', 'data-engram-home-anomaly-id': '' }, idLine),
+          message ? h('span', { className: 'wb-home-row-meta', 'data-engram-home-anomaly-detail': '' }, message) : null,
+          h('span', { className: 'wb-home-note' }, tr('home.anomalies.nextStep')),
+          h('button', { type: 'button', className: 'ew-btn ew-btn-quiet', disabled: busy, 'data-engram-home-anomaly-jump': kind, 'data-engram-home-anomaly-jump-id': entry.id, onClick: () => onJump({ tab: 'runtime-trace' }) }, tr('home.anomalies.openTrace'))));
+      const failedJobRows = failedJobs.map((job) => anomalyDetail('job', job, tr('home.anomalies.job', { id: job.id || '', status: job.status || '' }), job.lastError ? String(job.lastError) : '', 'jobId: ' + String(job.id || '')));
+      const failedRunRows = failedRuns.map((run) => anomalyDetail('run', run, tr('home.anomalies.run', { id: run.id || '', kind: run.kind || tr('common.unknown'), status: run.status || 'failed' }), run.error ? String(run.error) : '', 'runId: ' + String(run.id || '')));
+      const anomaliesBlock = h('section', { className: 'wb-home-card', 'data-engram-home-block': 'anomalies', 'aria-label': tr('home.anomalies.title'), 'data-engram-home-anomalies': String(anomalyTotal), 'data-engram-home-jobs-status': jobsStatus },
+        h('h3', { className: 'wb-home-card-title' }, h('span', null, tr('home.anomalies.title')), h('span', { className: 'wb-home-count', 'data-engram-home-anomaly-total': String(anomalyTotal) }, String(anomalyTotal))),
+        jobsStatus === 'unavailable' ? h('p', { className: 'wb-home-note', 'data-engram-home-jobs-status': 'unavailable', 'data-engram-home-jobs': 'unavailable' }, tr('home.anomalies.jobsUnavailable')) : jobsStatus === 'paused' ? h('p', { className: 'wb-home-note', 'data-engram-home-jobs': 'paused' }, tr('home.anomalies.jobsPaused')) : null,
+        ...failedJobRows, ...failedRunRows,
+        anomalyEmpty ? h('p', { className: 'wb-home-empty', 'data-engram-home-anomaly-empty': '' }, tr('home.anomalies.none')) : null,
+        anomalyTotal > 0 ? h('p', { className: 'wb-home-note', 'data-engram-home-next-step': '' }, tr('home.anomalies.nextStep')) : null,
+        anomalyTotal > 0 ? h('div', { className: 'wb-home-actions' }, h('button', { type: 'button', className: 'ew-btn ew-btn-quiet', disabled: busy, 'data-engram-home-open-trace': '', onClick: () => onJump({ tab: 'runtime-trace' }) }, tr('home.anomalies.openTrace'))) : null,
+        lastFailure ? h('div', { className: 'wb-home-row', 'data-engram-home-anomaly': 'client', 'data-engram-home-client-error': lastFailure.kind || '', 'data-engram-home-failure': lastFailure.kind || '', role: 'status' },
+          h('span', { className: 'wb-home-row-title', 'data-engram-home-failure-text': '' }, lastFailure.kind === 'command' ? tr('home.anomalies.clientCommand', { action: lastFailure.action || '', message: lastFailure.message || '' }) : tr('home.anomalies.clientRefresh', { message: lastFailure.message || '' })),
+          lastFailure.tab && lastFailure.tab !== 'home' ? h('span', { className: 'wb-home-row-meta', 'data-engram-home-failure-stale': lastFailure.tab }, tr('home.anomalies.stale', { tab: tr('workbench.' + lastFailure.tab) })) : null,
+          h('button', { type: 'button', className: 'ew-btn ew-btn-quiet', disabled: busy, 'data-engram-home-dismiss-failure': '', onClick: () => onDismissFailure() }, tr('home.anomalies.dismiss'))) : null);
+      return h('div', { className: 'wb-page wb-home', 'data-engram-home': '', 'data-engram-home-status': busy ? 'busy' : 'ready', 'aria-busy': busy ? 'true' : 'false' },
+        WbPageHeader({ eyebrow: tr('home.eyebrow'), title: tr('workbench.home'), lead: tr('home.lead'), children: null }),
+        refreshError ? h('div', { className: 'wb-home-note', role: 'status', 'data-engram-home-stale': 'true' }, tr('view.refreshFailed', { error: String(refreshError) })) : null,
+        h('div', { className: 'wb-home-grid' }, todosBlock, domainsBlock, switchesBlock, anomaliesBlock));
     }
 
     function renderSkillDocument(text) {
@@ -3784,20 +3899,22 @@ window.__ModuleLoader__.load({
       const useState = React.useState || ((v) => [v, function () {}]);
       const useEffect = React.useEffect || function () {};
       const useRef = React.useRef || ((value) => ({ current: value }));
-      const state = useState('inbox'); const active = state[0]; const setActive = state[1];
-      const viewState = useState({ status: 'loading', view: null, error: null, tab: 'inbox', refreshing: false, refreshError: null }); const payload = viewState[0]; const setPayload = viewState[1];
+      const state = useState('home'); const active = state[0]; const setActive = state[1];
+      const viewState = useState({ status: 'loading', view: null, error: null, tab: 'home', refreshing: false, refreshError: null }); const payload = viewState[0]; const setPayload = viewState[1];
       const command = useState({ status: 'idle', message: '' }); const commandState = command[0]; const setCommand = command[1];
       const reviewerState = useState(''); const reviewer = reviewerState[0]; const setReviewer = reviewerState[1];
       const refreshState = useState(0); const refreshKey = refreshState[0]; const setRefreshKey = refreshState[1];
       const skillFocusState = useState(null); const skillFocus = skillFocusState[0]; const setSkillFocus = skillFocusState[1];
       const pendingNavState = useState(null); const pendingNav = pendingNavState[0]; const setPendingNav = pendingNavState[1];
+      const tabFocusState = useState(null); const tabFocus = tabFocusState[0]; const setTabFocus = tabFocusState[1];
+      const lastFailureState = useState(null); const lastFailure = lastFailureState[0]; const setLastFailure = lastFailureState[1];
       const activeRef = useRef(active); activeRef.current = active;
       const payloadRef = useRef(payload); payloadRef.current = payload;
       const viewSeq = useRef(0);
       const guardRef = useRef(null);
       const busy = commandState.status === 'running' || payload.refreshing === true;
       const doRefresh = () => setRefreshKey(refreshKey + 1);
-      const selectWorkbench = (id) => { guardRef.current = null; setSkillFocus(null); setPendingNav(null); setCommand({ status: 'idle', message: '' }); setActive(id); };
+      const selectWorkbench = (id) => { guardRef.current = null; setSkillFocus(null); setPendingNav(null); setTabFocus(null); setCommand({ status: 'idle', message: '' }); setActive(id); };
       const requestTab = (id) => {
         if (busy || pendingNav || id === active) return;
         if (active === 'skill-manager' && guardRef.current && guardRef.current.dirty) { setPendingNav({ kind: 'tab', id }); return; }
@@ -3816,7 +3933,28 @@ window.__ModuleLoader__.load({
         if (target.kind === 'tab') selectWorkbench(target.id);
         else if (target.kind === 'refresh') doRefresh();
       };
-      const openSkill = (id) => { if (busy) return; guardRef.current = null; setCommand({ status: 'idle', message: '' }); setSkillFocus(id); setActive('skill-manager'); };
+      const openSkill = (id) => { if (busy) return; guardRef.current = null; setTabFocus(null); setCommand({ status: 'idle', message: '' }); setSkillFocus(id); setActive('skill-manager'); };
+      const openInbox = (mode, id) => {
+        if (busy) return;
+        const nextMode = mode === 'library' || mode === 'rules' ? mode : 'pending';
+        guardRef.current = null; setSkillFocus(null); setPendingNav(null); setCommand({ status: 'idle', message: '' });
+        setTabFocus({ tab: 'inbox', mode: nextMode, id: typeof id === 'string' && id.length > 0 ? id : null });
+        setActive('inbox');
+      };
+      const openControlSwitch = (id) => {
+        if (busy) return;
+        guardRef.current = null; setSkillFocus(null); setPendingNav(null); setCommand({ status: 'idle', message: '' });
+        setTabFocus({ tab: 'controls', switchId: typeof id === 'string' && id.length > 0 ? id : null });
+        setActive('controls');
+      };
+      const openHomeTarget = (target) => {
+        if (!target || typeof target !== 'object' || busy) return;
+        const tab = target.tab || target.kind;
+        if (tab === 'inbox') { openInbox(target.mode, target.id); return; }
+        if (tab === 'skill-manager') { if (typeof target.skillId === 'string' && target.skillId.length > 0) openSkill(target.skillId); else selectWorkbench('skill-manager'); return; }
+        if (tab === 'controls') { if (typeof target.switchId === 'string' && target.switchId.length > 0) openControlSwitch(target.switchId); else selectWorkbench('controls'); return; }
+        if (typeof tab === 'string' && WORKBENCHES.some(([id]) => id === tab)) selectWorkbench(tab);
+      };
       useEffect(() => {
         let cancelled = false;
         const requestTab = active; const token = ++viewSeq.current; const previous = payloadRef.current;
@@ -3829,10 +3967,15 @@ window.__ModuleLoader__.load({
             if (!response.ok || !body || body.ok !== true) throw new Error((body && body.error) || ('HTTP ' + response.status));
             return body.view;
           })
-          .then((view) => { if (cancelled || viewSeq.current !== token || activeRef.current !== requestTab) return; setPayload({ status: 'ready', view, error: null, tab: requestTab, refreshing: false, refreshError: null }); })
+          .then((view) => {
+            if (cancelled || viewSeq.current !== token || activeRef.current !== requestTab) return;
+            if (requestTab === 'home' && view && view.enabled === false) { setPayload({ status: 'loading', view: null, error: null, tab: 'controls', refreshing: false, refreshError: null }); setActive('controls'); return; }
+            setPayload({ status: 'ready', view, error: null, tab: requestTab, refreshing: false, refreshError: null });
+          })
           .catch((error) => {
             if (cancelled || viewSeq.current !== token || activeRef.current !== requestTab) return;
             const last = payloadRef.current; const message = String(error && error.message || error);
+            setLastFailure({ kind: keep ? 'refresh' : 'load', tab: requestTab, message, at: Date.now() });
             if (last && last.status === 'ready' && last.view && last.tab === requestTab) setPayload({ ...last, refreshing: false, refreshError: message });
             else setPayload({ status: 'error', view: null, error: message, tab: requestTab, refreshing: false, refreshError: null });
           });
@@ -3862,6 +4005,7 @@ window.__ModuleLoader__.load({
         } catch (error) {
           const message = String(error && error.message || error);
           const readable = (action === 'rule.activate' || action === 'rule.retire') ? ruleCommandErrorText(error && error.code) : message;
+          setLastFailure({ kind: 'command', action, tab: originActive, message: readable, at: Date.now() });
           if (viewSeq.current !== originSeq || activeRef.current !== originActive) { setCommand({ status: 'idle', message: '' }); return fail(error); }
           if (posted) {
             setCommand({ status: 'error', message: tr('command.refreshFailed', { error: readable }) });
@@ -3882,12 +4026,13 @@ window.__ModuleLoader__.load({
       else if (view && view.enabled === false) workbench = h('div', { className: 'wb-page', 'data-engram-view-disabled': active }, WbPageHeader({ title: activeTitle }),
         h('div', { className: 'wb-empty' }, h('strong', null, tr('view.disabled')), view.reason ? h('div', null, tr('wb.disabled.reason', { reason: String(view.reason) })) : null,
           active === 'controls' ? h('p', { className: 'wb-meta' }, tr('wb.disabled.self')) : h('div', { style: { marginTop: '10px' } }, h('button', { type: 'button', className: 'ew-btn', 'data-engram-open-controls': '', onClick: () => requestTab('controls') }, tr('wb.disabled.gotoControls')))));
+      else if (active === 'home') workbench = h(HomePanel, { data: workbenchData || {}, busy, lastFailure, refreshError: payload.refreshError || '', onJump: openHomeTarget, onOpenSwitch: openControlSwitch, onDismissFailure: () => setLastFailure(null) });
       else if (active === 'star-map') workbench = h(StarMapPanel, { data: workbenchData || {}, switchMap: starSwitchMap, busy, onToggle: (id, enabled) => runCommand('controls.setEnabled', { id, enabled }) });
       else if (active === 'knowledge-tree') workbench = h(KnowledgeTreePanel, { data: workbenchData || {} });
-      else if (active === 'inbox') workbench = h(InboxPanel, { data: workbenchData || {}, busy, onCommand: runCommand, reviewer, onReviewerChange: setReviewer, onOpenSkill: openSkill, commandError: commandState.status === 'error' ? commandState.message : '', onClearCommand: () => setCommand({ status: 'idle', message: '' }) });
+      else if (active === 'inbox') workbench = h(InboxPanel, { data: workbenchData || {}, busy, onCommand: runCommand, reviewer, onReviewerChange: setReviewer, onOpenSkill: openSkill, commandError: commandState.status === 'error' ? commandState.message : '', onClearCommand: () => setCommand({ status: 'idle', message: '' }), focus: tabFocus && tabFocus.tab === 'inbox' ? tabFocus : null });
       else if (active === 'skill-manager') workbench = h(SkillStudioPanel, { data: workbenchData || {}, external: view && view.external ? view.external : null, busy, onCommand: runCommand, reviewer, onReviewerChange: setReviewer, focusId: skillFocus, onFocusConsumed: () => setSkillFocus(null), guardRef });
       else if (active === 'runtime-trace') workbench = h(TracePanel, { data: workbenchData || {} });
-      else if (active === 'controls') workbench = h(ControlsPanel, { data: workbenchData || {}, busy, onCommand: runCommand });
+      else if (active === 'controls') workbench = h(ControlsPanel, { data: workbenchData || {}, busy, onCommand: runCommand, focusId: tabFocus && tabFocus.tab === 'controls' ? tabFocus.switchId || null : null, onFocusConsumed: () => setTabFocus(null) });
       const guardUI = pendingNav ? h('div', { className: 'wb-notice wb-error', role: 'alert', 'data-engram-nav-guard': pendingNav.kind, style: { marginBottom: '12px' } },
         h('div', null, tr('wb.guard.prompt')),
         h('div', { className: 'wb-inline', style: { marginTop: '9px' } },

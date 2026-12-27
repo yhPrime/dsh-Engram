@@ -22,13 +22,14 @@ const PLAN = 'docs/plans/2026-12-23-k7a-view-api-ui-shell.md';
 const ITEMS = [
   {
     dir: 'packages/system/view-api', name: 'engram-view-api', version: '0.1.0-k7.0',
-    src: ['experience-metrics.js', 'index.js', 'plugin.js', 'view-api.js'],
+    src: ['experience-metrics.js', 'index.js', 'plugin.js', 'view-api.js', 'home-view.js'],
     expectedExports: ['VIEW_API_SERVICE', 'ViewApi', 'ViewApiError', 'viewApiPlugin', 'EXPERIENCE_METRICS_VERSION', 'EXPERIENCE_OBSERVATION_VERSION', 'EXPERIENCE_METRICS_MIN_SAMPLES', 'EXPERIENCE_METRICS_POLICIES', 'EXPERIENCE_TRIAL_LABEL', 'EXPERIENCE_TRIAL_NOTICE', 'EXPERIENCE_TRIAL_LIMITS', 'EXPERIENCE_SUPERVISION_EXITS', 'validateExperienceMetricsOptions', 'validateExperienceObservationOptions', 'buildExperienceMetricsView', 'buildExperienceObservationView'].sort(),
     imports: {
       'experience-metrics.js': { builtins: [], bare: [], relative: [] },
-      'view-api.js': { builtins: ['node:crypto'], bare: ['engram-contracts'], relative: ['./experience-metrics.js'] },
+      'view-api.js': { builtins: ['node:crypto'], bare: ['engram-contracts'], relative: ['./experience-metrics.js', './home-view.js'] },
       'index.js': { builtins: [], bare: [], relative: ['./experience-metrics.js', './plugin.js', './view-api.js'] },
       'plugin.js': { builtins: [], bare: [], relative: ['./view-api.js'] },
+      'home-view.js': { builtins: [], bare: [], relative: [] },
     },
     dependencies: {
       'engram-contracts': '0.1.0-k1.0', 'engram-feature-switch-hub': '0.1.0-k3.0',
@@ -36,7 +37,7 @@ const ITEMS = [
     },
     readmeNeedles: [
       '# engram-view-api', 'viewApi', 'engram.view.api',
-      'overview, starMap, knowledgeTree, inbox, skillManager, runtimeTrace, controls, getView',
+      'overview, starMap, knowledgeTree, inbox, skillManager, runtimeTrace, controls, home, getView',
       'VIEW_INVALID', 'VIEW_UNKNOWN', 'gamGraph, governance, featureSwitches', 'sqliteStore',
       'octahedron', 'cube', 'icosahedron', 'sphere', 'dodecahedron', 'theme-', 'Uncategorized',
       '240', '1..500', '1..200', 'read-only', 'No write, no migration', 'engram-ui-shell', 'engram-client-adapter',
@@ -62,9 +63,9 @@ const ITEMS = [
       '# engram-ui-shell', 'uiShell', 'engram.ui.shell',
       'bootstrap, getView, listContributions, registerContribution',
       'UI_INVALID', 'UI_UNKNOWN_VIEW', 'UI_CONTRIBUTION_CONFLICT',
-      'ui.shell', 'ui.star-map', 'ui.knowledge-tree', 'ui.inbox', 'ui.skill-manager', 'ui.runtime-trace', 'ui.controls',
+      'ui.shell', 'ui.home', 'ui.star-map', 'ui.knowledge-tree', 'ui.inbox', 'ui.skill-manager', 'ui.runtime-trace', 'ui.controls',
       'ui.star-map.labels', 'default **false**', 'dependsOn', 'Client Adapter', 'No DB access here',
-      'kebab-case', 'No persistence', 'Switch manifest (13)', 'DOM/canvas',
+      'kebab-case', 'No persistence', 'Switch manifest (14)', 'DOM/canvas',
     ],
   },
 ];
@@ -252,7 +253,7 @@ test('both K7a sources stay inside the package with an allowlisted, dependency-d
   }
 });
 
-test('public K7a export surfaces resolve by package name, match by-path imports, block deep imports and freeze the eight/four-method contracts', async () => {
+test('public K7a export surfaces resolve by package name, match by-path imports, block deep imports and freeze the nine/four-method contracts', async () => {
   const contracts = await import('engram-contracts');
   const viewApi = await import('engram-view-api');
   const uiShell = await import('engram-ui-shell');
@@ -296,17 +297,17 @@ test('public K7a export surfaces resolve by package name, match by-path imports,
   assert.equal(uiError.message, 'msg');
   assert.deepEqual(uiError.details, { a: 1 });
   assert.equal(new uiShell.UiShellError('UI_UNKNOWN_VIEW').details, undefined);
-  assert.equal(uiShell.UI_SWITCHES.length, 13);
-  assert.equal(uiShell.UI_WORKBENCHES.length, 6);
+  assert.equal(uiShell.UI_SWITCHES.length, 14);
+  assert.equal(uiShell.UI_WORKBENCHES.length, 7);
   assert.ok(Object.isFrozen(uiShell.UI_SWITCHES) && Object.isFrozen(uiShell.UI_WORKBENCHES));
   for (const entry of [...uiShell.UI_SWITCHES, ...uiShell.UI_WORKBENCHES]) assert.ok(Object.isFrozen(entry));
 
   assert.deepEqual(contracts.VIEW_API_CONTRACT, { id: 'engram.view.api', version: '1.0.0' });
   assert.deepEqual(contracts.UI_SHELL_CONTRACT, { id: 'engram.ui.shell', version: '1.0.0' });
   assert.ok(Object.isFrozen(contracts.VIEW_API_CONTRACT) && Object.isFrozen(contracts.UI_SHELL_CONTRACT));
-  assert.deepEqual([...contracts.VIEW_API_METHODS], ['overview', 'starMap', 'knowledgeTree', 'inbox', 'skillManager', 'runtimeTrace', 'controls', 'getView']);
+  assert.deepEqual([...contracts.VIEW_API_METHODS], ['overview', 'starMap', 'knowledgeTree', 'inbox', 'skillManager', 'runtimeTrace', 'controls', 'home', 'getView']);
   assert.deepEqual([...contracts.UI_SHELL_METHODS], ['bootstrap', 'getView', 'listContributions', 'registerContribution']);
-  assert.equal(contracts.VIEW_API_METHODS.length, 8);
+  assert.equal(contracts.VIEW_API_METHODS.length, 9);
   assert.equal(contracts.UI_SHELL_METHODS.length, 4);
   assert.ok(Object.isFrozen(contracts.VIEW_API_METHODS) && Object.isFrozen(contracts.UI_SHELL_METHODS));
   assert.throws(() => { contracts.VIEW_API_METHODS.push('extra'); }, TypeError);
@@ -402,7 +403,7 @@ test('extracted K7a tarballs import and work: view-api and ui-shell need only en
   const switches = { isEnabled: (id) => id !== 'ui.inbox', snapshot: () => [{ id: 'ui.shell', enabled: false }] };
   const ui = new uiShellMod.UiShell({ viewApi: { getView: (name, options) => ({ name, options }) }, switches });
   assert.equal(ui.bootstrap().enabled, true);
-  assert.equal(ui.bootstrap().contributions.length, 6);
+  assert.equal(ui.bootstrap().contributions.length, 7);
   const served = ui.getView('star-map', { limit: 1 });
   assert.deepEqual(served, { enabled: true, view: 'star-map', data: { name: 'starMap', options: { limit: 1 } } });
   assert.equal(ui.getView('inbox').enabled, false);

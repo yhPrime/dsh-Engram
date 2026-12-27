@@ -44,7 +44,7 @@ test('client factory registers sidebar entry and same-id main panel through slot
   assert.deepEqual(icon.children.map((child) => child.type), ['path', 'path', 'circle'], 'sidebar uses the legacy Engram spiral mark instead of a text E');
   assert.equal(icon.children[0].props.d, 'M8 2.6A5.4 5.4 0 1 1 3.07 10.7'); assert.equal(icon.children[1].props.d, 'M8 5.2A2.8 2.8 0 1 1 5.44 9.4');
   assert.equal(icon.children[2].props.fill, 'currentColor');
-  const page = byOwner.main.component(); const tree = walk(page); const tabs = tree.filter((n) => n.props && n.props.role === 'tab'); assert.equal(tabs.length, 6); assert.deepEqual(tabs.map((t) => t.children.join('')), ['Star map','Knowledge map','Inbox','Skills','Runtime trace','Controls']); assert.ok(tree.some((n) => n.props && n.props.role === 'tabpanel'));
+  const page = byOwner.main.component(); const tree = walk(page); const tabs = tree.filter((n) => n.props && n.props.role === 'tab'); assert.equal(tabs.length, 7); assert.deepEqual(tabs.map((t) => t.children.join('')), ['Overview','Star map','Knowledge map','Inbox','Skills','Runtime trace','Controls']); assert.ok(tree.some((n) => n.props && n.props.role === 'tabpanel'));
 });
 
 
@@ -55,7 +55,7 @@ test('client fetches host View JSON for the active tab and stores its result', a
   const fetch=async (url)=>{ calls.push(url); return { ok:true, status:200, json:async()=>({ok:true,view:{marker:'hello-from-host'}}) }; };
   const { plugin }=loadModule(react,{fetch}); const {ctx,regs}=fakeCtx(); plugin.apply(ctx); const byOwner=Object.fromEntries(regs.map(r=>[r.owner,r.value]));
   cursor=0; byOwner.main.component(); await new Promise(r=>setTimeout(r,0)); await new Promise(r=>setTimeout(r,0));
-  assert.deepEqual(calls,['engram-api/view?name=inbox'], 'the initial workbench must be the lightweight inbox before any star-map request'); assert.equal(states[1].status,'ready'); assert.deepEqual(states[1].view,{marker:'hello-from-host'});
+  assert.deepEqual(calls,['engram-api/view?name=home'], 'the initial workbench must be the lightweight home overview before any star-map request'); assert.equal(states[1].status,'ready'); assert.deepEqual(states[1].view,{marker:'hello-from-host'});
 });
 test('controls tab renders default, dependencies and effect metadata; the requested toggle posts setEnabled and reloads View', async () => {
   const calls=[]; let toggleValue=null;
@@ -222,28 +222,28 @@ test('client registers bilingual copy through the Client locale service, updates
   const byOwner = Object.fromEntries(regs.map((r) => [r.owner, r.value])); const page = byOwner.main.component;
   const labels = (tree) => tree.filter((n) => n.props && n.props.role === 'tab').map((t) => t.children.join(''));
   let tree = walk(page());
-  assert.deepEqual(labels(tree), ['Star map', 'Knowledge map', 'Inbox', 'Skills', 'Runtime trace', 'Controls']);
+  assert.deepEqual(labels(tree), ['Overview', 'Star map', 'Knowledge map', 'Inbox', 'Skills', 'Runtime trace', 'Controls']);
   assert.equal(tree.find((n) => n.type === 'p').children.join(''), 'Host-connected workbench shell.');
   assert.equal(subscribed, 1); assert.equal(unsubscribed, 1);
   locale.setLocale('zh');
   tree = walk(page());
-  assert.deepEqual(labels(tree), ['星图', '知识地图', '沉淀台', '技能管理', '运行轨迹', '控制台']);
+  assert.deepEqual(labels(tree), ['概览', '星图', '知识地图', '沉淀台', '技能管理', '运行轨迹', '控制台']);
   assert.equal(tree.find((n) => n.type === 'p').children.join(''), '已连接宿主的 Engram 工作台。');
   assert.equal(locale.getSnapshot().active, 'zh'); assert.equal(locale.getSnapshot().revision, 2);
   assert.equal(locale.bind('engram')('command.failed', { error: 'boom' }), '命令失败：boom');
   locale.setLocale('ja');
   tree = walk(page());
-  assert.deepEqual(labels(tree), ['Star map', 'Knowledge map', 'Inbox', 'Skills', 'Runtime trace', 'Controls']);
+  assert.deepEqual(labels(tree), ['Overview', 'Star map', 'Knowledge map', 'Inbox', 'Skills', 'Runtime trace', 'Controls']);
   effects[0]();
   locale.setLocale('zh');
   tree = walk(page());
-  assert.deepEqual(labels(tree), ['Star map', 'Knowledge map', 'Inbox', 'Skills', 'Runtime trace', 'Controls']);
+  assert.deepEqual(labels(tree), ['Overview', 'Star map', 'Knowledge map', 'Inbox', 'Skills', 'Runtime trace', 'Controls']);
   assert.equal(tree.find((n) => n.type === 'p').children.join(''), 'Host-connected workbench shell.');
   const beforeReapply = locale.getSnapshot().revision;
   plugin.apply(ctx);
   assert.equal(locale.getSnapshot().revision, beforeReapply + 1);
   tree = walk(page());
-  assert.deepEqual(labels(tree), ['星图', '知识地图', '沉淀台', '技能管理', '运行轨迹', '控制台']);
+  assert.deepEqual(labels(tree), ['概览', '星图', '知识地图', '沉淀台', '技能管理', '运行轨迹', '控制台']);
   effects[1](); effects[1]();
 });
 
@@ -317,8 +317,8 @@ test('client shell uses DSH alias theme classes and token stylesheet across ligh
   assert.ok(css.includes('@media (max-width: 760px)') && css.includes('min-width: 88px'),'narrow screens keep the navigation usable');
   assert.ok(/.engram-shell\s*\{[^}]*height:\s*100%[^}]*overflow:\s*hidden/.test(css),'root fills the host pane and contains layout');
   assert.ok(/\.engram-scroll\s*\{[^}]*flex:\s*1 1 auto[^}]*overflow-y:\s*auto/.test(css),'workbench gets an explicit internal vertical scroller');
-  const tabs=tree.filter(n=>n.props && n.props.role==='tab'); assert.equal(tabs.length,6);
-  assert.ok(tabs.every(tab=>tab.props.className==='engram-tab')); assert.equal(tabs[0].props['aria-selected'],'false'); assert.equal(tabs[2].props['aria-selected'],'true');
+  const tabs=tree.filter(n=>n.props && n.props.role==='tab'); assert.equal(tabs.length,7);
+  assert.ok(tabs.every(tab=>tab.props.className==='engram-tab')); assert.equal(tabs[0].props['aria-selected'],'true'); assert.equal(tabs[3].props['aria-selected'],'false');
   assert.equal(tree.find(n=>n.type==='h1' && n.props.className==='engram-title').children.join(''),'Engram');
   const subtitle=tree.find(n=>n.type==='p' && n.props.className==='engram-subtitle'); assert.equal(subtitle.props.className,'engram-subtitle'); assert.ok(subtitle.children.join('').length>0);
   assert.ok(tree.some(n=>n.type==='button' && n.children.join('')==='Refresh'));
@@ -850,7 +850,7 @@ test('skill dirty guard holds top tab switches and header refresh; busy disables
   let root=harness.renderPage(); let controlsTab=root.find(n=>n.props&&n.props.role==='tab'&&n.children.join('')==='Controls'); assert.ok(controlsTab); controlsTab.props.onClick();
   assert.equal(harness.states[0],'skill-manager','dirty skill editor blocks top-tab switch'); assert.equal(harness.states[6].kind,'tab'); assert.equal(harness.states[6].id,'controls');
   root=harness.renderPage(); assert.ok(root.some(n=>n.props&&n.props['data-engram-nav-guard']==='tab'));
-  const guardTabs=root.filter(n=>n.props&&n.props.role==='tab'); const activeGuardTab=guardTabs.find(n=>n.children.join('')==='Skills'); assert.ok(activeGuardTab); assert.equal(activeGuardTab.props['aria-selected'],'true'); assert.equal(activeGuardTab.props.disabled,false,'the current tab stays legible during the guard'); assert.equal(guardTabs.filter(n=>n!==activeGuardTab).length,5); assert.ok(guardTabs.filter(n=>n!==activeGuardTab).every(n=>n.props.disabled===true));
+  const guardTabs=root.filter(n=>n.props&&n.props.role==='tab'); const activeGuardTab=guardTabs.find(n=>n.children.join('')==='Skills'); assert.ok(activeGuardTab); assert.equal(activeGuardTab.props['aria-selected'],'true'); assert.equal(activeGuardTab.props.disabled,false,'the current tab stays legible during the guard'); assert.equal(guardTabs.filter(n=>n!==activeGuardTab).length,6); assert.ok(guardTabs.filter(n=>n!==activeGuardTab).every(n=>n.props.disabled===true));
   const guardDiscard=root.find(n=>n.props&&n.props['data-engram-nav-discard-yes']!==undefined); assert.ok(guardDiscard); assert.equal(guardDiscard.props.className.split(' ').includes('ew-btn-primary'),false); assert.ok(guardDiscard.props.className.split(' ').includes('ew-btn-danger'));
   const guardKeep=root.find(n=>n.props&&n.props['data-engram-nav-discard-no']!==undefined); assert.ok(guardKeep); assert.equal(guardKeep.props.autoFocus,true,'the safe cancel action receives initial focus'); assert.ok(guardKeep.props.className.split(' ').includes('ew-btn-primary')); guardKeep.props.onClick();
   assert.equal(harness.states[6],null); assert.equal(harness.states[0],'skill-manager');
@@ -860,7 +860,7 @@ test('skill dirty guard holds top tab switches and header refresh; busy disables
   assert.equal(harness.states[6],null); assert.equal(harness.states[4],refreshKeyBefore+1,'confirmed refresh proceeds'); t=harness.renderChild(host); assert.equal(t.some(n=>n.props&&n.props['data-engram-skill-editor']!==undefined),false,'confirmed refresh drops the discarded editor');
   const view={enabled:true,view:'controls',data:{generatedAt:'x',enabled:1,disabled:0,switches:[{id:'memory.pack',title:'Memory pack',owner:'memory-pack',default:true,enabled:true,override:null,dependsOn:[],effect:{frontend:'controls.memory.pack',backend:'memory-pack.enabled'}}]}};
   const busy=uiHarness('controls',view); let busyRoot=busy.renderPage(); busy.states[2]={status:'running',message:'working'}; busyRoot=busy.renderPage();
-  const tabs=busyRoot.filter(n=>n.props&&n.props.role==='tab'); assert.equal(tabs.length,6); assert.ok(tabs.every(n=>n.props.disabled===true)); tabs.find(n=>n.children.join('')==='Inbox').props.onClick(); assert.equal(busy.states[0],'controls','busy blocks top-tab switch even via stale click handler');
+  const tabs=busyRoot.filter(n=>n.props&&n.props.role==='tab'); assert.equal(tabs.length,7); assert.ok(tabs.every(n=>n.props.disabled===true)); tabs.find(n=>n.children.join('')==='Inbox').props.onClick(); assert.equal(busy.states[0],'controls','busy blocks top-tab switch even via stale click handler');
   const refresh=busyRoot.find(n=>n.props&&n.props['data-engram-refresh']!==undefined); assert.equal(refresh.props.disabled,true); refresh.props.onClick(); assert.equal(busy.states[4],0);
 });
 
@@ -1074,7 +1074,7 @@ test("a ready workbench marked refreshing blocks top navigation, refresh retry a
   const harness = uiHarness("controls", view, { fetch }); let root = harness.renderPage(); root.find((n) => hasTestAttr(n, "data-engram-refresh")).props.onClick(); assert.equal(harness.states[4], 1);
   harness.states[1] = { ...harness.states[1], refreshing: true, refreshError: null }; root = harness.renderPage(); assert.equal(harness.states[1].refreshing, true); assert.ok(root.some((n) => hasTestAttr(n, "data-engram-refreshing")));
   assert.equal(root.find((n) => hasTestAttr(n, "data-engram-client")).props["aria-busy"], "true");
-  const tabs = root.filter((n) => n.props && n.props.role === "tab"); assert.equal(tabs.length, 6); assert.ok(tabs.every((n) => n.props.disabled === true)); const inboxTab = tabs.find((n) => n.children.join("") === "Inbox"); inboxTab.props.onClick(); assert.equal(harness.states[0], "controls", "tabs are locked while the current view refreshes");
+  const tabs = root.filter((n) => n.props && n.props.role === "tab"); assert.equal(tabs.length, 7); assert.ok(tabs.every((n) => n.props.disabled === true)); const inboxTab = tabs.find((n) => n.children.join("") === "Inbox"); inboxTab.props.onClick(); assert.equal(harness.states[0], "controls", "tabs are locked while the current view refreshes");
   const refresh = root.find((n) => hasTestAttr(n, "data-engram-refresh")); assert.equal(refresh.props.disabled, true); refresh.props.onClick(); assert.equal(harness.states[4], 1, "refresh cannot stack another load while refreshing");
   const host = root.find((n) => n.type && n.type.name === "ControlsPanel"); let tree = harness.renderChild(host); const sw = tree.find((n) => n.props && n.props["data-engram-command"] === "controls.setEnabled:memory.pack"); assert.ok(sw); assert.equal(sw.props.disabled, true); await sw.props.onClick(); await new Promise((r) => setTimeout(r, 0)); assert.equal(posts, 0, "a stale child click cannot post while refreshing"); assert.equal(harness.states[2].status, "idle");
   harness.states[1] = { ...harness.states[1], refreshing: false }; root = harness.renderPage(); const readyHost = root.find((n) => n.type && n.type.name === "ControlsPanel"); tree = harness.renderChild(readyHost); assert.equal(tree.find((n) => n.props && n.props["data-engram-command"] === "controls.setEnabled:memory.pack").props.disabled, false);

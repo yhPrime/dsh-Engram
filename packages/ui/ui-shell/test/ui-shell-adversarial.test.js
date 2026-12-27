@@ -29,6 +29,7 @@ const keys = (object) => Object.keys(object).sort();
 const VIEWS = ['overview', 'starMap', 'knowledgeTree', 'inbox', 'skillManager', 'runtimeTrace', 'controls'];
 
 const EXPECTED_WORKBENCHES = [
+  { id: 'home', title: '概览', view: 'home', switchId: 'ui.home' },
   { id: 'star-map', title: '知识地图 / 星图', view: 'starMap', switchId: 'ui.star-map' },
   { id: 'knowledge-tree', title: '知识树', view: 'knowledgeTree', switchId: 'ui.knowledge-tree' },
   { id: 'inbox', title: '沉淀台', view: 'inbox', switchId: 'ui.inbox' },
@@ -38,6 +39,7 @@ const EXPECTED_WORKBENCHES = [
 ];
 const EXPECTED_SWITCH_DEFS = [
   ['ui.shell', true, undefined],
+  ['ui.home', true, ['ui.shell']],
   ['ui.star-map', true, ['ui.shell']],
   ['ui.knowledge-tree', true, ['ui.shell']],
   ['ui.inbox', true, ['ui.shell']],
@@ -84,8 +86,8 @@ function spyOnViewApi(t, views) {
 
 test('[REGRESSION] 13 UI switches: exact ids/titles/owners/defaults/dependencies/effects, hub registration, cascade and idempotent re-registration', async (t) => {
   const { switches } = await boot(t);
-  assert.equal(UI_SWITCHES.length, 13);
-  assert.equal(UI_WORKBENCHES.length, 6);
+  assert.equal(UI_SWITCHES.length, 14);
+  assert.equal(UI_WORKBENCHES.length, 7);
   assert.deepEqual(UI_SWITCHES.map((entry) => entry.id), EXPECTED_SWITCH_DEFS.map(([id]) => id));
   for (let index = 0; index < EXPECTED_SWITCH_DEFS.length; index += 1) {
     const [id, expectedDefault, expectedDepends] = EXPECTED_SWITCH_DEFS[index];
@@ -111,7 +113,7 @@ test('[REGRESSION] 13 UI switches: exact ids/titles/owners/defaults/dependencies
   assert.ok(Object.isFrozen(UI_SWITCHES));
   assert.ok(Object.isFrozen(UI_WORKBENCHES));
   for (const entry of UI_WORKBENCHES) assert.ok(Object.isFrozen(entry));
-  assert.equal(new Set(UI_SWITCHES.map((entry) => entry.id)).size, 13);
+  assert.equal(new Set(UI_SWITCHES.map((entry) => entry.id)).size, 14);
 
   for (const [id, expectedDefault] of EXPECTED_SWITCH_DEFS) assert.equal(switches.isEnabled(id), expectedDefault, 'default effective ' + id);
   for (const id of ['ui.star-map.labels']) assert.equal(switches.isEnabled(id), false, 'labels default off');
@@ -158,11 +160,11 @@ test('[REGRESSION] 13 UI switches: exact ids/titles/owners/defaults/dependencies
   // re-registering the identical definitions is idempotent
   assert.doesNotThrow(() => registerUiDefinition(switches));
   assert.doesNotThrow(() => registerUiDefinition(switches));
-  assert.equal(switches.snapshot().filter((entry) => entry.owner === 'ui-shell').length, 13);
+  assert.equal(switches.snapshot().filter((entry) => entry.owner === 'ui-shell').length, 14);
 
   // UI_WORKBENCHES consistency with contracts and switches
-  assert.equal(new Set(UI_WORKBENCHES.map((entry) => entry.id)).size, 6);
-  assert.equal(new Set(UI_WORKBENCHES.map((entry) => entry.switchId)).size, 6);
+  assert.equal(new Set(UI_WORKBENCHES.map((entry) => entry.id)).size, 7);
+  assert.equal(new Set(UI_WORKBENCHES.map((entry) => entry.switchId)).size, 7);
   for (const wb of UI_WORKBENCHES) {
     assert.equal(VIEW_API_METHODS.includes(wb.view), true, wb.view + ' must be a View API method');
     assert.notEqual(wb.view, 'getView');
@@ -180,7 +182,7 @@ test('bootstrap/listContributions: complete switch manifest (other domains inclu
   assert.deepEqual(keys(bootstrap), ['contributions', 'enabled', 'switchManifest', 'version']);
   assert.equal(bootstrap.enabled, true);
   assert.equal(bootstrap.version, 1);
-  assert.equal(bootstrap.contributions.length, 6);
+  assert.equal(bootstrap.contributions.length, 7);
   assert.deepEqual(bootstrap.contributions.map((c) => c.id), EXPECTED_WORKBENCHES.map((wb) => wb.id));
   assert.deepEqual(bootstrap.contributions.map((c) => c.title), EXPECTED_WORKBENCHES.map((wb) => wb.title));
   assert.deepEqual(bootstrap.contributions.map((c) => c.view), EXPECTED_WORKBENCHES.map((wb) => wb.view));
@@ -199,8 +201,8 @@ test('bootstrap/listContributions: complete switch manifest (other domains inclu
 
   const snapshot = switches.snapshot();
   assert.deepEqual(bootstrap.switchManifest, snapshot, 'switchManifest is the full hub snapshot');
-  assert.ok(bootstrap.switchManifest.length >= 13);
-  assert.equal(bootstrap.switchManifest.filter((entry) => entry.owner === 'ui-shell').length, 13);
+  assert.ok(bootstrap.switchManifest.length >= 14);
+  assert.equal(bootstrap.switchManifest.filter((entry) => entry.owner === 'ui-shell').length, 14);
   assert.ok(bootstrap.switchManifest.some((entry) => entry.id === 'memory.pack' && entry.owner === 'memory-pack'), 'other domains stay visible');
   const labels = bootstrap.switchManifest.find((entry) => entry.id === 'ui.star-map.labels');
   assert.equal(labels.default, false);
@@ -220,14 +222,14 @@ test('bootstrap/listContributions: complete switch manifest (other domains inclu
   assert.notEqual(listed, ui.listContributions());
   assert.notEqual(listed[0], ui.listContributions()[0]);
   listed.length = 0;
-  assert.equal(ui.listContributions().length, 6, 'caller mutating the returned list cannot shrink the registry');
+  assert.equal(ui.listContributions().length, 7, 'caller mutating the returned list cannot shrink the registry');
 
   // one workbench off: only its contribution loses enabled
   switches.setEnabled('ui.inbox', false);
   const inboxOff = ui.bootstrap();
   assert.equal(inboxOff.enabled, true);
   assert.deepEqual(inboxOff.contributions.map((c) => [c.id, c.enabled]), [
-    ['star-map', true], ['knowledge-tree', true], ['inbox', false], ['skill-manager', true], ['runtime-trace', true], ['controls', true],
+    ['home', true], ['star-map', true], ['knowledge-tree', true], ['inbox', false], ['skill-manager', true], ['runtime-trace', true], ['controls', true],
   ]);
   assert.equal(inboxOff.switchManifest.find((entry) => entry.id === 'ui.inbox').enabled, false);
   assert.equal(inboxOff.switchManifest.find((entry) => entry.id === 'ui.inbox').override, false);
@@ -239,7 +241,7 @@ test('bootstrap/listContributions: complete switch manifest (other domains inclu
   switches.setEnabled('ui.shell', false);
   const masterOff = ui.bootstrap();
   assert.equal(masterOff.enabled, false);
-  assert.equal(masterOff.contributions.length, 6);
+  assert.equal(masterOff.contributions.length, 7);
   assert.ok(masterOff.contributions.every((c) => c.enabled === false));
   assert.ok(ui.listContributions().every((c) => c.enabled === false));
   assert.equal(masterOff.switchManifest.length, snapshot.length);
@@ -282,6 +284,7 @@ test('getView gates master and every workbench before viewApi: disabled -> froze
       if (wb.view === 'skillManager') assert.ok(Array.isArray(allowed.data.items));
       if (wb.view === 'runtimeTrace') assert.ok(Array.isArray(allowed.data.runs));
       if (wb.view === 'controls') assert.ok(Array.isArray(allowed.data.switches));
+      if (wb.view === 'home') assert.ok(Array.isArray(allowed.data.todos.items));
     }
 
     switches.setEnabled(wb.switchId, false);
@@ -331,7 +334,7 @@ test('getView gates master and every workbench before viewApi: disabled -> froze
   assert.equal(calls.length, 1);
   switches.clearOverride('ui.star-map.labels');
 
-  // master off blocks all six with zero viewApi calls
+  // master off blocks all seven with zero viewApi calls
   switches.setEnabled('ui.shell', false);
   calls.length = 0;
   for (const wb of EXPECTED_WORKBENCHES) {
@@ -409,7 +412,7 @@ test('registerContribution validates every field, rejects unknown fields/switche
   const { ui, switches } = await boot(t);
   const base = { id: 'custom-map', title: 'Custom Map', view: 'starMap', switchId: 'ui.star-map' };
   const count = () => ui.listContributions().length;
-  assert.equal(count(), 6);
+  assert.equal(count(), 7);
   assert.deepEqual(Object.keys(base).sort(), ['id', 'switchId', 'title', 'view']);
 
   const invalidDefinitions = [
@@ -425,29 +428,29 @@ test('registerContribution validates every field, rejects unknown fields/switche
   ];
   for (const definition of invalidDefinitions) {
     assert.throws(() => ui.registerContribution(definition), uErr('UI_INVALID'), 'invalid definition ' + JSON.stringify(definition));
-    assert.equal(count(), 6, 'failed registration must not change the registry');
+    assert.equal(count(), 7, 'failed registration must not change the registry');
   }
   assert.deepEqual(ui.listContributions().map((c) => c.id), EXPECTED_WORKBENCHES.map((wb) => wb.id));
 
-  // collisions with the six built-ins
+  // collisions with the seven built-ins
   for (const builtin of EXPECTED_WORKBENCHES) {
     assert.throws(() => ui.registerContribution({ ...base, id: builtin.id }), uErr('UI_CONTRIBUTION_CONFLICT'), 'builtin collision ' + builtin.id);
   }
-  assert.equal(count(), 6);
+  assert.equal(count(), 7);
 
   const definition = { ...base, description: 'custom view', readOnly: true };
   const added = ui.registerContribution(definition);
   assert.deepEqual(keys(added), CONTRIBUTION_KEYS);
   assert.deepEqual(added, { id: 'custom-map', title: 'Custom Map', view: 'starMap', switchId: 'ui.star-map', description: 'custom view', readOnly: true, enabled: true });
   assert.equal(Object.isFrozen(added), true);
-  assert.equal(count(), 7);
+  assert.equal(count(), 8);
   assert.deepEqual(ui.listContributions().map((c) => c.id), [...EXPECTED_WORKBENCHES.map((wb) => wb.id), 'custom-map']);
 
   // duplicate custom ids conflict, even with different fields
   assert.throws(() => ui.registerContribution({ ...base, id: 'custom-map' }), uErr('UI_CONTRIBUTION_CONFLICT'));
   assert.throws(() => ui.registerContribution({ ...base, id: 'custom-map', title: 'Other', view: 'overview', switchId: 'ui.controls' }), uErr('UI_CONTRIBUTION_CONFLICT'));
-  assert.equal(count(), 7);
-  assert.equal(ui.listContributions()[6].title, 'Custom Map');
+  assert.equal(count(), 8);
+  assert.equal(ui.listContributions()[7].title, 'Custom Map');
 
   // the definition was copied: later mutation does not leak into the registry
   definition.title = 'Mutated Title';
@@ -485,6 +488,7 @@ test('registerContribution custom views: every View API method works through get
   const { ui, switches, views } = await boot(t);
   const calls = spyOnViewApi(t, views);
   const custom = [
+    { id: 'custom-home', title: 'Custom Home', view: 'home', switchId: 'ui.home' },
     { id: 'custom-overview', title: 'Custom Overview', view: 'overview', switchId: 'ui.controls' },
     { id: 'custom-starmap', title: 'Custom Star Map', view: 'starMap', switchId: 'ui.star-map' },
     { id: 'custom-tree', title: 'Custom Tree', view: 'knowledgeTree', switchId: 'ui.knowledge-tree' },
@@ -502,9 +506,9 @@ test('registerContribution custom views: every View API method works through get
   const expectedIds = [...EXPECTED_WORKBENCHES.map((wb) => wb.id), ...custom.map((c) => c.id)];
   assert.deepEqual(ui.listContributions().map((c) => c.id), expectedIds, 'custom entries appended in registration order');
   assert.deepEqual(ui.bootstrap().contributions.map((c) => c.id), expectedIds);
-  assert.deepEqual(ui.listContributions().slice(6).map((c) => c.enabled), custom.map(() => true));
+  assert.deepEqual(ui.listContributions().slice(7).map((c) => c.enabled), custom.map(() => true));
 
-  const expectedDataKey = { overview: 'totalNodes', starMap: 'nodes', knowledgeTree: 'themes', inbox: 'items',
+  const expectedDataKey = { home: 'todos', overview: 'totalNodes', starMap: 'nodes', knowledgeTree: 'themes', inbox: 'items',
     skillManager: 'items', runtimeTrace: 'runs', controls: 'switches' };
   for (const definition of custom) {
     calls.length = 0;

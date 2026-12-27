@@ -3,6 +3,7 @@
 import { createHash } from 'node:crypto';
 import { ruleConfirmationDigest, readRuleActivationConfirmation, deriveRuleRecallTier, RULE_RECALL_TIER_LABELS } from 'engram-contracts';
 import { buildExperienceMetricsView, buildExperienceObservationView } from './experience-metrics.js';
+import { buildHomeView } from './home-view.js';
 
 export class ViewApiError extends Error {
   constructor(code, message, details) {
@@ -103,14 +104,15 @@ function skillAgeOf(node, thresholdDays, now) {
 }
 
 export class ViewApi {
-  #graph; #governance; #switches; #now; #experiencePack; #experienceTelemetry;
-  constructor({ graph, governance, switches, now = Date.now, experiencePack = undefined, experienceTelemetry = undefined }) {
+  #graph; #governance; #switches; #now; #experiencePack; #experienceTelemetry; #backgroundJobs;
+  constructor({ graph, governance, switches, now = Date.now, experiencePack = undefined, experienceTelemetry = undefined, backgroundJobs = undefined }) {
     if (!graph || typeof graph.listNodes !== 'function' || typeof graph.listEdges !== 'function' || typeof graph.listOutbox !== 'function') throw new ViewApiError('VIEW_INVALID', 'ViewApi needs gamGraph');
     if (!governance || typeof governance.listRuns !== 'function') throw new ViewApiError('VIEW_INVALID', 'ViewApi needs governance');
     if (!switches || typeof switches.snapshot !== 'function') throw new ViewApiError('VIEW_INVALID', 'ViewApi needs featureSwitches');
     if (typeof now !== 'function') throw new ViewApiError('VIEW_INVALID', 'now must be a function');
     this.#graph = graph; this.#governance = governance; this.#switches = switches; this.#now = now;
     this.#experiencePack = experiencePack ?? null; this.#experienceTelemetry = experienceTelemetry ?? null;
+    this.#backgroundJobs = backgroundJobs ?? null;
     Object.defineProperties(this, {
       experienceMetrics: { value: (options = undefined) => this.#experienceMetrics(options), enumerable: false, writable: false, configurable: false },
       experienceObservations: { value: (options = undefined) => this.#experienceObservations(options), enumerable: false, writable: false, configurable: false },
@@ -336,8 +338,21 @@ export class ViewApi {
     return { generatedAt: this.#stamp(), switches, enabled: switches.filter((entry) => entry.enabled).length, disabled: switches.filter((entry) => !entry.enabled).length };
   }
 
+  home(options = {}) {
+    validateOptions(options, []);
+    const nodes = this.#nodes();
+    const switches = this.#switches.snapshot();
+    const failedRuns = this.#governance.listRuns({ status: 'failed' });
+    const evidence = typeof this.#governance.listEvidence === 'function' ? this.#governance.listEvidence({}) : [];
+    const feedback = typeof this.#governance.listFeedback === 'function' ? this.#governance.listFeedback({}) : [];
+    let backgroundJobs = this.#backgroundJobs;
+    if (typeof backgroundJobs === 'function') { try { backgroundJobs = backgroundJobs(); } catch { backgroundJobs = null; } }
+    const now = this.#now();
+    return buildHomeView({ nodes, switches, failedRuns, evidence, feedback, backgroundJobs, now });
+  }
+
   getView(name, options = {}) {
-    const names = { overview: 'overview', starMap: 'starMap', knowledgeTree: 'knowledgeTree', inbox: 'inbox', skillManager: 'skillManager', runtimeTrace: 'runtimeTrace', controls: 'controls', experienceMetrics: 'experienceMetrics', experienceObservations: 'experienceObservations' };
+    const names = { overview: 'overview', starMap: 'starMap', knowledgeTree: 'knowledgeTree', inbox: 'inbox', skillManager: 'skillManager', runtimeTrace: 'runtimeTrace', controls: 'controls', home: 'home', experienceMetrics: 'experienceMetrics', experienceObservations: 'experienceObservations' };
     if (!text(name) || !Object.prototype.hasOwnProperty.call(names, name)) throw new ViewApiError('VIEW_UNKNOWN', 'unknown view: ' + String(name));
     return this[names[name]](options);
   }
