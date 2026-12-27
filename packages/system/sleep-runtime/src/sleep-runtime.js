@@ -141,6 +141,27 @@ export class SleepRuntime {
     this.#store.run('INSERT OR REPLACE INTO engram_sleep_admission_reports(source_id,batch_id,item_index,decision,reasons_json,policy_version,policies_json,existing_id,created_at) VALUES (?,?,?,?,?,?,?,?,?)', sourceId, batchId, itemIndex, outcome.decision, JSON.stringify(reasons), policyVersion, JSON.stringify(policies), existingId ?? null, createdAt);
     return { reasons, policies, policyVersion };
   }
+  #attachDistilledEvidence(nodeId, distill, sourceKey) {
+    const sources = Array.isArray(distill.sources) && distill.sources.length > 0
+      ? distill.sources
+      : [{ sourceRef: distill.sourceRef, excerpt: distill.excerpt, independenceKey: distill.independenceKey }];
+    for (const source of sources.slice(0, 8)) {
+      const key = sha256(sourceKey + ':source:' + String(source.sourceRef ?? source.sourceRefHash ?? ''));
+      const evidenceSourceId = 'experience-source:' + key;
+      if (typeof this.#experience.addSource === 'function') {
+        try { this.#experience.addSource({ id: evidenceSourceId, kind: 'conversation', uri: 'sleep://' + evidenceSourceId, title: 'sleep distilled experience source' }); }
+        catch (error) { if (!error || error.code !== 'GOVERNANCE_DUPLICATE') throw error; }
+      }
+      if (typeof this.#experience.attachEvidence === 'function') {
+        try {
+          this.#experience.attachEvidence({
+            id: 'experience-evidence:' + sha256(key + ':supports:' + nodeId), nodeId, sourceId: evidenceSourceId,
+            stance: 'supports', independenceKey: source.independenceKey ?? distill.independenceKey, excerpt: source.excerpt ?? distill.excerpt, actor: 'sleep-runtime',
+          });
+        } catch (error) { if (!error || error.code !== 'GOVERNANCE_DUPLICATE') throw error; }
+      }
+    }
+  }
 
   #storeItem(sourceId, batchId, itemIndex, item, admissionState, batch = undefined) {
     if (!isPlainObject(item)) throw new SleepRuntimeError('SLEEP_ITEM_FAILED', 'item must be an object');
@@ -150,7 +171,16 @@ export class SleepRuntime {
     if (c.dedupeKey !== undefined && !text(c.dedupeKey)) throw new SleepRuntimeError('SLEEP_ITEM_FAILED', 'dedupeKey must be a non-empty string');
     let dedupeKey;
     if (c.dedupeKey !== undefined) dedupeKey = c.dedupeKey;
-    else { let canonical; try { canonical = canonicalJson(c.data); } catch (error) { throw new SleepRuntimeError('SLEEP_ITEM_FAILED', 'item data is not canonicalizable: ' + error.message); } dedupeKey = sha256(c.kind + '\0' + canonical); }
+    else {
+      let canonical;
+      try { canonical = canonicalJson(c.data); } catch (error) { throw new SleepRuntimeError('SLEEP_ITEM_FAILED', 'item data is not canonicalizable: ' + error.message); }
+      let distillOn = false;
+      if (c.kind === 'experience') { try { distillOn = this.#switches.isEnabled('experience.distill') === true; } catch { distillOn = false; } }
+      if (distillOn) {
+        const sourceIdentity = JSON.stringify([c.sourceRef ?? null, ...(Array.isArray(c.sourceRefs) ? c.sourceRefs : [])]);
+        dedupeKey = sha256(c.kind + '\0' + canonical + '\0' + sourceIdentity);
+      } else dedupeKey = sha256(c.kind + '\0' + canonical);
+    }
     const seen = this.#store.get('SELECT node_id, kind FROM engram_sleep_dedupe WHERE dedupe_key = ?', dedupeKey);
     if (seen) {
       this.#store.run('INSERT OR REPLACE INTO engram_sleep_items(source_id,batch_id,item_index,kind,status,node_id,dedupe_key,error_code,error_message,created_at) VALUES (?,?,?,?,?,?,?,?,?,?)', sourceId, batchId, itemIndex, c.kind, 'duplicate', seen.node_id, dedupeKey, null, null, nowIso(this.#now()));
@@ -216,8 +246,26 @@ export class SleepRuntime {
         const plainBatch = isPlainObject(batch) ? batch : { id: batchId };
         const assessed = this.#experience.assessDistill(c, {
           batch: plainBatch, eventId, sessionId: text(batch.sessionId) ? batch.sessionId : sourceId,
-          sourceRef: c.sourceRef ?? eventId, excerpt: c.excerpt ?? undefined,
+          sourceRef: c.sourceRef, sourceRefs: Array.isArray(c.sourceRefs) ? c.sourceRefs : undefined,
+          excerpt: c.excerpt ?? undefined, sourceRole: c.sourceRole ?? undefined, excerptRole: c.excerptRole ?? undefined,
         });
+        if (assessed && assessed.decision === 'merge') {
+          let target = null;
+          try { if (typeof this.#experience.get === 'function') target = this.#experience.get(assessed.mergeTargetId); } catch { target = null; }
+          if (!target || target.state !== 'candidate' || target.typeId !== 'experience.lesson') {
+            const outcome = { decision: 'needs-evidence', reasons: ['merge-target-invalid'], policyVersion: assessed.policyVersion ?? 'experience-distill-v1', route: null };
+            const report = this.#recordAdmissionReport(sourceId, batchId, itemIndex, outcome, null, createdAt);
+            this.#store.run('INSERT OR REPLACE INTO engram_sleep_items(source_id,batch_id,item_index,kind,status,node_id,dedupe_key,error_code,error_message,created_at) VALUES (?,?,?,?,?,?,?,?,?,?)', sourceId, batchId, itemIndex, c.kind, 'admission:needs-evidence', null, dedupeKey, 'EXPERIENCE_DISTILL_NEEDS_EVIDENCE', JSON.stringify({ reasons: report.reasons, policyVersion: report.policyVersion }), createdAt);
+            return { status: 'admission', decision: 'needs-evidence' };
+          }
+          const mergeKey = sha256('sleep:' + sourceId + ':' + batchId + ':' + String(itemIndex) + ':' + String(assessed.sourceRef));
+          this.#attachDistilledEvidence(target.id, assessed, mergeKey);
+          this.#store.run('INSERT INTO engram_sleep_dedupe(dedupe_key,source_id,batch_id,item_index,kind,node_id,created_at) VALUES (?,?,?,?,?,?,?)', dedupeKey, sourceId, batchId, itemIndex, c.kind, target.id, createdAt);
+          const outcome = { decision: 'merge', reasons: ['merged-evidence-into-existing-candidate'], policyVersion: assessed.policyVersion, route: null };
+          const report = this.#recordAdmissionReport(sourceId, batchId, itemIndex, outcome, target.id, createdAt);
+          this.#store.run('INSERT OR REPLACE INTO engram_sleep_items(source_id,batch_id,item_index,kind,status,node_id,dedupe_key,error_code,error_message,created_at) VALUES (?,?,?,?,?,?,?,?,?,?)', sourceId, batchId, itemIndex, c.kind, 'admission:merge', target.id, dedupeKey, 'EXPERIENCE_DISTILL_MERGE', JSON.stringify({ reasons: report.reasons, policyVersion: report.policyVersion, route: null }).slice(0, 1200), createdAt);
+          return { status: 'admission', decision: 'merge' };
+        }
         if (!assessed || assessed.decision !== 'accept') {
           const decision = assessed && typeof assessed.decision === 'string' ? assessed.decision : 'reject';
           const outcome = { decision, reasons: assessed && Array.isArray(assessed.reasons) ? assessed.reasons : ['distill-invalid'], policyVersion: assessed && assessed.policyVersion ? assessed.policyVersion : 'experience-distill-v1', route: assessed && assessed.route ? assessed.route : null };
@@ -234,19 +282,7 @@ export class SleepRuntime {
       try {
         node = this.#experience.capture(distill.data);
         const sourceKey = sha256('sleep:' + sourceId + ':' + batchId + ':' + String(itemIndex) + ':' + distill.sourceRef);
-        const evidenceSourceId = 'experience-source:' + sourceKey;
-        if (typeof this.#experience.addSource === 'function') {
-          try { this.#experience.addSource({ id: evidenceSourceId, kind: 'conversation', uri: 'sleep://' + evidenceSourceId, title: 'sleep distilled experience source' }); }
-          catch (error) { if (!error || error.code !== 'GOVERNANCE_DUPLICATE') throw error; }
-        }
-        if (typeof this.#experience.attachEvidence === 'function') {
-          try {
-            this.#experience.attachEvidence({
-              id: 'experience-evidence:' + sha256(sourceKey + ':supports:' + node.id), nodeId: node.id, sourceId: evidenceSourceId,
-              stance: 'supports', independenceKey: distill.independenceKey, excerpt: distill.excerpt, actor: 'sleep-runtime',
-            });
-          } catch (error) { if (!error || error.code !== 'GOVERNANCE_DUPLICATE') throw error; }
-        }
+        this.#attachDistilledEvidence(node.id, distill, sourceKey);
         const realOutcome = (c.observedOutcome === 'helped' || c.observedOutcome === 'hurt')
           && (c.outcomeObserved === true || text(c.outcomeSourceRef) || c.outcomeSource === 'tool-result') ? c.observedOutcome : null;
         if (realOutcome !== null && typeof this.#experience.recordOutcome === 'function') {

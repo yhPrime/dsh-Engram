@@ -2,8 +2,10 @@
 import { createHash } from 'node:crypto';
 
 export const T1_HEADER = 'Engram retrieval references are available. Open one only if useful:';
+export const TRIAL_T1_HEADER = 'Unverified experience candidates under observation (trial only; not active, not yet verified):';
 export const SEMANTIC_CARD_VERSION = 'semantic-card-v1';
 export const SEMANTIC_CARD_TEMPLATE_VERSION = 't1-refs-v1';
+export const TRIAL_CARD_TEMPLATE_VERSION = 'trial-t1-refs-v1';
 
 function canonicalValue(value, stack) {
   if (value === null) return null;
@@ -145,6 +147,25 @@ export function renderSemanticCard({ items = [] } = {}) {
   if (refs.length === 0) return Object.freeze({ content: null, refs: Object.freeze([]) });
   return Object.freeze({
     content: T1_HEADER + ' ' + refs.join(' '),
+    refs: Object.freeze(refs),
+  });
+}
+
+export function trialCardIdOf(items) {
+  const keys = [...new Set((Array.isArray(items) ? items : []).map((item) => (
+    [item.materialKind, item.nodeId, String(item.revision)].join('\u0000')
+  )))].sort();
+  return sha256Hex(canonicalJson({ version: SEMANTIC_CARD_VERSION, template: TRIAL_CARD_TEMPLATE_VERSION, stage: 'trial', items: keys }));
+}
+
+export function renderTrialSemanticCard({ items = [] } = {}) {
+  const refs = [];
+  for (const item of Array.isArray(items) ? items : []) {
+    if (item && typeof item.ref === 'string' && item.ref.length > 0) refs.push(item.ref);
+  }
+  if (refs.length === 0) return Object.freeze({ content: null, refs: Object.freeze([]) });
+  return Object.freeze({
+    content: TRIAL_T1_HEADER + ' ' + refs.join(' '),
     refs: Object.freeze(refs),
   });
 }

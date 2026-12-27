@@ -178,7 +178,7 @@ export class RecallBudgetLedger {
     let epoch = session.epochs.get(contextEpoch);
     if (!epoch) {
       if (!create) return null;
-      epoch = { observed: new Set(), retainedTokens: 0, explicitTokens: 0, turns: new Map() };
+      epoch = { observed: new Set(), retainedTokens: 0, explicitTokens: 0, turns: new Map(), trialObserved: new Set(), trialCards: 0, trialTokens: 0 };
       session.epochs.set(contextEpoch, epoch);
     }
     return epoch;
@@ -255,6 +255,46 @@ export class RecallBudgetLedger {
     turn.explicitTokens += tokens;
     epoch.explicitTokens += tokens;
     return Object.freeze({ ok: true, tokens, turnTokens: turn.explicitTokens, sessionTokens: epoch.explicitTokens });
+  }
+
+  // M7.2c2: trial candidates have an independent budget bucket and observed set. Trial
+  // charges never consume or mark the active auto budget/observed accounting.
+  isTrialObserved(context, item) {
+    const session = this.#sessions.get(context.sessionId);
+    if (!session) return false;
+    const epoch = session.epochs.get(context.contextEpoch);
+    return Boolean(epoch && epoch.trialObserved.has(materialKeyOf(context, item)));
+  }
+
+  chargeTrial(context, { tokens, items }, limits) {
+    if (!Number.isSafeInteger(tokens) || tokens < 0) throw new TypeError('trial token charge must be a non-negative safe integer');
+    if (!Array.isArray(items) || items.length === 0) throw new TypeError('trial token charge needs at least one material item');
+    if (!limits || !Number.isSafeInteger(limits.maxCardsPerEpoch) || limits.maxCardsPerEpoch < 1) throw new TypeError('trial limits need maxCardsPerEpoch');
+    const existingSession = this.#sessions.get(context.sessionId) ?? null;
+    const existingEpoch = existingSession ? existingSession.epochs.get(context.contextEpoch) ?? null : null;
+    const used = existingEpoch ? existingEpoch.trialCards : 0;
+    if (used + 1 > limits.maxCardsPerEpoch) {
+      return Object.freeze({ ok: false, reason: 'budget_exhausted', limit: 'trialCardsPerEpoch', budget: limits.maxCardsPerEpoch, used, needed: used + 1 });
+    }
+    const session = this.#session(context.sessionId, true);
+    const epoch = this.#epoch(session, context.contextEpoch, true);
+    epoch.trialCards += 1;
+    epoch.trialTokens += tokens;
+    for (const item of items) epoch.trialObserved.add(materialKeyOf(context, item));
+    return Object.freeze({ ok: true, tokens, cardsThisEpoch: epoch.trialCards, remainingThisEpoch: Math.max(0, limits.maxCardsPerEpoch - epoch.trialCards), tokensThisEpoch: epoch.trialTokens });
+  }
+
+  trialStatus(context, limits) {
+    const session = context === undefined ? null : (this.#sessions.get(context.sessionId) ?? null);
+    const epoch = context !== undefined && session ? session.epochs.get(context.contextEpoch) ?? null : null;
+    const cards = epoch ? epoch.trialCards : 0;
+    const tokens = epoch ? epoch.trialTokens : 0;
+    const observed = epoch ? epoch.trialObserved.size : 0;
+    const maxCardsPerEpoch = limits && Number.isSafeInteger(limits.maxCardsPerEpoch) ? limits.maxCardsPerEpoch : 0;
+    return Object.freeze({
+      cardsThisEpoch: cards, tokensThisEpoch: tokens, observedMaterials: observed,
+      maxCardsPerEpoch, remainingThisEpoch: Math.max(0, maxCardsPerEpoch - cards),
+    });
   }
 
   // M6-3 lifecycle metadata: only identities and monotonic stage flags. It never changes

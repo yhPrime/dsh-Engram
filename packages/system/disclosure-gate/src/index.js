@@ -6,3 +6,7 @@ export {
   ruleRecallEligible, scanRuleWitnesses, selectReinjections,
 } from './rule-recall-runtime.js';
 export { RuleInjectionLedger, RULE_INJECTION_LEDGER_DEFAULTS } from './rule-injection-ledger.js';
+export {
+  EXPERIENCE_TRIAL_POLICY_VERSION, EXPERIENCE_TRIAL_DEFAULTS, EXPERIENCE_TRIAL_CAPS, EXPERIENCE_TRIAL_NOTICE,
+  normalizeExperienceTrialOptions, experienceTrialEligibility,
+} from './trial-policy.js';

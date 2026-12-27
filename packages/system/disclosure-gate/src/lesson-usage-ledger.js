@@ -170,7 +170,25 @@ export class LessonUsageLedger {
     } else {
       events = this.#events.filter((event) => this.#matches(event, filter));
     }
-    return Object.freeze({ disabled: false, reason: null, events: Object.freeze(events.map((event) => deepFreeze({ ...event, meta: { ...event.meta } }))), count: events.length });
+    const summary = { active: { events: 0, lessons: 0, recalled: 0, opened: 0, read: 0, used: 0, outcomeObserved: 0, sessionEnded: 0, weakenedSignal: 0 }, trial: { events: 0, lessons: 0, recalled: 0, opened: 0, read: 0, used: 0, outcomeObserved: 0, sessionEnded: 0, weakenedSignal: 0 } };
+    const seenLessons = { active: new Set(), trial: new Set() };
+    for (const event of events) {
+      const bucket = summary[event.stage];
+      if (!bucket) continue;
+      bucket.events += 1; bucket.lessons = seenLessons[event.stage].add(event.lessonId).size;
+      if (event.event === 'recalled') bucket.recalled += 1;
+      else if (event.event === 'opened') bucket.opened += 1;
+      else if (event.event === 'read') bucket.read += 1;
+      else if (event.event === 'used') bucket.used += 1;
+      else if (event.event === 'outcome_observed') bucket.outcomeObserved += 1;
+      else if (event.event === 'session_ended') bucket.sessionEnded += 1;
+      else if (event.event === 'weakened_signal') bucket.weakenedSignal += 1;
+    }
+    const frozenSummary = Object.freeze({
+      active: Object.freeze(summary.active), trial: Object.freeze(summary.trial),
+      activeEvents: summary.active.events, trialEvents: summary.trial.events,
+    });
+    return Object.freeze({ disabled: false, reason: null, events: Object.freeze(events.map((event) => deepFreeze({ ...event, meta: { ...event.meta } }))), count: events.length, summary: frozenSummary });
   }
   list(filter = undefined) { return this.listEvents(filter); }
   snapshot(filter = undefined) { return this.listEvents(filter); }
@@ -178,7 +196,7 @@ export class LessonUsageLedger {
     const enabled = this.enabled();
     if (!enabled) return Object.freeze({ disabled: true, enabled: false, reason: DISABLED_REASON, events: 0 });
     const listed = this.listEvents();
-    return Object.freeze({ disabled: false, enabled: true, reason: null, events: listed.count });
+    return Object.freeze({ disabled: false, enabled: true, reason: null, events: listed.count, stages: Object.freeze({ active: listed.summary.active.events, trial: listed.summary.trial.events }), summary: listed.summary });
   }
   latestRecall(lessonId) {
     if (typeof lessonId !== 'string' || lessonId.length === 0) return null;

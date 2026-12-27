@@ -65,7 +65,7 @@ test('M6-3 gate surface: four non-enumerable frozen own methods, six frozen prot
   assert.equal(b.disclosure.recordSemanticCardDelivered('m1'), false);
   assert.equal(b.disclosure.recordSemanticCardAdopted('m1'), false);
   assert.deepEqual({ ...b.disclosure.semanticLifecycleStatus() }, ZERO);
-  assert.deepEqual(Object.getOwnPropertyNames(b.disclosure).sort(), ['bindSemanticCardMessages', 'budgetStatus', 'lessonUsage', 'recordSemanticCardAdopted', 'recordSemanticCardDelivered', 'resolveRuleRecall', 'ruleRecallAudit', 'ruleRecallStatus', 'semanticCard', 'semanticLifecycleStatus'].sort());
+  assert.deepEqual(Object.getOwnPropertyNames(b.disclosure).sort(), ['bindSemanticCardMessages', 'budgetStatus', 'lessonUsage', 'recordSemanticCardAdopted', 'recordSemanticCardDelivered', 'resolveRuleRecall', 'ruleRecallAudit', 'ruleRecallStatus', 'semanticCard', 'semanticLifecycleStatus', 'trialStatus'].sort());
 });
 
 test('M6-3 prepared -> delivered/adopted is exact-id, idempotent, additive, context-scoped and never refunds or re-emits', async (t) => {

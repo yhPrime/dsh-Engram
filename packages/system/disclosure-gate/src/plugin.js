@@ -32,6 +32,7 @@ export const disclosureGatePlugin = {
       queryPlannerProfile: config.queryPlannerProfile,
       ruleRecall: config.ruleRecall,
       telemetry: usageLedger,
+      trial: config.trial,
     }));
   },
 };

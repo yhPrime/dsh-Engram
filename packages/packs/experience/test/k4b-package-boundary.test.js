@@ -18,7 +18,7 @@ import { gunzipSync } from 'node:zlib';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(HERE, '../../../..');
-const ITEM = { dir: 'packages/packs/experience', name: 'engram-experience-pack', version: '0.1.0-k4.0', src: ['experience-distill.js', 'experience-growth.js', 'experience-pack.js', 'index.js', 'plugin.js'] };
+const ITEM = { dir: 'packages/packs/experience', name: 'engram-experience-pack', version: '0.1.0-k4.0', src: ['experience-distill.js', 'experience-growth.js', 'experience-pack.js', 'experience-stock-cluster.js', 'index.js', 'plugin.js'] };
 const DEPENDENCIES = {
   'engram-contracts': '0.1.0-k1.0',
   'engram-feature-switch-hub': '0.1.0-k3.0',
@@ -212,9 +212,10 @@ test('shipped K4b sources stay inside the package with the allowlisted import bo
   const expected = {
     'experience-distill.js': { builtins: ['node:crypto'], bare: [], relative: [] },
     'experience-growth.js': { builtins: ['node:crypto'], bare: [], relative: [] },
+    'experience-stock-cluster.js': { builtins: ['node:crypto'], bare: [], relative: [] },
     'experience-pack.js': { builtins: [], bare: [], relative: ['./experience-distill.js', './experience-growth.js'] },
     'plugin.js': { builtins: ['node:util'], bare: [], relative: ['./experience-pack.js'] },
-    'index.js': { builtins: [], bare: [], relative: ['./experience-distill.js', './experience-growth.js', './experience-pack.js', './plugin.js'] },
+    'index.js': { builtins: [], bare: [], relative: ['./experience-distill.js', './experience-growth.js', './experience-pack.js', './experience-stock-cluster.js', './plugin.js'] },
   };
   const srcRoot = path.join(rootOf(ITEM), 'src');
   for (const rel of ITEM.src) {
@@ -249,7 +250,10 @@ test('public K4b export surface resolves by package name, matches by-path import
     'EXPERIENCE_DISTILL_POLICY_VERSION', 'EXPERIENCE_DISTILL_ROUTES', 'EXPERIENCE_DISTILL_EMBEDDING_GRAY',
     'EXPERIENCE_DISTILL_EMBEDDING_DUPLICATE', 'assessDistillCandidate',
     'EXPERIENCE_GROWTH_POLICY_VERSION', 'EXPERIENCE_GROWTH_ACTOR', 'EXPERIENCE_GROWTH_REQUIRED_SUPPORTS',
-    'experienceGrowthDecision', 'experienceGrowthReviewId',];
+    'experienceGrowthDecision', 'experienceGrowthReviewId',
+    'EXPERIENCE_DISTILL_SOURCE_ROLES', 'experienceDistillSourceTexts',
+    'EXPERIENCE_STOCK_CLUSTER_VERSION', 'EXPERIENCE_STOCK_FAMILIES', 'EXPERIENCE_STOCK_NEAR_THRESHOLD',
+    'canonicalStockText', 'stockTitleTokens', 'stockFamilyOf', 'clusterExperienceStock',];
   assert.deepEqual(Object.keys(mod).sort(), [...expectedKeys].sort(), 'engram-experience-pack export surface');
   assert.equal('default' in mod, false, 'engram-experience-pack must not grow a default export');
   const byPath = await import(pathToFileURL(path.join(rootOf(ITEM), 'src', 'index.js')).href);
@@ -360,7 +364,10 @@ test('extracted K4b tarballs run a full Experience Pack lifecycle using only the
     'EXPERIENCE_DISTILL_POLICY_VERSION', 'EXPERIENCE_DISTILL_ROUTES', 'EXPERIENCE_DISTILL_EMBEDDING_GRAY',
     'EXPERIENCE_DISTILL_EMBEDDING_DUPLICATE', 'assessDistillCandidate',
     'EXPERIENCE_GROWTH_POLICY_VERSION', 'EXPERIENCE_GROWTH_ACTOR', 'EXPERIENCE_GROWTH_REQUIRED_SUPPORTS',
-    'experienceGrowthDecision', 'experienceGrowthReviewId'].sort());
+    'experienceGrowthDecision', 'experienceGrowthReviewId',
+    'EXPERIENCE_DISTILL_SOURCE_ROLES', 'experienceDistillSourceTexts',
+    'EXPERIENCE_STOCK_CLUSTER_VERSION', 'EXPERIENCE_STOCK_FAMILIES', 'EXPERIENCE_STOCK_NEAR_THRESHOLD',
+    'canonicalStockText', 'stockTitleTokens', 'stockFamilyOf', 'clusterExperienceStock'].sort());
 
   store = new sqliteMod.SqliteStore({ dataRoot });
   const graph = new graphMod.GamGraph(store);

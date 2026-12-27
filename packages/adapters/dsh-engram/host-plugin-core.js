@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { ServerAdapter } from 'engram-server-adapter';
 import { createEngramRuntime } from './src/index.js';
-import { createPreStepHandler, createDshSessionCompletionSource, createDshLlmSleepExtractor, createCompactionEpochTracker } from './host-hooks.js';
+import { createPreStepHandler, createDshSessionCompletionSource, createDshLlmSleepExtractor, createCompactionEpochTracker, createHostExperienceTracker, experienceLessonsFromMaterials, experienceToolResultEnvelope, experienceSessionEndEnvelope } from './host-hooks.js';
 import { createEngramSkillProvider } from './host-skill-provider.js';
 import { externalStateFor, executeExternalSkillCommand, isExternalSkillAction, ExternalSkillError, EXTERNAL_SKILL_ACTIONS, readExternalState, writeExternalState } from './external-skill-manager.js';
 export { externalStateFor, executeExternalSkillCommand, isExternalSkillAction, ExternalSkillError, EXTERNAL_SKILL_ACTIONS, readExternalState, writeExternalState };
@@ -320,9 +320,80 @@ export function createHostPlugin({ defineTool, createUserMessage, isAgentLoopReq
         });
       }
       const compactionTracker = createCompactionEpochTracker();
+      // M7.2c1-fix: the real host feed drives the auto-production experience outcome observer.
+      // Recall materials track which experience lessons were exposed in a session+epoch; tool/call
+      // names plus real tool/results become used/outcome observations; turn/end and session/disposed
+      // close the observed session. Nothing is observed when no lesson was recalled.
+      const experienceTracker = createHostExperienceTracker();
+      const toolCallNames = new Map();
+      const rememberToolCallName = (key, name) => {
+        if (toolCallNames.has(key)) toolCallNames.delete(key);
+        toolCallNames.set(key, name);
+        while (toolCallNames.size > 4096) toolCallNames.delete(toolCallNames.keys().next().value);
+      };
+      const sessionIdOf = (session) => {
+        // Malformed or hostile session objects (throwing id getters) are simply not observable:
+        // the experience observer stays transparent and never turns an unusable identity into a warning.
+        try {
+          const value = session && typeof session.id === 'string' ? session.id.trim() : '';
+          return value.length > 0 ? value : null;
+        } catch { return null; }
+      };
+      const experienceObserverOf = (rt) => {
+        const auto = rt && rt.services ? rt.services.autoProduction : null;
+        if (auto && auto.experienceOutcomeObserver) return auto.experienceOutcomeObserver;
+        try { return rt && rt.kernel && rt.kernel.ctx && typeof rt.kernel.ctx.get === 'function' ? rt.kernel.ctx.get('experienceOutcomeObserver') ?? null : null; }
+        catch { return null; }
+      };
+      const observeExperienceTelemetry = (session, event) => {
+        if (!event || typeof event !== 'object') return;
+        const sessionId = sessionIdOf(session);
+        if (sessionId === null) return;
+        const type = event.type;
+        const data = event.data && typeof event.data === 'object' ? event.data : {};
+        const callKey = (callId) => sessionId + '\u0000' + String(callId);
+        if (type === 'tool/call') {
+          if (typeof data.callId === 'string' && data.callId.length > 0 && typeof data.name === 'string' && data.name.length > 0) rememberToolCallName(callKey(data.callId), data.name);
+          return;
+        }
+        const observer = experienceObserverOf(liveRuntime);
+        if (type === 'turn/end') {
+          const endEnvelope = experienceSessionEndEnvelope(sessionId);
+          if (endEnvelope && observer && typeof observer.sessionEnded === 'function') observer.sessionEnded(endEnvelope);
+          return;
+        }
+        if (type !== 'tool/result' || !observer || typeof observer.observeToolResult !== 'function') return;
+        const message = data.message && typeof data.message === 'object' ? data.message : null;
+        if (!message || message.role !== 'tool') return;
+        const callId = typeof message.toolCallId === 'string' && message.toolCallId.length > 0
+          ? message.toolCallId
+          : (message.source && typeof message.source.callId === 'string' && message.source.callId.length > 0 ? message.source.callId : null);
+        const toolName = callId === null ? null : (toolCallNames.get(callKey(callId)) ?? null);
+        if (callId !== null) toolCallNames.delete(callKey(callId));
+        if (toolName === null) return;
+        const epoch = compactionTracker.epochFor(sessionId);
+        const isError = message.isError === true || (data.error !== undefined && data.error !== null);
+        const lessonIds = experienceTracker.recalledFor({ sessionId, epoch }).map((item) => item.lessonId);
+        const envelope = experienceToolResultEnvelope({ sessionId, event, toolName, callId, epoch, lessonIds });
+        if (!envelope) return;
+        const used = observer.observeToolResult(envelope);
+        if (used && used.status === 'observed' && Array.isArray(used.events)) {
+          experienceTracker.markUsed({ sessionId, epoch, lessonIds: used.events.map((item) => item.lessonId) });
+        }
+        // A real execution result after a recalled lesson was actually used is the only outcome
+        // signal: failure is hurt, success is helped. Recall tools themselves are not outcomes.
+        if (typeof observer.observeOutcome !== 'function' || /^(engram|experience)[._-]/u.test(toolName)) return;
+        for (const item of experienceTracker.pendingOutcome({ sessionId, epoch })) {
+          const observation = observer.observeOutcome({ lessonId: item.lessonId, sessionId, epoch, outcome: isError ? 'hurt' : 'helped', evidenceKind: 'tool-result', observed: true, sourceRef: envelope.sourceRef });
+          if (observation && observation.status === 'observed') experienceTracker.markOutcome({ sessionId, epoch, lessonId: item.lessonId });
+        }
+      };
       const preStep = createPreStepHandler({
         getRuntime: async () => readyRuntime,
         createUserMessage, logger: ctx.logger, auditContexts: agentAuditContexts, compactionTracker,
+        onSemanticRecall: ({ sessionId, epoch, materials }) => {
+          experienceTracker.recordRecalled({ sessionId, epoch, lessons: experienceLessonsFromMaterials(materials) });
+        },
       });
       ctx.on('agent/pre-step', async (payload, next) => {
         try { invalidateSkillCache?.(); } catch { /* provider cache invalidation is best-effort */ }
@@ -342,6 +413,20 @@ export function createHostPlugin({ defineTool, createUserMessage, isAgentLoopReq
       ctx.on('session/event', (session, event) => {
         try { compactionTracker.observe(session, event); }
         catch (error) { ctx.logger?.warn?.('dsh-engram compaction epoch observer failed', error); }
+      });
+      ctx.on('session/event', (session, event) => {
+        try { observeExperienceTelemetry(session, event); }
+        catch (error) { ctx.logger?.warn?.('dsh-engram experience telemetry observer failed', error); }
+      });
+      ctx.on('session/disposed', (session) => {
+        try {
+          const sessionId = sessionIdOf(session);
+          if (sessionId === null) return;
+          const observer = experienceObserverOf(liveRuntime);
+          const endEnvelope = experienceSessionEndEnvelope(sessionId);
+          if (endEnvelope && observer && typeof observer.sessionEnded === 'function') observer.sessionEnded(endEnvelope);
+          experienceTracker.forget(sessionId);
+        } catch (error) { ctx.logger?.warn?.('dsh-engram experience session-ended observer failed', error); }
       });
       ctx.on('llm/stream', (options, next) => {
         try {

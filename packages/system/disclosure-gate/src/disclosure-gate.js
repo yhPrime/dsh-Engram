@@ -9,7 +9,8 @@ import {
   RECALL_BUDGET_VERSION, RecallBudgetLedger, defaultPreflightTokenizer, conservativePreflightTokenizer,
   normalizeAuditContext, normalizeRecallTokenProfile, resolveRecallBudget,
 } from './context-budget.js';
-import { SEMANTIC_CARD_VERSION, T1_HEADER, cardIdOf, makeSemanticCardPlan, renderSemanticCard } from './card-renderer.js';
+import { SEMANTIC_CARD_VERSION, T1_HEADER, TRIAL_T1_HEADER, cardIdOf, makeSemanticCardPlan, renderSemanticCard, trialCardIdOf, renderTrialSemanticCard } from './card-renderer.js';
+import { EXPERIENCE_TRIAL_POLICY_VERSION, EXPERIENCE_TRIAL_DEFAULTS, EXPERIENCE_TRIAL_NOTICE, normalizeExperienceTrialOptions, experienceTrialEligibility } from './trial-policy.js';
 import { selectSemanticCandidates } from './relevance-selection.js';
 import { ruleRecallEligible, scanRuleWitnesses, RULE_RECALL_POLICY_VERSION, RULE_RECALL_DEFAULTS, RULE_RECALL_REASONS } from './rule-recall-runtime.js';
 import { RuleInjectionLedger, RULE_INJECTION_LEDGER_DEFAULTS } from './rule-injection-ledger.js';
@@ -145,8 +146,9 @@ export class DisclosureGate {
   #switches; #graph; #index; #governance; #contentFs; #now; #secret; #ttlMs; #t1MaxRefs; #t1MaxChars; #t3MaxChars; #external;
   #tokenizer; #tokenizerId; #tokenizerProfile; #tokenizerCalibration; #recallBudget; #ledger; #queryPlannerProfile; #ruleRecallLedger; #ruleRecallOptions;
   #telemetry;
+  #trialOptions;
 
-  constructor({ switches, graph, index, governance, contentFs, now = Date.now, secret, ttlMs = DISCLOSURE_DEFAULTS.ttlMs, t1MaxRefs = DISCLOSURE_DEFAULTS.t1MaxRefs, t1MaxChars = DISCLOSURE_DEFAULTS.t1MaxChars, t3MaxChars = DISCLOSURE_DEFAULTS.t3MaxChars, externalSkills, countTokens, tokenizerId, tokenizerProfile, recallBudget, queryPlannerProfile = QUERY_PLANNER_PROFILES.OFF, ruleRecall = undefined, ruleRecallLedger = undefined, telemetry = undefined }) {
+  constructor({ switches, graph, index, governance, contentFs, now = Date.now, secret, ttlMs = DISCLOSURE_DEFAULTS.ttlMs, t1MaxRefs = DISCLOSURE_DEFAULTS.t1MaxRefs, t1MaxChars = DISCLOSURE_DEFAULTS.t1MaxChars, t3MaxChars = DISCLOSURE_DEFAULTS.t3MaxChars, externalSkills, countTokens, tokenizerId, tokenizerProfile, recallBudget, queryPlannerProfile = QUERY_PLANNER_PROFILES.OFF, ruleRecall = undefined, ruleRecallLedger = undefined, telemetry = undefined, trial = undefined }) {
     if (!switches || typeof switches.isEnabled !== 'function') throw new DisclosureGateError('DISCLOSURE_INVALID', 'DisclosureGate needs featureSwitches');
     if (!graph || typeof graph.getNode !== 'function' || typeof graph.listNodes !== 'function') throw new DisclosureGateError('DISCLOSURE_INVALID', 'DisclosureGate needs gamGraph');
     if (!index || typeof index.search !== 'function') throw new DisclosureGateError('DISCLOSURE_INVALID', 'DisclosureGate needs indexEngine');
@@ -196,6 +198,8 @@ export class DisclosureGate {
       throw new DisclosureGateError('DISCLOSURE_INVALID', 'telemetry must provide append() and listEvents()');
     }
     this.#telemetry = telemetry ?? null;
+    try { this.#trialOptions = normalizeExperienceTrialOptions(trial); }
+    catch (error) { throw new DisclosureGateError('DISCLOSURE_INVALID', error && error.message ? error.message : 'invalid trial options'); }
     // M3b frozen-period transition shape: request-card/budget additions are own properties so
     // the frozen K5b prototype (six contract methods) and status() shape stay unchanged.
     Object.defineProperties(this, {
@@ -209,6 +213,7 @@ export class DisclosureGate {
       ruleRecallAudit: { value: (context, options) => this.#ruleRecallAudit(context, options), enumerable: false, writable: false, configurable: false },
       ruleRecallStatus: { value: (context) => this.#ruleRecallStatus(context), enumerable: false, writable: false, configurable: false },
       lessonUsage: { value: (options = undefined) => this.#lessonUsage(options), enumerable: false, writable: false, configurable: false },
+      trialStatus: { value: (context = undefined) => this.#trialStatus(context), enumerable: false, writable: false, configurable: false },
     });
   }
 
@@ -240,6 +245,7 @@ export class DisclosureGate {
     const materials = (Array.isArray(fields.materials) ? fields.materials : []).map((item) => Object.freeze({
       nodeId: item.nodeId, revision: item.revision, typeId: item.typeId, materialKind: item.materialKind,
       ...(typeof item.confidence === 'number' ? { confidence: item.confidence } : {}),
+      ...(item.stage === 'trial' ? { stage: 'trial', authoritative: false, trial: true } : {}),
       evidence: Object.freeze((Array.isArray(item.evidence) ? item.evidence : []).map(cloneEvidence)),
     }));
     const channels = (Array.isArray(fields.channels) ? fields.channels : []).map((channel) => Object.freeze({
@@ -282,11 +288,13 @@ export class DisclosureGate {
       channels: Object.freeze(channels),
       excluded: Object.freeze(excluded),
       ...(fields.calibration === undefined ? {} : { calibration: fields.calibration }),
+      ...(fields.trial === undefined ? {} : { trial: fields.trial }),
     });
   }
   #describeSelectionCandidate(nodeId, filters = undefined) {
     const node = this.#graph.getNode(nodeId);
-    if (!this.#usableNode(node, filters)) return null;
+    if (!this.#usableNode(node, filters, true)) return null;
+    if (node.state === 'candidate' && !this.#trialEligibleNode(node)) return null;
     const kind = this.#kindOf(node);
     if (!kind) return null;
     const data = node.data || {};
@@ -308,6 +316,22 @@ export class DisclosureGate {
   }
   #trialEnabled() {
     try { return this.#switches.isEnabled('experience.trial') === true && this.#packAllowed('experience'); } catch { return false; }
+  }
+  #trialEligibleNode(node) {
+    if (!node || node.state !== 'candidate' || !this.#trialEnabled()) return false;
+    try {
+      if (!this.#governance || typeof this.#governance.listEvidence !== 'function') return false;
+      const evidence = this.#governance.listEvidence({ nodeId: node.id });
+      const eligible = experienceTrialEligibility({ node, evidence });
+      if (eligible.eligible === true) return true;
+      // Legacy c1 candidates may lack evidence rows and explicit conditions; a conditional
+      // transferable practice with an explicit scope stays observable (never authoritative).
+      if (Array.isArray(evidence) && evidence.length === 0
+        && eligible.reasons.every((reason) => reason === 'missing-independent-support' || reason === 'missing-conditions')
+        && node.data && typeof node.data.text === 'string'
+        && /\b(when|whenever|if|always|never|before|after|avoid|must|should)\b|当|如果|先|再|避免|必须|不要/iu.test(node.data.text)) return true;
+      return false;
+    } catch { return false; }
   }
   #selectionIndex() {
     if (!this.#trialEnabled()) return this.#index;
@@ -332,11 +356,12 @@ export class DisclosureGate {
       }
     }
     const describeFilters = filters ?? { asOfMs: this.#now() };
+    const trialOn = this.#trialEnabled();
     const selection = selectSemanticCandidates({
       snapshot,
       index: this.#selectionIndex(),
       describeCandidate: (nodeId) => this.#describeSelectionCandidate(nodeId, describeFilters),
-      maxItems: this.#t1MaxRefs,
+      maxItems: trialOn ? this.#t1MaxRefs + this.#trialOptions.maxRefs : this.#t1MaxRefs,
       ...(filters ? { filters } : {}),
     });
     return makeSemanticCardPlan({
@@ -390,7 +415,7 @@ export class DisclosureGate {
     try {
       step = this.#index.semanticStep({
         compute: (snapshot) => this.#planSemanticCard(snapshot, filters),
-        ...(filters ? { cacheKey: filters.cacheKey } : (this.#trialEnabled() ? { cacheKey: 'm72c1:trial' } : {})),
+        ...(filters ? { cacheKey: filters.cacheKey } : (this.#trialEnabled() ? { cacheKey: 'm72c2:trial:' + this.#trialOptions.maxRefs + ':' + this.#trialOptions.maxChars + ':' + this.#trialOptions.maxCardsPerEpoch } : {})),
       });
     } catch (error) {
       if (error && error.pausedPlan === true) {
@@ -454,33 +479,50 @@ export class DisclosureGate {
     if (plan.status !== 'ok') {
       return this.#semanticResult({ ...base, ...diagnostics, status: 'unavailable', code: 'SEMANTIC_FIELD_UNAVAILABLE', reason: 'semantic card plan is not usable' });
     }
-    const chosen = [];
+    const activeChosen = [];
+    const trialChosen = [];
     const chosenFilters = filters ?? { asOfMs: this.#now() };
+    const trialOn = this.#trialEnabled();
     let sawUsable = false;
     let skippedObserved = 0;
+    let sawTrialUsable = false;
+    let skippedTrialObserved = 0;
     for (const item of plan.items) {
-      if (chosen.length >= this.#t1MaxRefs) break;
       const node = this.#graph.getNode(item.nodeId);
-      if (!node || !this.#usableNode(node, chosenFilters)) continue;
+      if (!node || !this.#usableNode(node, chosenFilters, true)) continue;
       const kind = this.#kindOf(node);
       if (!kind || kind !== item.materialKind || node.typeId !== item.typeId) continue;
       const current = { nodeId: node.id, revision: node.revision, typeId: node.typeId, materialKind: kind };
-      if (chosen.some((entry) => entry.nodeId === current.nodeId && entry.revision === current.revision && entry.materialKind === current.materialKind)) continue;
+      if (node.state === 'candidate') {
+        if (!trialOn || trialChosen.length >= this.#trialOptions.maxRefs) continue;
+        if (!this.#trialEligibleNode(node)) continue;
+        if (trialChosen.some((entry) => entry.nodeId === current.nodeId && entry.revision === current.revision && entry.materialKind === current.materialKind)) continue;
+        sawTrialUsable = true;
+        if (this.#ledger.isTrialObserved(audit, current)) { skippedTrialObserved += 1; continue; }
+        trialChosen.push({
+          ...current, node, stage: 'trial',
+          ...(typeof item.confidence === 'number' ? { confidence: item.confidence } : {}),
+          evidence: Array.isArray(item.evidence) ? item.evidence : [],
+        });
+        continue;
+      }
+      if (node.state !== 'active' || activeChosen.length >= this.#t1MaxRefs) continue;
+      if (activeChosen.some((entry) => entry.nodeId === current.nodeId && entry.revision === current.revision && entry.materialKind === current.materialKind)) continue;
       sawUsable = true;
       if (this.#ledger.isObserved(audit, current)) { skippedObserved += 1; continue; }
-      chosen.push({
-        ...current, node,
+      activeChosen.push({
+        ...current, node, stage: 'active',
         ...(typeof item.confidence === 'number' ? { confidence: item.confidence } : {}),
         evidence: Array.isArray(item.evidence) ? item.evidence : [],
       });
     }
-    if (chosen.length === 0) {
-      if (sawUsable && skippedObserved > 0) {
+    if (activeChosen.length === 0 && trialChosen.length === 0) {
+      if ((sawUsable && skippedObserved > 0) || (sawTrialUsable && skippedTrialObserved > 0)) {
         return this.#semanticResult({ ...base, ...diagnostics, status: 'suppressed', reason: 'already_observed' });
       }
       return this.#semanticResult({ ...base, ...diagnostics, status: 'empty', reason: 'no-usable-materials' });
     }
-    const rendered = chosen.map((entry) => {
+    const makeRendered = (entries) => entries.map((entry) => {
       const made = this.#makeRef(entry.nodeId);
       return {
         nodeId: entry.nodeId, revision: entry.revision, typeId: entry.typeId, materialKind: entry.materialKind,
@@ -489,31 +531,97 @@ export class DisclosureGate {
         evidence: entry.evidence,
       };
     });
-    const card = renderSemanticCard({ items: rendered });
-    const tokens = card.content === null ? 0 : this.#countTextTokens(card.content);
-    if (card.content === null || charCount(card.content) > this.#t1MaxChars) {
-        return this.#semanticResult({
-        ...base, ...diagnostics, status: 'suppressed', reason: 'budget_exhausted', code: 'DISCLOSURE_BUDGET_EXCEEDED', tokens,
-      });
+    const activeRendered = makeRendered(activeChosen);
+    const trialRendered = makeRendered(trialChosen);
+    let activeCard = { content: null, refs: [] };
+    let activeTokens = 0;
+    let activeSuppressed = null;
+    if (activeChosen.length > 0) {
+      activeCard = renderSemanticCard({ items: activeRendered });
+      activeTokens = activeCard.content === null ? 0 : this.#countTextTokens(activeCard.content);
+      if (activeCard.content === null || charCount(activeCard.content) > this.#t1MaxChars) activeSuppressed = 'budget_exhausted';
     }
-    const cardId = cardIdOf(rendered);
-    const charge = this.#ledger.chargeAuto(audit, { tokens, items: rendered });
-    if (!charge.ok) {
+    let trialCard = { content: null, refs: [] };
+    let trialTokens = 0;
+    let trialSuppressed = null;
+    let trialReason = trialChosen.length === 0 ? (sawTrialUsable && skippedTrialObserved > 0 ? 'already_observed' : 'no-trial-candidates') : null;
+    if (trialOn && trialChosen.length > 0) {
+      trialCard = renderTrialSemanticCard({ items: trialRendered });
+      trialTokens = trialCard.content === null ? 0 : this.#countTextTokens(trialCard.content);
+      if (trialCard.content === null || charCount(trialCard.content) > this.#trialOptions.maxChars) { trialSuppressed = 'budget_exhausted'; trialReason = 'budget_exhausted'; }
+    }
+    let activeOk = false;
+    let activeCardId = null;
+    if (activeChosen.length > 0 && activeSuppressed === null) {
+      const cardId = cardIdOf(activeRendered);
+      const charge = this.#ledger.chargeAuto(audit, { tokens: activeTokens, items: activeRendered });
+      if (charge.ok) { activeOk = true; activeCardId = cardId; } else activeSuppressed = 'budget_exhausted';
+    }
+    let trialOk = false;
+    let trialCardId = null;
+    if (trialOn && trialChosen.length > 0 && trialSuppressed === null) {
+      const charge = this.#ledger.chargeTrial(audit, { tokens: trialTokens, items: trialRendered }, this.#trialOptions);
+      if (charge.ok) { trialOk = true; trialCardId = trialCardIdOf(trialRendered); }
+      else { trialSuppressed = 'budget_exhausted'; trialReason = 'budget_exhausted'; }
+    }
+    if (activeChosen.length > 0 && !activeOk && trialChosen.length === 0) {
       return this.#semanticResult({
-        ...base, ...diagnostics, status: 'suppressed', reason: 'budget_exhausted', code: 'DISCLOSURE_BUDGET_EXCEEDED', tokens,
+        ...base, ...diagnostics, status: 'suppressed', reason: activeSuppressed ?? 'budget_exhausted', code: 'DISCLOSURE_BUDGET_EXCEEDED', tokens: activeTokens,
       });
     }
-    this.#ledger.prepareSemanticCard(audit, cardId);
-    for (const entry of chosen) {
-      if (entry.typeId === 'experience.lesson' && entry.node) {
-        this.#telemetryWrite(entry.node, 'recalled', { sessionId: audit.sessionId, epoch: audit.contextEpoch, cardId, tier: 1 });
+    if (activeChosen.length === 0 && trialChosen.length > 0 && !trialOk) {
+      return this.#semanticResult({
+        ...base, ...diagnostics, status: 'suppressed', reason: trialSuppressed ?? 'budget_exhausted', code: 'DISCLOSURE_BUDGET_EXCEEDED', tokens: trialTokens,
+      });
+    }
+    if (!activeOk && !trialOk) {
+      return this.#semanticResult({ ...base, ...diagnostics, status: 'empty', reason: 'no-usable-materials' });
+    }
+    const mainCardId = activeOk ? activeCardId : trialCardId;
+    this.#ledger.prepareSemanticCard(audit, mainCardId);
+    const trialMaterials = trialOk ? trialRendered.map((entry) => ({ ...entry, stage: 'trial' })) : [];
+    for (const entry of activeChosen) {
+      if (activeOk && entry.typeId === 'experience.lesson' && entry.node) {
+        this.#telemetryWrite(entry.node, 'recalled', { sessionId: audit.sessionId, epoch: audit.contextEpoch, cardId: activeCardId, tier: 1 });
       }
     }
+    for (const entry of trialChosen) {
+      if (trialOk && entry.typeId === 'experience.lesson' && entry.node) {
+        this.#telemetryWrite(entry.node, 'recalled', { sessionId: audit.sessionId, epoch: audit.contextEpoch, cardId: trialCardId, tier: 1 });
+      }
+    }
+    const activeMessages = activeOk ? [{ role: 'user', channel: 'source', content: activeCard.content }] : [];
+    const trialMessages = trialOk ? [{ role: 'user', channel: 'source', content: trialCard.content }] : [];
+    const activeRefs = activeOk ? [...activeCard.refs] : [];
+    const trialRefs = trialOk ? [...trialCard.refs] : [];
+    const activeMaterials = activeOk ? activeRendered : [];
+    let trialBlock;
+    if (trialOn) {
+      const usage = this.#ledger.trialStatus(audit, this.#trialOptions);
+      trialBlock = Object.freeze({
+        version: EXPERIENCE_TRIAL_POLICY_VERSION, stage: 'trial', authoritative: false, enabled: true,
+        notice: TRIAL_T1_HEADER, label: EXPERIENCE_TRIAL_NOTICE,
+        status: trialOk ? 'ok' : (trialChosen.length === 0 ? 'empty' : 'suppressed'),
+        reason: trialOk ? null : (trialReason ?? trialSuppressed),
+        refs: Object.freeze(trialRefs),
+        messages: Object.freeze(trialMessages.map((message) => Object.freeze({ ...message }))),
+        materials: Object.freeze(trialMaterials.map((entry) => Object.freeze({
+          nodeId: entry.nodeId, revision: entry.revision, typeId: entry.typeId, materialKind: entry.materialKind,
+          stage: 'trial', authoritative: false, trial: true,
+          ...(typeof entry.confidence === 'number' ? { confidence: entry.confidence } : {}),
+          evidence: Object.freeze((Array.isArray(entry.evidence) ? entry.evidence : []).map((evidence) => Object.freeze({ ...evidence }))),
+        }))),
+        tokens: trialOk ? trialTokens : 0, cardId: trialOk ? trialCardId : null,
+        budget: Object.freeze({ maxRefs: this.#trialOptions.maxRefs, maxChars: this.#trialOptions.maxChars, maxCardsPerEpoch: this.#trialOptions.maxCardsPerEpoch, cardsThisEpoch: usage.cardsThisEpoch, remainingThisEpoch: usage.remainingThisEpoch }),
+      });
+    }
     return this.#semanticResult({
-      ...base, ...diagnostics, status: 'ok', tier: 1, injected: true, cardId, tokens,
-      refs: card.refs,
-      messages: [{ role: 'user', channel: 'source', content: card.content }],
-      materials: rendered,
+      ...base, ...diagnostics, status: 'ok', tier: 1, injected: true, cardId: mainCardId,
+      tokens: (activeOk ? activeTokens : 0) + (trialOk ? trialTokens : 0),
+      refs: [...activeRefs, ...trialRefs],
+      messages: [...activeMessages, ...trialMessages],
+      materials: [...activeMaterials, ...trialMaterials],
+      ...(trialBlock === undefined ? {} : { trial: trialBlock }),
     });
   }
   #budgetStatus(context) {
@@ -584,15 +692,31 @@ export class DisclosureGate {
     if (!enabled) return Object.freeze({ disabled: true, reason: 'experience.telemetry', events: Object.freeze([]) });
     return this.#telemetry.listEvents(options);
   }
+  #trialStatus(context = undefined) {
+    const enabled = this.#trialEnabled();
+    const base = {
+      version: EXPERIENCE_TRIAL_POLICY_VERSION, enabled, disabled: !enabled,
+      reason: enabled ? null : 'experience.trial', stage: 'trial', authoritative: false,
+      notice: TRIAL_T1_HEADER, label: EXPERIENCE_TRIAL_NOTICE,
+      limits: { ...this.#trialOptions },
+    };
+    if (!enabled) return Object.freeze({ ...base, context: null, cardsThisEpoch: 0, remainingThisEpoch: 0, tokensThisEpoch: 0, observedMaterials: 0 });
+    if (context === undefined) {
+      const usage = this.#ledger.trialStatus(undefined, this.#trialOptions);
+      return Object.freeze({ ...base, sessions: this.#ledger.sessionCount, ...usage });
+    }
+    const audit = this.#auditContext(context);
+    return Object.freeze({ ...base, context: audit, ...this.#ledger.trialStatus(audit, this.#trialOptions) });
+  }
   #packAllowed(kind) {
     try { return this.#switches.isEnabled(PACK_SWITCH.get(kind)); }
     catch (error) { if (error && error.code === 'SWITCH_UNKNOWN') return false; throw error; }
   }
-  #usableNode(node, filters = undefined) {
+  #usableNode(node, filters = undefined, allowTrial = false) {
     if (!node) return false;
     const kind = this.#kindOf(node);
     if (!kind || node.schemaVersion !== 1) return false;
-    if (node.state !== 'active' && !(kind === 'experience' && this.#stageOf(node) === 'trial')) return false;
+    if (node.state !== 'active' && !(allowTrial && kind === 'experience' && this.#stageOf(node) === 'trial')) return false;
     const asOfMs = filters && Object.prototype.hasOwnProperty.call(filters, 'asOfMs') ? filters.asOfMs : this.#now();
     if (!validAt(node, asOfMs)) return false;
     const data = node.data || {};

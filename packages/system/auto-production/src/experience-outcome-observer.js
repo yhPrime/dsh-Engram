@@ -10,7 +10,7 @@ export const EXPERIENCE_OBSERVER_DECISIONS = Object.freeze(['used', 'outcome_obs
 const TOOL_USE_NAMES = new Set(['engram_read', 'engram_open', 'engram_experience', 'engram_remember', 'engram.search', 'engram.show']);
 const MODEL_ROLES = new Set(['assistant', 'model']);
 const MODEL_KINDS = new Set(['assistant.message', 'model.message', 'model.tool.call', 'model.self-report', 'model.claim']);
-const REAL_EVIDENCE = new Set(['tool-result', 'tool.result', 'execution-result', 'task-result', 'observed-event', 'session-ended']);
+const REAL_EVIDENCE = new Set(['tool-result', 'tool.result', 'execution-result', 'task-result', 'observed-event', 'session-ended', 'correction', 'user-correction']);
 
 function isPlainObject(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
@@ -38,7 +38,7 @@ function successToolResult(event) {
   if (!(kind === 'tool.result' || kind === 'model.tool.result' || event.toolResult === true)) return false;
   if (event.isError === true || event.ok === false || event.status === 'error' || event.status === 'failed') return false;
   const toolName = event.toolName ?? event.tool ?? null;
-  if (typeof toolName === 'string' && !TOOL_USE_NAMES.has(toolName)) return false;
+  if (typeof toolName === 'string' && !TOOL_USE_NAMES.has(toolName) && !/^(engram|experience)[._-]/u.test(toolName)) return false;
   return event.actualUse === true || event.used === true || typeof toolName === 'string';
 }
 function realOutcomeEvidence(event) {
@@ -48,7 +48,7 @@ function realOutcomeEvidence(event) {
   if (!REAL_EVIDENCE.has(evidenceKind)) return false;
   if (!text(event.sourceRef) && !text(event.sourceRefHash)) return false;
   if (event.modelClaimed === true || event.selfReported === true || isModelClaim(event)) return false;
-  return event.observed === true || evidenceKind === 'tool-result' || evidenceKind === 'tool.result' || evidenceKind === 'execution-result' || evidenceKind === 'task-result' || evidenceKind === 'observed-event';
+  return event.observed === true || evidenceKind === 'tool-result' || evidenceKind === 'tool.result' || evidenceKind === 'execution-result' || evidenceKind === 'task-result' || evidenceKind === 'observed-event' || evidenceKind === 'correction' || evidenceKind === 'user-correction';
 }
 function resolve(value) {
   if (typeof value === 'function') { try { return value(); } catch { return undefined; } }
@@ -70,9 +70,8 @@ export class ExperienceOutcomeObserver {
   #telemetryValue() { return resolve(this.#telemetry); }
   #disabled() { return deepFreeze({ status: 'disabled', recorded: false, events: Object.freeze([]), reason: 'experience.telemetry', policyVersion: EXPERIENCE_OBSERVER_POLICY_VERSION }); }
   #stageFor(lessonId, eventStage) {
-    if (eventStage === 'active' || eventStage === 'trial') return eventStage;
     const pack = this.#packValue();
-    if (!pack || typeof pack.get !== 'function') return null;
+    if (!pack || typeof pack.get !== 'function') return (eventStage === 'active' || eventStage === 'trial') ? eventStage : null;
     try {
       const node = pack.get(lessonId);
       if (node.state === 'active') return 'active';
@@ -117,11 +116,21 @@ export class ExperienceOutcomeObserver {
     if (!successToolResult(event)) return deepFreeze({ status: 'unknown', recorded: false, events: Object.freeze([]), reason: 'no-actual-tool-result', policyVersion: EXPERIENCE_OBSERVER_POLICY_VERSION });
     const lessonId = event.lessonId ?? event.nodeId ?? (isPlainObject(event.result) ? (event.result.lessonId ?? event.result.nodeId) : undefined);
     const sessionId = event.sessionId; const epoch = event.epoch ?? event.contextEpoch;
-    const stage = this.#stageFor(lessonId, event.stage);
-    if (!text(lessonId) || !text(sessionId) || stage === null) return deepFreeze({ status: 'unknown', recorded: false, events: Object.freeze([]), reason: 'missing-real-reference', policyVersion: EXPERIENCE_OBSERVER_POLICY_VERSION });
-    const sourceRef = event.sourceRef ?? (String(event.eventId ?? '') + ':' + String(event.toolName ?? event.tool ?? 'tool') + ':' + lessonId);
-    const appended = this.#event({ lessonId, sessionId, epoch, stage, event: 'used', sourceKind: 'auto-production.tool-result', sourceRef, meta: { enum: 'tool-result', tier: 2 } });
-    return deepFreeze({ status: appended && appended.duplicate ? 'duplicate' : 'observed', recorded: Boolean(appended && appended.appended), events: Object.freeze(appended ? [appended.event] : []), telemetry: appended, policyVersion: EXPERIENCE_OBSERVER_POLICY_VERSION });
+    const lessonIds = Array.isArray(event.lessonIds) ? event.lessonIds : (isPlainObject(event.result) && Array.isArray(event.result.lessonIds) ? event.result.lessonIds : [lessonId]);
+    const uniqueLessonIds = [];
+    for (const value of lessonIds) if (text(value) && !uniqueLessonIds.includes(value)) uniqueLessonIds.push(value);
+    const events = [];
+    let recorded = false;
+    let sawDuplicate = false;
+    for (const currentLessonId of uniqueLessonIds) {
+      const stage = this.#stageFor(currentLessonId, event.stage);
+      if (!text(sessionId) || stage === null) continue;
+      const sourceRef = event.sourceRef ?? (String(event.eventId ?? '') + ':' + String(event.toolName ?? event.tool ?? 'tool') + ':' + currentLessonId);
+      const appended = this.#event({ lessonId: currentLessonId, sessionId, epoch, stage, event: 'used', sourceKind: 'auto-production.tool-result', sourceRef, meta: { enum: 'tool-result', tier: 2 } });
+      if (appended) { events.push(appended.event); if (appended.appended) recorded = true; if (appended.duplicate) sawDuplicate = true; }
+    }
+    if (events.length === 0) return deepFreeze({ status: 'unknown', recorded: false, events: Object.freeze([]), reason: 'missing-real-reference', policyVersion: EXPERIENCE_OBSERVER_POLICY_VERSION });
+    return deepFreeze({ status: sawDuplicate && !recorded ? 'duplicate' : 'observed', recorded, events: Object.freeze(events), policyVersion: EXPERIENCE_OBSERVER_POLICY_VERSION });
   }
   observeOutcome(event) {
     if (!isPlainObject(event)) throw new TypeError('experience observer outcome must be a plain object');
@@ -157,9 +166,9 @@ export class ExperienceOutcomeObserver {
     for (const item of listed.events ?? []) {
       if (!item || item.lessonId === undefined) continue;
       if (item.stage !== 'active' && item.stage !== 'trial') continue;
-      const key = item.lessonId + '\u0000' + item.stage;
+      const key = item.lessonId + '\u0000' + item.stage + '\u0000' + String(item.epoch);
       if (!touched.has(key)) touched.set(key, { lessonId: item.lessonId, stage: item.stage, epoch: item.epoch, keys: [] });
-      touched.get(key).keys.push(String(item.event));
+      if (item.event !== 'session_ended') touched.get(key).keys.push(String(item.event));
     }
     const events = [];
     let recorded = false;

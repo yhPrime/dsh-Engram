@@ -379,11 +379,16 @@ export class ExperiencePack {
       return deepFreeze({ decision: 'reject', reasons: ['feature-disabled'], policyVersion: EXPERIENCE_DISTILL_POLICY_VERSION, route: null, claimedOutcomeUsed: false });
     }
     const ctx = isPlainObject(context) ? { ...context } : {};
-    const existing = Array.isArray(ctx.existingTexts) ? ctx.existingTexts.slice() : [];
     try {
-      for (const node of this.list()) if (node && node.data && typeof node.data.text === 'string') existing.push(node.data.text);
+      const pool = this.list();
+      const existingCandidates = Array.isArray(ctx.existingCandidates) ? ctx.existingCandidates.slice() : [];
+      for (const node of pool) {
+        if (!node || !node.data || typeof node.data.text !== 'string') continue;
+        if (existingCandidates.some((entry) => entry && (entry.nodeId === node.id || entry.id === node.id))) continue;
+        existingCandidates.push({ nodeId: node.id, state: node.state, text: node.data.text, conditions: Array.isArray(node.data.conditions) ? node.data.conditions : [], scope: node.data.scope });
+      }
+      if (existingCandidates.length > 0) ctx.existingCandidates = existingCandidates;
     } catch { /* an unreadable pool only weakens dedupe; it never invents a node */ }
-    if (existing.length > 0) ctx.existingTexts = existing;
     return assessDistillCandidate(input, ctx);
   }
   #applyGrowth(input) {

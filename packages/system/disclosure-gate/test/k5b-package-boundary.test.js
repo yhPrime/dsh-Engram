@@ -18,7 +18,7 @@ import { gunzipSync } from 'node:zlib';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(HERE, '../../../..');
-const ITEM = { dir: 'packages/system/disclosure-gate', name: 'engram-disclosure-gate', src: ['card-renderer.js', 'context-budget.js', 'disclosure-gate.js', 'index.js', 'lesson-usage-ledger.js', 'plugin.js', 'query-planner.js', 'relevance-calibration.js', 'relevance-selection.js', 'rule-injection-ledger.js', 'rule-recall-runtime.js'] };
+const ITEM = { dir: 'packages/system/disclosure-gate', name: 'engram-disclosure-gate', src: ['card-renderer.js', 'context-budget.js', 'disclosure-gate.js', 'index.js', 'lesson-usage-ledger.js', 'plugin.js', 'query-planner.js', 'relevance-calibration.js', 'relevance-selection.js', 'rule-injection-ledger.js', 'rule-recall-runtime.js', 'trial-policy.js'] };
 const DEPENDENCIES = {
   'engram-content-fs': '0.1.0-k1.0',
   'engram-contracts': '0.1.0-k1.0',
@@ -32,12 +32,13 @@ const EXPECTED_EXPORTS = [
   'DisclosureGate', 'DisclosureGateError',
   'RULE_INJECTION_LEDGER_DEFAULTS', 'RULE_RECALL_DEFAULTS', 'RULE_RECALL_POLICY_VERSION', 'RULE_RECALL_REASONS', 'RuleInjectionLedger',
   'disclosureGatePlugin', 'registerDisclosureDefinition', 'ruleRecallEligible', 'scanRuleWitnesses', 'selectReinjections',
+  'EXPERIENCE_TRIAL_POLICY_VERSION', 'EXPERIENCE_TRIAL_DEFAULTS', 'EXPERIENCE_TRIAL_CAPS', 'EXPERIENCE_TRIAL_NOTICE', 'normalizeExperienceTrialOptions', 'experienceTrialEligibility',
 ].sort();
 const IMPORTS = {
   'card-renderer.js': { builtins: ['node:crypto'], bare: [], relative: [] },
   'context-budget.js': { builtins: [], bare: [], relative: [] },
-  'disclosure-gate.js': { builtins: ['node:crypto', 'node:fs', 'node:path'], bare: ['engram-contracts'], relative: ['./card-renderer.js', './context-budget.js', './query-planner.js', './relevance-calibration.js', './relevance-selection.js','./rule-injection-ledger.js','./rule-recall-runtime.js'] },
-  'index.js': { builtins: [], bare: [], relative: ['./disclosure-gate.js', './plugin.js', './rule-injection-ledger.js', './rule-recall-runtime.js'] },
+  'disclosure-gate.js': { builtins: ['node:crypto', 'node:fs', 'node:path'], bare: ['engram-contracts'], relative: ['./card-renderer.js', './context-budget.js', './query-planner.js', './relevance-calibration.js', './relevance-selection.js','./rule-injection-ledger.js','./rule-recall-runtime.js','./trial-policy.js'] },
+  'index.js': { builtins: [], bare: [], relative: ['./disclosure-gate.js', './plugin.js', './rule-injection-ledger.js', './rule-recall-runtime.js', './trial-policy.js'] },
   'lesson-usage-ledger.js': { builtins: ['node:crypto', 'node:fs', 'node:path'], bare: ['engram-contracts'], relative: [] },
   'plugin.js': { builtins: [], bare: [], relative: ['./disclosure-gate.js', './lesson-usage-ledger.js'] },
   'query-planner.js': { builtins: [], bare: [], relative: ['./relevance-selection.js'] },
@@ -45,6 +46,7 @@ const IMPORTS = {
   'relevance-selection.js': { builtins: [], bare: [], relative: ['./card-renderer.js'] },
   'rule-injection-ledger.js': { builtins: [], bare: ['engram-contracts'], relative: ['./rule-recall-runtime.js'] },
   'rule-recall-runtime.js': { builtins: [], bare: ['engram-contracts'], relative: [] },
+  'trial-policy.js': { builtins: [], bare: [], relative: [] },
 };
 const rootOf = (item) => path.join(REPO_ROOT, ...item.dir.split('/'));
 const readPkg = (root) => JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));

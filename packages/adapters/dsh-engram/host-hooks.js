@@ -81,7 +81,7 @@ function hostAuditContext(input, compactionTracker) {
 export function createPreStepHandler({
   createUserMessage, logger = null,
   getRuntime = null, hotFlushTimeoutMs = DEFAULT_HOT_FLUSH_TIMEOUT_MS, now = Date.now, auditContexts = null,
-  compactionTracker = null,
+  compactionTracker = null, onSemanticRecall = null,
 }) {
   if (typeof createUserMessage !== 'function') throw new TypeError('pre-step handler needs createUserMessage');
   const seen = new WeakMap();
@@ -156,6 +156,16 @@ export function createPreStepHandler({
         warn('dsh-engram pre-step semantic card message binding failed', { cardId: card.cardId ?? null });
         return null;
       }
+      // M7.2c1-fix: the recall path hands the actually exposed experience lessons to the host so a
+      // later real tool result can be attributed to them. Observation never changes the injection.
+      if (typeof onSemanticRecall === 'function') {
+        try {
+          onSemanticRecall({
+            sessionId: audit.sessionId, turnId: audit.turnId, epoch: audit.contextEpoch,
+            materials: Array.isArray(card.materials) ? card.materials : [],
+          });
+        } catch (error) { warn('dsh-engram pre-step experience recall observer failed', error); }
+      }
       return injected;
     } catch (error) {
       warn('dsh-engram pre-step disclosure failed', error);
@@ -225,6 +235,141 @@ export function createPreStepHandler({
     if (appended.length === 0) return decision;
     return { ...decision, messages: [...(Array.isArray(decision.messages) ? decision.messages : []), ...appended] };
   };
+}
+
+// M7.2c1-fix: host-side bridge from recall materials to the experience outcome observer. Only
+// lessons that were actually recalled are tracked; nothing here invents lessons or outcomes.
+export function experienceLessonsFromMaterials(materials) {
+  const out = [];
+  if (!Array.isArray(materials)) return out;
+  for (const entry of materials) {
+    if (!entry || typeof entry !== 'object') continue;
+    if (entry.typeId !== 'experience.lesson' && entry.materialKind !== 'experience') continue;
+    const lessonId = typeof entry.nodeId === 'string' && entry.nodeId.trim().length > 0 ? entry.nodeId.trim() : null;
+    if (lessonId === null || out.some((item) => item.lessonId === lessonId)) continue;
+    out.push(Object.freeze({ lessonId }));
+  }
+  return out;
+}
+
+export function createHostExperienceTracker({ maxSessions = 200 } = {}) {
+  const cap = Number.isSafeInteger(maxSessions) && maxSessions > 0 ? maxSessions : 200;
+  const sessions = new Map();
+  const idOf = (value) => (typeof value === 'string' && value.trim().length > 0 ? value.trim() : null);
+  const stateFor = (sessionId, create = false) => {
+    let state = sessions.get(sessionId);
+    if (!state && create) {
+      state = new Map();
+      sessions.set(sessionId, state);
+      while (sessions.size > cap) sessions.delete(sessions.keys().next().value);
+    }
+    return state ?? null;
+  };
+  const keyOf = (epoch, lessonId) => String(epoch) + '\u0000' + lessonId;
+  const recordOf = (sessionId, epoch, lessonId, create = false) => {
+    const state = stateFor(sessionId, create);
+    if (!state) return null;
+    const key = keyOf(epoch, lessonId);
+    let record = state.get(key);
+    if (!record && create) {
+      record = { lessonId, epoch: String(epoch), used: false, outcome: false };
+      state.set(key, record);
+    }
+    return record ?? null;
+  };
+  const itemsFor = ({ sessionId, epoch }, predicate) => {
+    const sid = idOf(sessionId);
+    const state = sid === null ? null : stateFor(sid);
+    if (!state) return Object.freeze([]);
+    const out = [];
+    for (const record of state.values()) {
+      if (epoch !== undefined && record.epoch !== String(epoch)) continue;
+      if (predicate && !predicate(record)) continue;
+      out.push(Object.freeze({ lessonId: record.lessonId, epoch: record.epoch, used: record.used, outcome: record.outcome }));
+    }
+    return Object.freeze(out);
+  };
+  return Object.freeze({
+    recordRecalled({ sessionId, epoch, lessons } = {}) {
+      const sid = idOf(sessionId);
+      const ep = idOf(String(epoch ?? ''));
+      if (sid === null || ep === null || !Array.isArray(lessons)) return 0;
+      let added = 0;
+      for (const item of lessons) {
+        const lessonId = idOf(item && item.lessonId);
+        if (lessonId === null) continue;
+        if (recordOf(sid, ep, lessonId) !== null) continue;
+        recordOf(sid, ep, lessonId, true);
+        added += 1;
+      }
+      return added;
+    },
+    recalledFor(filter = {}) { return itemsFor(filter, null); },
+    pendingOutcome(filter = {}) { return itemsFor(filter, (record) => record.used && !record.outcome); },
+    markUsed({ sessionId, epoch, lessonIds } = {}) {
+      const sid = idOf(sessionId);
+      const ep = idOf(String(epoch ?? ''));
+      if (sid === null || ep === null || !Array.isArray(lessonIds)) return 0;
+      let marked = 0;
+      for (const value of lessonIds) {
+        const lessonId = idOf(value);
+        if (lessonId === null) continue;
+        const record = recordOf(sid, ep, lessonId, true);
+        if (record && record.used !== true) { record.used = true; marked += 1; }
+      }
+      return marked;
+    },
+    markOutcome({ sessionId, epoch, lessonId } = {}) {
+      const sid = idOf(sessionId);
+      const ep = idOf(String(epoch ?? ''));
+      const lid = idOf(lessonId);
+      if (sid === null || ep === null || lid === null) return false;
+      const record = recordOf(sid, ep, lid);
+      if (!record || record.outcome === true) return false;
+      record.outcome = true;
+      return true;
+    },
+    forget(sessionId) {
+      const sid = idOf(sessionId);
+      return sid === null ? false : sessions.delete(sid);
+    },
+    sessionCount() { return sessions.size; },
+  });
+}
+
+// M7.2c2 pure host event envelope extractors. They only carry identity/hashes/enums, never
+// prompt, answer or tool body text, and never call a model.
+export function experienceToolResultEnvelope(input) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return null;
+  const { sessionId, event, toolName, callId, epoch, lessonIds } = input;
+  if (typeof sessionId !== 'string' || sessionId.trim().length === 0) return null;
+  if (typeof toolName !== 'string' || toolName.trim().length === 0) return null;
+  if (typeof epoch !== 'string' && typeof epoch !== 'number') return null;
+  const epochText = String(epoch);
+  if (epochText.trim().length === 0) return null;
+  if (!event || typeof event !== 'object' || event.type !== 'tool/result') return null;
+  const data = event.data && typeof event.data === 'object' && !Array.isArray(event.data) ? event.data : {};
+  const message = data.message && typeof data.message === 'object' && !Array.isArray(data.message) ? data.message : null;
+  if (!message || message.role !== 'tool') return null;
+  const messageCallId = callId ?? (typeof message.toolCallId === 'string' && message.toolCallId.length > 0 ? message.toolCallId : null);
+  const ids = [];
+  if (Array.isArray(lessonIds)) {
+    for (const value of lessonIds) {
+      if (typeof value === 'string' && value.trim().length > 0 && !ids.includes(value.trim())) ids.push(value.trim());
+    }
+  }
+  const isError = message.isError === true || (data.error !== undefined && data.error !== null);
+  const sourceRef = 'dsh-session:' + sessionId + ':seq:' + String(Number.isSafeInteger(event.seq) ? event.seq : 'na') + ':tool:' + toolName + ':call:' + String(messageCallId ?? 'na');
+  return Object.freeze({
+    kind: 'tool.result', toolName, ok: !isError, isError, sessionId, epoch: epochText,
+    lessonIds: Object.freeze(ids), sourceRef,
+  });
+}
+
+export function experienceSessionEndEnvelope(sessionId) {
+  const id = typeof sessionId === 'string' && sessionId.trim().length > 0 ? sessionId.trim() : null;
+  if (id === null) return null;
+  return Object.freeze({ kind: 'session.ended', sessionId: id });
 }
 
 /** In-memory DSH session completion source: only turn/end creates a completed batch. Not wired into SleepRuntime by default. */
