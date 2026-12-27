@@ -18,7 +18,7 @@ import { gunzipSync } from 'node:zlib';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(HERE, '../../../..');
-const ITEM = { dir: 'packages/packs/experience', name: 'engram-experience-pack', version: '0.1.0-k4.0', src: ['experience-distill.js', 'experience-growth.js', 'experience-pack.js', 'experience-stock-cluster.js', 'index.js', 'plugin.js'] };
+const ITEM = { dir: 'packages/packs/experience', name: 'engram-experience-pack', version: '0.1.0-k4.0', src: ['experience-distill.js', 'experience-growth.js', 'experience-pack.js', 'experience-stock-cluster.js', 'experience-stock-disposition.js', 'index.js', 'plugin.js'] };
 const DEPENDENCIES = {
   'engram-contracts': '0.1.0-k1.0',
   'engram-feature-switch-hub': '0.1.0-k3.0',
@@ -213,9 +213,10 @@ test('shipped K4b sources stay inside the package with the allowlisted import bo
     'experience-distill.js': { builtins: ['node:crypto'], bare: [], relative: [] },
     'experience-growth.js': { builtins: ['node:crypto'], bare: [], relative: [] },
     'experience-stock-cluster.js': { builtins: ['node:crypto'], bare: [], relative: [] },
+    'experience-stock-disposition.js': { builtins: ['node:crypto'], bare: [], relative: ['./experience-stock-cluster.js'] },
     'experience-pack.js': { builtins: [], bare: [], relative: ['./experience-distill.js', './experience-growth.js'] },
     'plugin.js': { builtins: ['node:util'], bare: [], relative: ['./experience-pack.js'] },
-    'index.js': { builtins: [], bare: [], relative: ['./experience-distill.js', './experience-growth.js', './experience-pack.js', './experience-stock-cluster.js', './plugin.js'] },
+    'index.js': { builtins: [], bare: [], relative: ['./experience-distill.js', './experience-growth.js', './experience-pack.js', './experience-stock-cluster.js', './experience-stock-disposition.js', './plugin.js'] },
   };
   const srcRoot = path.join(rootOf(ITEM), 'src');
   for (const rel of ITEM.src) {
@@ -253,7 +254,11 @@ test('public K4b export surface resolves by package name, matches by-path import
     'experienceGrowthDecision', 'experienceGrowthReviewId',
     'EXPERIENCE_DISTILL_SOURCE_ROLES', 'experienceDistillSourceTexts',
     'EXPERIENCE_STOCK_CLUSTER_VERSION', 'EXPERIENCE_STOCK_FAMILIES', 'EXPERIENCE_STOCK_NEAR_THRESHOLD',
-    'canonicalStockText', 'stockTitleTokens', 'stockFamilyOf', 'clusterExperienceStock',];
+    'canonicalStockText', 'stockTitleTokens', 'stockFamilyOf', 'clusterExperienceStock',
+    'EXPERIENCE_DISPOSITION_VERSION', 'EXPERIENCE_E7_SIGNOFF_VERSION', 'EXPERIENCE_SNAPSHOT_VERSION',
+    'EXPERIENCE_STOCK_DISPOSITIONS', 'EXPERIENCE_STOCK_FORBIDDEN_DISPOSITIONS', 'canonicalDispositionJson',
+    'experienceDataDigest', 'experienceClusterDigest', 'dispositionLedgerDigest', 'applyReceiptDigest',
+    'buildStockSnapshot', 'buildDispositionTemplate', 'validateDispositionLedger', 'buildDispositionPlan', 'buildSignoffReport'];
   assert.deepEqual(Object.keys(mod).sort(), [...expectedKeys].sort(), 'engram-experience-pack export surface');
   assert.equal('default' in mod, false, 'engram-experience-pack must not grow a default export');
   const byPath = await import(pathToFileURL(path.join(rootOf(ITEM), 'src', 'index.js')).href);
@@ -367,7 +372,11 @@ test('extracted K4b tarballs run a full Experience Pack lifecycle using only the
     'experienceGrowthDecision', 'experienceGrowthReviewId',
     'EXPERIENCE_DISTILL_SOURCE_ROLES', 'experienceDistillSourceTexts',
     'EXPERIENCE_STOCK_CLUSTER_VERSION', 'EXPERIENCE_STOCK_FAMILIES', 'EXPERIENCE_STOCK_NEAR_THRESHOLD',
-    'canonicalStockText', 'stockTitleTokens', 'stockFamilyOf', 'clusterExperienceStock'].sort());
+    'canonicalStockText', 'stockTitleTokens', 'stockFamilyOf', 'clusterExperienceStock',
+    'EXPERIENCE_DISPOSITION_VERSION', 'EXPERIENCE_E7_SIGNOFF_VERSION', 'EXPERIENCE_SNAPSHOT_VERSION',
+    'EXPERIENCE_STOCK_DISPOSITIONS', 'EXPERIENCE_STOCK_FORBIDDEN_DISPOSITIONS', 'canonicalDispositionJson',
+    'experienceDataDigest', 'experienceClusterDigest', 'dispositionLedgerDigest', 'applyReceiptDigest',
+    'buildStockSnapshot', 'buildDispositionTemplate', 'validateDispositionLedger', 'buildDispositionPlan', 'buildSignoffReport'].sort());
 
   store = new sqliteMod.SqliteStore({ dataRoot });
   const graph = new graphMod.GamGraph(store);
