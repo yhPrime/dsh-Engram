@@ -177,30 +177,32 @@ test('live routing: explicit preferences use memoryPack, explicit rule candidate
   const report = rt.services.graphOrganize.organize({ limit: 10 });
   assert.equal(report.status, 'ok');
   assert.equal(report.processed, 3);
-  assert.equal(report.active, 2);
+  assert.equal(report.active, 1);
+  assert.equal(report.draft, 1);
   assert.equal(report.dormant, 1);
   assert.equal(report.rejected, 0);
   assert.equal(report.failed, 0);
   assert.equal(report.results.find((item) => item.candidateId === preference.candidateId).status, 'active');
-  assert.equal(report.results.find((item) => item.candidateId === rule.candidateId).status, 'active');
+  assert.equal(report.results.find((item) => item.candidateId === rule.candidateId).status, 'draft');
+  assert.equal(report.results.find((item) => item.candidateId === rule.candidateId).threshold.decision, 'draft');
   assert.equal(report.results.find((item) => item.candidateId === weak.candidateId).status, 'dormant');
   assert.equal(report.results.find((item) => item.candidateId === weak.candidateId).threshold.decision, 'dormant');
   assert.equal(report.results.find((item) => item.candidateId === preference.candidateId).threshold.decision, 'active');
-  for (const [id, state] of [[preference.candidateId, 'active'], [rule.candidateId, 'active'], [weak.candidateId, 'candidate']]) {
+  for (const [id, state] of [[preference.candidateId, 'active'], [rule.candidateId, 'draft'], [weak.candidateId, 'candidate']]) {
     assert.equal(rt.services.gamGraph.getNode('auto:' + id).state, state, id);
   }
   assert.equal(rt.services.memoryPack.get('auto:' + preference.candidateId).state, 'active');
   const ruleNode = rt.services.rulePack.get('auto:' + rule.candidateId);
   assert.equal(ruleNode.typeId, 'rule.directive');
-  assert.equal(ruleNode.state, 'active');
+  assert.equal(ruleNode.state, 'draft');
   assert.equal(rt.services.gamGraph.getNode('auto:' + rule.candidateId).typeId, 'rule.directive', 'rule route is owned by rule-pack, not memory-pack');
   assert.equal(rt.services.gamGraph.listNodes({ typeId: 'memory.fact' }).some((node) => node.id === 'auto:' + rule.candidateId), false);
   const found = rt.services.disclosureGate.find('m2c1memorytoken');
   assert.equal(found.status, 'ok');
   assert.equal(found.results.length, 1, 'active memory is immediately visible through the live disclosure gate');
-  assert.equal(rt.services.disclosureGate.find('m2c1ruletoken').results.length, 1, 'active rule.directive is on-demand recallable');
+  assert.equal(rt.services.disclosureGate.find('m2c1ruletoken').results.length, 0, 'draft rule.directive is not recallable before user confirmation');
   assert.equal(rt.services.disclosureGate.find('m2c1weaktoken').results.length, 0);
-  assert.equal(rt.services.indexEngine.stats().byState.active, 2);
+  assert.equal(rt.services.indexEngine.stats().byState.active, 1);
   assert.equal(rt.services.indexEngine.stats().byState.candidate, 1);
   assert.equal(rt.services.graphOrganize.status().thresholdProvider.configured, true);
   assert.equal(rt.services.graphOrganize.status().thresholdProvider.id, 'engram-threshold-router');

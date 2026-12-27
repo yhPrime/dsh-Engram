@@ -55,3 +55,11 @@ export {
   K7_CONTRACTS,
   K8_CONTRACTS,
 } from './ports.js';
+export {
+  RULE_CONFIRMATION_KIND,
+  RULE_CONFIRMATION_VERSION,
+  RULE_CONFIRMATION_ACTION,
+  ruleConfirmationDigest,
+  ruleActivationFingerprint,
+  readRuleActivationConfirmation,
+} from './rule-confirmation.js';

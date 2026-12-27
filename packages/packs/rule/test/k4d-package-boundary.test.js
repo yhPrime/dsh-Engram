@@ -28,7 +28,7 @@ const EXPECTED_IMPORTS = {
   'claim-extractor.js': { builtins: ['node:crypto'], bare: [], relative: [] },
   'index.js': { builtins: [], bare: [], relative: ['./claim-extractor.js', './plugin.js', './rule-pack.js'] },
   'plugin.js': { builtins: ['node:util'], bare: [], relative: ['./rule-pack.js'] },
-  'rule-pack.js': { builtins: [], bare: [], relative: ['./claim-extractor.js'] },
+  'rule-pack.js': { builtins: ['node:crypto'], bare: ['engram-contracts'], relative: ['./claim-extractor.js'] },
 };
 const L = String.fromCharCode(10);
 const toPosix = (value) => value.split(path.sep).join('/');
@@ -90,7 +90,7 @@ test('K4d engram-rule-pack manifest is MIT, allowlists only src/README/LICENSE a
   assert.ok(license.length > 900);
   assert.equal(license, readFileSync(path.join(REPO_ROOT, 'LICENSE'), 'utf8'));
   const readme = readFileSync(path.join(PKG_ROOT, 'README.md'), 'utf8');
-  for (const phrase of ['engram-rule-pack', 'rule.directive@1', 'rule-gate-v1', 'rule.pack', 'RULE_PACK_CONTRACT', 'rule-claim-extractor']) {
+  for (const phrase of ['engram-rule-pack', 'rule.directive@1', 'rule-gate-v1', 'rule-gate-v2', 'confirmationDigest', 'rule.pack', 'RULE_PACK_CONTRACT', 'rule-claim-extractor']) {
     assert.ok(readme.includes(phrase), 'README must document ' + phrase);
   }
   assert.ok(readme.length > 2000, 'README must be a real package document');
@@ -169,7 +169,7 @@ test('public K4d surface resolves only through the root export, keeps the exact 
   assert.equal(mod.RULE_PACK_SERVICE, 'rulePack');
   assert.equal(mod.RULE_TYPE_ID, 'rule.directive');
   assert.equal(mod.RULE_SCHEMA_VERSION, 1);
-  assert.equal(mod.RULE_GATE_POLICY_VERSION, 'rule-gate-v1');
+  assert.equal(mod.RULE_GATE_POLICY_VERSION, 'rule-gate-v2');
   assert.equal(mod.RULE_CLAIM_EVIDENCE, 'explicit-user-rule');
   assert.equal(mod.RULE_CLAIM_EXTRACTOR_ID, 'rule-claim-extractor');
   assert.equal(mod.RULE_CLAIM_POLICY_VERSION, 'rule-claim-v1');

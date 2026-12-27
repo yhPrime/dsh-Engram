@@ -8,8 +8,8 @@ Engram 的规则管家。它管理**用户明确要求长期遵守的约束**，
 
 「回答先给结论」「不要使用表情符号」是偏好或风格；「所有回答必须先给结论，不得只列链接」「删除文件前必须确认」是用户规矩。规则包把后者从普通记忆中分辨出来，并给每条规矩独立、可审计的一生：
 
-- **明确且无条件的约束** → 认领为规则，自动进入 `active`，可按需召回。
-- **明确但带条件内容的约束** → 仍是规则素材，但先成为待复核的 `draft`，不会自动生效；由人在工作台以审核人身份启用。
+- **明确且无条件的约束** → 认领为规则候选；`assessGate`（`rule-gate-v2`）只给 `draft` 建议，不自动生效。用户查看正文后以 `expectedRevision` + `confirmationDigest` + 非空 `reviewer` 明确确认，才可由 `RulePack.activate` 转为 `active`。
+- **明确但带条件内容的约束** → 仍是规则素材，`assessGate` 给 `dormant`／`conditional-review`，真实整理流程只落待复核 `draft`，不会自动生效；同样走确认绑定才可启用。
 - **含糊、转述、猜测、问题或弱归属** → 不产生规则候选，继续留在原素材里，不会被误当成命令。
 
 ## 类型与生命周期
@@ -27,24 +27,32 @@ Engram 的规则管家。它管理**用户明确要求长期遵守的约束**，
 普通记忆才有的 `theme`、`tags`、`kind`、`confidence` 不属于规则数据；类型名本身已说明它是规则，不再在内容里写 `data.kind`。
 
 ```text
-draft ──activate（必须带 reviewer）──▶ active ──correct/被新规则取代──▶ superseded
-  │                                      │
-  └──────────retire──────────────────────┴──────────retire──────────▶ retired
+draft ──activate（必须带 reviewer + expectedRevision + confirmationDigest）──▶ active ──显式治理动作──▶ superseded
+  │                                                                           │
+  └──────────────────────────────retire───────────────────────────────────────┴──────retire──────▶ retired
 ```
 
-`superseded` 与 `retired` 是终态，不修改历史版本。纠错会创建新的规则家系并把旧 active 规则取代为 `superseded`，留下关系；忘记只退役仍然生效的替代规则，不会复活已被取代的历史规则。
+`superseded` 与 `retired` 是终态，不修改历史版本。自动整理（`correct`／`forget`）现在只产生 `draft` 建议，不再自动 supersede 或退役 active 规则；由用户在复核台确认或退役。对一条草稿的确认只把它自己转为 `active`，不会自动取代另一条 active 规则。
 
-## 两级认领与 `rule-gate-v1`
+## 两级认领与 `rule-gate-v2`
 
-`rulePack.assessGate(candidate)` 是同步、只读、冻结结果的审查入口，`policyVersion: 'rule-gate-v1'`。策略是**精度优先**：
+`rulePack.assessGate(candidate)` 是同步、只读、冻结结果的审查入口，`policyVersion: 'rule-gate-v2'`。历史 `rule-gate-v1` 的自动 `active` 建议已废止。策略仍是**精度优先**，但只能建议 `draft`／`dormant`／`reject`，任何分支都不返回 `active`：
 
-1. **L1 自动生效**：同一句有明确的用户主语和强义务谓语，且没有否定、传闻、观点、揣测、问句、历史时态或条件框架。例：`用户明确要求：所有回答先给结论。`、`The user forbids emoji-only answers.`、`我的回答必须包含来源。`
+1. **L1 只给 `draft` 建议**：同一句有明确的用户主语和强义务谓语，且没有否定、传闻、观点、揣测、问句、历史时态或条件框架。例：`用户明确要求：所有回答先给结论。`、`The user forbids emoji-only answers.`、`我的回答必须包含来源。` 命中时 verdict 为 `draft`（理由保留 `explicit-claim-rule`）；显式 `correct`／`forget` 同样只给 `draft`（理由分别为 `explicit-correct-tool`／`explicit-forget-tool`）。真实整理只建草稿并记 `defer`，不自动 active、不 supersede、不退役。
 2. **L2 条件待审**：先有明确用户归属与强义务，随后出现条件或不确定内容。例：`用户明确要求：只要发现错误，就必须立即纠正。`、`The user requires a summary if the answer is long.` 这类文本产生一个带 `data.conditional: true` 的候选；gate 返回 `dormant`／`conditional-review`，真实整理流程只落 `draft`。人在复核台审核后调用 `rule.activate` 才转为 `active`。
 3. **不产出候选**：归属或谓语不成立、弱化否定、被动转述、猜测、问句，或条件位于归属之前（「只要用户要求…就照做」是条件外框，不是用户规则内容）。即使有人直接把原始候选送进 gate，也只会得到 `dormant`／`weak-user-attribution`；非法数据得到 `reject`。
 
 **条件必须后置且归属明确。** 裸条件祈使句（没有用户归属或强义务词，例如「只要开始构建就先跑测试。」）不会被认领；它可能留在记忆素材中供未来人工提炼，但不会自动成为规则。这是有意的精度取舍：不清楚的内容宁可不自动生效，召回损失由人工复核承接。
 
 否定、传闻、观点、猜测、问句与历史归属都在整句层面否决；识别只读取规则的 `text`，`title` 永远是元数据，不能用强标题把弱正文升级。规则包自己的提取器是 `rule-claim-extractor`，策略版本 `rule-claim-v1`，证据标记 `explicit-user-rule`；它不导入外部脚本。
+
+## 用户确认绑定（M7.1 A3）
+
+- **activate 唯一入口**：`RulePack.activate` 必须收到 `nodeId`、当前草稿 `expectedRevision`、非空 `reviewer` 与 `confirmationDigest`。摘要由 `engram-contracts` 的 `ruleConfirmationDigest({typeId,schemaVersion,data})` 对完整 data 的递归键排序 canonical JSON 取 SHA-256，不存进 `node.data`。
+- **先审后转**：通过后在同一事务里先向既有 `governance_reviews` 写入一条确定性 id 的 `approve`，其 `note` 是 versioned JSON envelope（`kind:'rule.activation-confirmation'`、`version:1`、`action:'rule.activate'`、`draftRevision`、`confirmationDigest`、`policyVersion:'rule-gate-v2'`、`requestFingerprint`、`confirmedVia`、`userNote`），再走 `draft → active` 状态迁移。`reviewer`／`createdAt` 用原列；摘要不落库、不加列、不做迁移。
+- **防漂移**：摘要或 `expectedRevision` 与当前草稿不符 → `RULE_CONFIRMATION_STALE`；缺／空白 → `RULE_CONFIRMATION_REQUIRED`；非 64 位小写 hex → `RULE_CONFIRMATION_INVALID`；这些和开关关闭、缺 reviewer 都在写 review 前拒绝。
+- **重试与冲突**：同一确认字段（含 reviewer、note、actor、reason）重试返回既有 active，不增 review/revision；同草稿修订与摘要却带不同字段 → `RULE_CONFIRMATION_CONFLICT`。已 retired／superseded 的旧确认不可复活。
+- **自动路径不产生人类确认**：graph-organize 对 `rule.directive` 的 `active`／`draft` 阈值建议一律强制为 advisory `draft`，只建草稿并记 `defer`；规则 `forget` 候选也只记 pending draft ledger，不自动退役。历史 auto-governor `approve` 不算用户确认。
 
 ## 从记忆素材认领
 
@@ -80,12 +88,14 @@ draft ──activate（必须带 reviewer）──▶ active ──correct/被�
 | `capture(input)` | 创建规则 `draft`，受 `rule.capture` 与类型校验保护 |
 | `get(nodeId)` | 读取规则节点；非规则类型或版本不匹配会明确报错 |
 | `list({ state?, scope?, environment?, limit? }?)` | 列出规则，可组合筛选 |
-| `activate({ nodeId, expectedRevision, reviewer, note? })` | 仅 `draft → active`；必须有非空审核人并记录批准 |
+| `activate({ nodeId, expectedRevision, reviewer, confirmationDigest, note?, actor?, reason? })` | 仅 `draft → active`；必须有非空审核人与当前草稿摘要；同事务记录用户确认 envelope，同入参重试幂等 |
 | `retire({ nodeId, expectedRevision, actor?, reason? })` | `draft` 或 `active → retired`；终态与已取代规则不可重复退役 |
 | `assessGate(candidate)` | 只读返回 `{decision, reasons, policyVersion}`；判定不写任何表 |
 | `claim(input)` | 纯认领入口，委托 `claimRuleCandidates`／`RuleClaimExtractor.extract` |
 
-错误包括 `RULE_INVALID`、`RULE_REVIEW_REQUIRED`、`RULE_STATE_INVALID`、`RULE_WRONG_TYPE`、`RULE_NODE_NOT_FOUND`、`RULE_FEATURE_DISABLED`、`RULE_SCHEMA_CONFLICT`；底层写入闸门、schema、治理异常原样传递。未知字段、陈旧版本和被拒绝的状态迁移都 fail-closed。
+错误包括 `RULE_INVALID`、`RULE_REVIEW_REQUIRED`、`RULE_STATE_INVALID`、`RULE_WRONG_TYPE`、`RULE_NODE_NOT_FOUND`、`RULE_FEATURE_DISABLED`、`RULE_SCHEMA_CONFLICT`、`RULE_CONFIRMATION_REQUIRED`、`RULE_CONFIRMATION_INVALID`、`RULE_CONFIRMATION_STALE`、`RULE_CONFIRMATION_CONFLICT`；底层写入闸门、schema、治理异常原样传递。未知字段、陈旧版本和被拒绝的状态迁移都 fail-closed。
+
+`engram-contracts` 的 `ruleConfirmationDigest`、`ruleActivationFingerprint` 与 `readRuleActivationConfirmation` 是摘要／指纹／envelope 解析的纯函数真源。
 
 ## 在 Engram 中如何使用
 
@@ -105,4 +115,5 @@ draft ──activate（必须带 reviewer）──▶ active ──correct/被�
 - 开关：`rule.pack`、`rule.capture`、`rule.review`、`rule.lifecycle`，所有写入先检查开关。
 - 认领与分类：`classifyRuleClaim(data)`、`RuleClaimExtractor.extract(input)`、`claimRuleCandidates(input)`、`rulePack.claim(input)`；结果为冻结值，错误输入返回无候选或只读拒绝。
 - 服务插件：`rulePackPlugin` → `rulePack`，注入写入闸门、schema 注册表、功能开关、图谱、治理与 SQLite 存储；注册定义冲突以 `RULE_SCHEMA_CONFLICT` 拒绝。
-- `correct`／`forget` 只按显式稳定键与治理规则处理，不重新按句意分类；自动派生哈希不视为显式纠错键。
+- `correct`／`forget` 只按显式稳定键与治理规则处理，不重新按句意分类；自动派生哈希不视为显式纠错键。自动整理只落 `draft`，不自动 supersede／retire。
+- 用户确认：`RulePack.activate` 的 `confirmationDigest` 覆盖 `{typeId,schemaVersion,data}`；证据仅存 `governance_reviews.note`（`rule.activation-confirmation` v1）。`rule.retire` 不接受 `confirmationDigest`，仍只按 `nodeId`／`expectedRevision` 走生命周期。

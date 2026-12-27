@@ -84,6 +84,8 @@ test('engram-contracts exposes exactly the frozen K1+K2+K3+K4 surface and no def
     'GOVERNANCE_CONTRACT', 'GOVERNANCE_METHODS', 'K1_CONTRACTS', 'K2_CONTRACTS', 'K3_CONTRACTS', 'K4_CONTRACTS',
     'MEMORY_PACK_CONTRACT', 'MEMORY_PACK_METHODS', 'RULE_PACK_CONTRACT', 'RULE_PACK_METHODS', 'SCHEMA_REGISTRY_CONTRACT', 'SCHEMA_REGISTRY_METHODS', 'STORAGE_CONTRACT', 'STORAGE_PORT_METHODS',
     'WRITE_GATE_CONTRACT', 'WRITE_GATE_METHODS', 'resolveDataRoot', 'validateBlobRef',
+    'RULE_CONFIRMATION_KIND', 'RULE_CONFIRMATION_VERSION', 'RULE_CONFIRMATION_ACTION',
+    'ruleConfirmationDigest', 'ruleActivationFingerprint', 'readRuleActivationConfirmation',
   ].sort());
   assert.equal('default' in contractsModule, false);
   for (const name of ['BLOB_REF_SCHEMA', 'BLOB_REF_REQUIRED_FIELDS', 'CONTENT_CONTRACT', 'CONTENT_PORT_METHODS',
@@ -95,6 +97,9 @@ test('engram-contracts exposes exactly the frozen K1+K2+K3+K4 surface and no def
   }
   assert.equal(typeof contractsModule.resolveDataRoot, 'function');
   assert.equal(typeof contractsModule.validateBlobRef, 'function');
+  for (const name of ['ruleConfirmationDigest', 'ruleActivationFingerprint', 'readRuleActivationConfirmation']) {
+    assert.equal(typeof contractsModule[name], 'function', name);
+  }
   const viaName = await import('engram-contracts');
   assert.equal(viaName.BLOB_REF_SCHEMA, BLOB_REF_SCHEMA);
   assert.equal(viaName.K1_CONTRACTS, K1_CONTRACTS);
@@ -290,7 +295,7 @@ test('resolveDataRoot honors explicit > DSH_HOME > home with absolute results an
   assert.deepEqual(fs.readdirSync(sandbox), [], 'resolveDataRoot must not create files or directories');
 });
 
-test('engram-contracts is a dependency-free MIT package whose src imports only node:path/node:os and local files', () => {
+test('engram-contracts is a dependency-free MIT package whose src imports only node:path/node:os/node:crypto and local files', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(CONTRACTS_ROOT, 'package.json'), 'utf8'));
   assert.equal(pkg.name, 'engram-contracts');
   assert.equal(pkg.version, '0.1.0-k1.0');
@@ -325,10 +330,10 @@ test('engram-contracts is a dependency-free MIT package whose src imports only n
     }
   }
   assert.deepEqual([...new Set(specifiers.map((item) => item.specifier))].sort(),
-    ['./blob-ref.js', './paths.js', './ports.js', 'node:os', 'node:path'].sort());
+    ['./blob-ref.js', './paths.js', './ports.js', './rule-confirmation.js', 'node:crypto', 'node:os', 'node:path'].sort());
   for (const { file, specifier } of specifiers) {
     if (specifier.startsWith('node:')) {
-      assert.ok(['node:path', 'node:os'].includes(specifier), file + ' -> ' + specifier);
+      assert.ok(['node:path', 'node:os', 'node:crypto'].includes(specifier), file + ' -> ' + specifier);
       continue;
     }
     assert.ok(specifier.startsWith('./'), file + ' -> ' + specifier + ' must stay package-local');

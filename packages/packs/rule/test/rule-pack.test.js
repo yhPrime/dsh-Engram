@@ -6,11 +6,12 @@ import {
   RulePack, RulePackError, RULE_TYPE_ID, RULE_SCHEMA_VERSION, RULE_TYPE_DEFINITION, RULE_SWITCHES,
   RULE_PACK_SERVICE, registerRuleDefinition,
 } from '../src/index.js';
-import { RULE_PACK_METHODS, RULE_PACK_CONTRACT } from 'engram-contracts';
+import { RULE_PACK_METHODS, RULE_PACK_CONTRACT, ruleConfirmationDigest } from 'engram-contracts';
 import { bootRule } from './helpers.js';
 
 const valid = (text = '用户明确要求：所有回答先给结论。', title = '回答格式') => ({ text, title });
 const ruleError = (code) => (error) => error instanceof RulePackError && error.code === code;
+const digestOf = (node) => ruleConfirmationDigest({ typeId: node.typeId, schemaVersion: node.schemaVersion, data: node.data });
 const gateError = (code) => (error) => error && error.code === code;
 
 test('exports the minimal Rule Pack surface with frozen own type definition, switches and contract table', () => {
@@ -155,7 +156,7 @@ test('feature switches refuse capture/review/lifecycle writes and pack-off casca
   assert.throws(() => b.pack.activate({ nodeId: draft.id, expectedRevision: 1, reviewer: 'alice' }), ruleError('RULE_FEATURE_DISABLED'));
   assert.equal(b.pack.get(draft.id).state, 'draft');
   b.switches.setEnabled('rule.review', true);
-  const active = b.pack.activate({ nodeId: draft.id, expectedRevision: 1, reviewer: 'alice' });
+  const active = b.pack.activate({ nodeId: draft.id, expectedRevision: 1, reviewer: 'alice', confirmationDigest: digestOf(draft) });
   b.switches.setEnabled('rule.lifecycle', false);
   assert.throws(() => b.pack.retire({ nodeId: draft.id, expectedRevision: active.revision }), ruleError('RULE_FEATURE_DISABLED'));
   assert.equal(b.pack.get(draft.id).state, 'active');
@@ -163,7 +164,7 @@ test('feature switches refuse capture/review/lifecycle writes and pack-off casca
   b.switches.setEnabled('rule.pack', false);
   for (const fn of [
     () => b.pack.capture(valid('用户明确要求：另一条。', '另一条')),
-    () => b.pack.activate({ nodeId: draft.id, expectedRevision: active.revision, reviewer: 'alice' }),
+    () => b.pack.activate({ nodeId: draft.id, expectedRevision: active.revision, reviewer: 'alice', confirmationDigest: digestOf(draft) }),
     () => b.pack.retire({ nodeId: draft.id, expectedRevision: active.revision }),
   ]) assert.throws(fn, ruleError('RULE_FEATURE_DISABLED'));
   assert.equal(b.pack.get(draft.id).state, 'active');
@@ -179,8 +180,9 @@ test('activate/retire follow draft→active→retired, require a reviewer for ac
   assert.equal(b.pack.get(draft.id).state, 'draft');
   assert.equal(b.governance.listReviews({ nodeId: draft.id }).length, 0);
   assert.throws(() => b.pack.activate({ nodeId: draft.id, expectedRevision: 1, reviewer: 'alice', extra: true }), ruleError('RULE_INVALID'));
-  assert.throws(() => b.pack.activate({ nodeId: draft.id, expectedRevision: 2, reviewer: 'alice' }), gateError('WRITE_REVISION_CONFLICT'));
-  const active = b.pack.activate({ nodeId: draft.id, expectedRevision: 1, reviewer: 'alice', note: 'reviewed claim' });
+  assert.throws(() => b.pack.activate({ nodeId: draft.id, expectedRevision: 2, reviewer: 'alice', confirmationDigest: digestOf(draft) }), ruleError('RULE_CONFIRMATION_STALE'));
+  const activeInput = { nodeId: draft.id, expectedRevision: 1, reviewer: 'alice', note: 'reviewed claim', confirmationDigest: digestOf(draft) };
+  const active = b.pack.activate(activeInput);
   assert.equal(active.state, 'active');
   assert.equal(active.revision, 2);
   assert.equal(active.typeId, RULE_TYPE_ID);
@@ -188,15 +190,20 @@ test('activate/retire follow draft→active→retired, require a reviewer for ac
   assert.equal(reviews.length, 1);
   assert.equal(reviews[0].decision, 'approve');
   assert.equal(reviews[0].reviewer, 'alice');
-  assert.throws(() => b.pack.activate({ nodeId: draft.id, expectedRevision: 2, reviewer: 'bob' }), ruleError('RULE_STATE_INVALID'));
-  assert.equal(b.governance.listReviews({ nodeId: draft.id }).length, 1, 'rejected transition must not add a review');
+  assert.equal(JSON.parse(reviews[0].note).kind, 'rule.activation-confirmation');
+  const retried = b.pack.activate(activeInput);
+  assert.equal(retried.state, 'active');
+  assert.equal(retried.revision, active.revision);
+  assert.equal(b.governance.listReviews({ nodeId: draft.id }).length, 1, 'same-request retry returns the existing confirmation');
+  assert.throws(() => b.pack.activate({ ...activeInput, reviewer: 'bob' }), ruleError('RULE_CONFIRMATION_CONFLICT'));
+  assert.equal(b.governance.listReviews({ nodeId: draft.id }).length, 1, 'different confirmation must not add a review');
   assert.throws(() => b.pack.retire({ nodeId: draft.id, expectedRevision: 2, extra: true }), ruleError('RULE_INVALID'));
   const retired = b.pack.retire({ nodeId: draft.id, expectedRevision: 2, reason: 'obsolete' });
   assert.equal(retired.state, 'retired');
   assert.equal(retired.revision, 3);
   assert.equal(b.pack.list({ state: 'retired' }).length, 1);
   assert.throws(() => b.pack.retire({ nodeId: draft.id, expectedRevision: 3 }), ruleError('RULE_STATE_INVALID'));
-  assert.throws(() => b.pack.activate({ nodeId: draft.id, expectedRevision: 3, reviewer: 'bob' }), ruleError('RULE_STATE_INVALID'));
+  assert.throws(() => b.pack.activate({ nodeId: draft.id, expectedRevision: 3, reviewer: 'bob', confirmationDigest: digestOf(draft) }), ruleError('RULE_STATE_INVALID'));
   assert.equal(b.pack.get(draft.id).state, 'retired');
 
   const direct = b.pack.capture(valid('用户明确要求：可直接归档草稿。', '归档草稿'));
@@ -208,7 +215,7 @@ test('activate/retire follow draft→active→retired, require a reviewer for ac
 test('superseded is a terminal state reachable only through the type transition table; RulePack getters reject foreign types', async (t) => {
   const b = await bootRule(t, { memory: true });
   const old = b.pack.capture(valid());
-  const active = b.pack.activate({ nodeId: old.id, expectedRevision: 1, reviewer: 'alice' });
+  const active = b.pack.activate({ nodeId: old.id, expectedRevision: 1, reviewer: 'alice', confirmationDigest: digestOf(old) });
   const superseded = b.gate.submit({ kind: 'node.transition', nodeId: old.id, expectedRevision: active.revision, toState: 'superseded', actor: 'test' });
   assert.equal(superseded.state, 'superseded');
   assert.throws(() => b.pack.retire({ nodeId: old.id, expectedRevision: superseded.revision }), ruleError('RULE_STATE_INVALID'));

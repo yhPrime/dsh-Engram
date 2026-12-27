@@ -1,6 +1,6 @@
-// M7 S2a: the default runtime mounts engram-rule-pack and routes kind=rule candidates through
-// the real write path into an on-demand active rule visible at T1/T2/T3 and semanticCard.
-// Conditional and weak claims remain non-active drafts and never surface through recall.
+// M7 S2a/M7.1 A3: the default runtime mounts engram-rule-pack and routes kind=rule candidates
+// through the real write path into a draft; only an explicit user confirmation activates a rule.
+// An active rule is visible at T1/T2/T3 and semanticCard; drafts never surface through recall.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -8,6 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createEngramRuntime, ENGRAM_SERVICE_NAMES } from '../src/index.js';
 import { RulePack, RULE_TYPE_ID, RULE_GATE_POLICY_VERSION } from 'engram-rule-pack';
+import { ruleConfirmationDigest } from 'engram-contracts';
 
 const BASE_TIME = Date.parse('2026-12-24T12:00:00.000Z');
 const ACTIVE_TOKEN = 'ruleverifytoken';
@@ -68,7 +69,7 @@ test('default assembly mounts the real RulePack as service 22 in the memory-type
   assert.equal(rt.services.featureSwitches.isEnabled('rule.pack'), true);
 });
 
-test('kind=rule candidates route through rulePack gate to an active on-demand rule; conditional/weak remain non-recallable drafts', async (t) => {
+test('kind=rule candidates route through rulePack gate to draft-only rules; explicit confirmation activates an on-demand rule; conditional/weak remain non-recallable drafts', async (t) => {
   const farm = createFarm(t);
   const rt = farm.track(await createEngramRuntime({ dataRoot: farm.root('engram-m7-s2a-recall-') }));
   rt.services.autoProduction.status();
@@ -100,21 +101,22 @@ test('kind=rule candidates route through rulePack gate to an active on-demand ru
   const report = rt.services.graphOrganize.organize({ limit: 10 });
   assert.equal(report.status, 'ok');
   assert.equal(report.processed, 3);
-  assert.equal(report.active, 1);
+  assert.equal(report.active, 0);
+  assert.equal(report.draft, 1);
   assert.equal(report.dormant, 2);
   assert.equal(report.rejected, 0);
   assert.equal(report.failed, 0);
   assert.equal(report.pending, 0);
   const resultOf = (candidateId) => report.results.find((item) => item.candidateId === candidateId);
-  const activeResult = resultOf('m7-s2a-active');
+  const draftResult = resultOf('m7-s2a-active');
   const conditionalResult = resultOf('m7-s2a-conditional');
   const weakResult = resultOf('m7-s2a-weak');
-  assert.equal(activeResult.status, 'active');
-  assert.equal(activeResult.threshold.decision, 'active');
-  assert.equal(activeResult.threshold.policyVersion, RULE_GATE_POLICY_VERSION);
-  assert.equal(activeResult.threshold.reason, 'explicit-claim-rule');
-  assert.deepEqual([...activeResult.threshold.rules], []);
-  assert.equal(activeResult.threshold.reason === 'no gate provider for candidate kind', false, 'rule route must not fall back to NO_THRESHOLD_PROVIDER');
+  assert.equal(draftResult.status, 'draft');
+  assert.equal(draftResult.threshold.decision, 'draft');
+  assert.equal(draftResult.threshold.policyVersion, RULE_GATE_POLICY_VERSION);
+  assert.equal(draftResult.threshold.reason, 'explicit-claim-rule');
+  assert.deepEqual([...draftResult.threshold.rules], []);
+  assert.equal(draftResult.threshold.reason === 'no gate provider for candidate kind', false, 'rule route must not fall back to NO_THRESHOLD_PROVIDER');
   for (const [result, reason] of [[conditionalResult, 'conditional-review'], [weakResult, 'weak-user-attribution']]) {
     assert.equal(result.status, 'dormant');
     assert.equal(result.threshold.decision, 'dormant');
@@ -123,24 +125,38 @@ test('kind=rule candidates route through rulePack gate to an active on-demand ru
   }
 
   const nodeIdOf = (candidateId) => 'auto:' + candidateId;
-  const activeNode = graph.getNode(nodeIdOf('m7-s2a-active'));
+  let activeNode = graph.getNode(nodeIdOf('m7-s2a-active'));
   const conditionalNode = graph.getNode(nodeIdOf('m7-s2a-conditional'));
   const weakNode = graph.getNode(nodeIdOf('m7-s2a-weak'));
   for (const node of [activeNode, conditionalNode, weakNode]) {
     assert.equal(node.typeId, RULE_TYPE_ID);
     assert.equal(node.schemaVersion, 1);
   }
-  assert.equal(activeNode.state, 'active');
+  assert.equal(activeNode.state, 'draft');
   assert.equal(conditionalNode.state, 'draft');
   assert.equal(weakNode.state, 'draft');
   assert.deepEqual(activeNode.data, activeData);
   assert.deepEqual(conditionalNode.data, conditionalData);
   assert.equal(conditionalNode.data.conditional, true);
   assert.equal(Object.hasOwn(weakNode.data, 'conditional'), false);
-  assert.deepEqual(pack.list({ state: 'active' }).map((node) => node.id), [activeNode.id]);
-  assert.deepEqual(pack.list({ state: 'draft' }).map((node) => node.id).sort(), [conditionalNode.id, weakNode.id].sort());
+  assert.deepEqual(pack.list({ state: 'active' }).map((node) => node.id), []);
+  assert.deepEqual(pack.list({ state: 'draft' }).map((node) => node.id).sort(), [activeNode.id, conditionalNode.id, weakNode.id].sort());
   assert.equal(graph.listNodes({ typeId: RULE_TYPE_ID }).length, 3);
   assert.equal(graph.listNodes({ typeId: 'memory.fact' }).length, 0);
+  assert.equal(gate.find(ACTIVE_TOKEN).results.length, 0, 'a draft rule is not recallable before user confirmation');
+
+  // M7.1 A3: the user's explicit confirmation is the only path from draft to active.
+  const confirmed = pack.activate({
+    nodeId: activeNode.id, expectedRevision: activeNode.revision, reviewer: 'm7-s2a-reviewer',
+    confirmationDigest: ruleConfirmationDigest(activeNode),
+  });
+  assert.equal(confirmed.state, 'active');
+  activeNode = graph.getNode(activeNode.id);
+  assert.equal(activeNode.state, 'active');
+  assert.equal(activeNode.revision, confirmed.revision);
+  assert.deepEqual(activeNode.data, activeData);
+  assert.deepEqual(pack.list({ state: 'active' }).map((node) => node.id), [activeNode.id]);
+  assert.deepEqual(pack.list({ state: 'draft' }).map((node) => node.id).sort(), [conditionalNode.id, weakNode.id].sort());
 
   // T1: an active rule is an on-demand reference-only card. Dormant drafts never surface.
   const t1 = gate.propose(ACTIVE_TOKEN);

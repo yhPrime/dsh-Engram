@@ -1,5 +1,10 @@
-// Rule Pack: rule.directive lifecycle, rule-gate-v1 and claim extraction over write-gate.
+// Rule Pack: rule.directive lifecycle, rule-gate-v2 and claim extraction over write-gate.
 // It neither writes tables directly nor implements recall/injection; later wiring owns those ports.
+import { createHash } from 'node:crypto';
+import {
+  ruleConfirmationDigest, ruleActivationFingerprint, readRuleActivationConfirmation,
+  RULE_CONFIRMATION_KIND, RULE_CONFIRMATION_VERSION, RULE_CONFIRMATION_ACTION,
+} from 'engram-contracts';
 import { claimRuleCandidates, classifyRuleClaim } from './claim-extractor.js';
 
 export class RulePackError extends Error {
@@ -59,9 +64,12 @@ export const RULE_SWITCHES = deepFreeze([
 
 const DATA_FIELDS = new Set(['text', 'title', 'scope', 'environment', 'conditional', 'validFrom', 'validUntil']);
 const TRANSITION_FIELDS = new Set(['nodeId', 'expectedRevision', 'actor', 'reason', 'reviewer', 'note']);
+const ACTIVATE_FIELDS = new Set([...TRANSITION_FIELDS, 'confirmationDigest']);
+const RETIRE_FIELDS = new Set(TRANSITION_FIELDS);
 const RULE_CANDIDATE_KINDS = new Set(['rule', RULE_TYPE_ID, `${RULE_TYPE_ID}@${RULE_SCHEMA_VERSION}`]);
+const CONFIRMATION_DIGEST_RE = /^[0-9a-f]{64}$/u;
 
-export const RULE_GATE_POLICY_VERSION = 'rule-gate-v1';
+export const RULE_GATE_POLICY_VERSION = 'rule-gate-v2';
 
 function isPlainObject(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
@@ -177,9 +185,10 @@ export class RulePack {
     if (!allowed.includes(toState)) throw new RulePackError('RULE_STATE_INVALID', `${node.state} -> ${toState} is not allowed for a rule`, { from: node.state, to: toState });
   }
 
-  #transition(input, toState) {
+  #transition(input, toState, commandId = undefined) {
     return this.#gate.submit({
-      kind: 'node.transition', nodeId: input.nodeId, expectedRevision: input.expectedRevision, toState,
+      kind: 'node.transition', ...(commandId === undefined ? {} : { commandId }), nodeId: input.nodeId,
+      expectedRevision: input.expectedRevision, toState,
       actor: input.actor ?? 'rule-pack', reason: input.reason ?? null,
     });
   }
@@ -205,16 +214,16 @@ export class RulePack {
     if (operation === 'remember') {
       if (!classification.claimed) return ruleGateResult('dormant', ['weak-user-attribution']);
       if (conditional) return ruleGateResult('dormant', ['conditional-review']);
-      return ruleGateResult('active', ['explicit-claim-rule']);
+      return ruleGateResult('draft', ['explicit-claim-rule']);
     }
     if (operation === 'correct') {
       const key = typeof candidate.canonicalKey === 'string' ? candidate.canonicalKey.trim() : '';
       const explicit = key.length > 0 && !/^auto:[0-9a-f]{64}$/.test(key);
       return explicit
-        ? ruleGateResult('active', ['explicit-correct-tool'])
+        ? ruleGateResult('draft', ['explicit-correct-tool'])
         : ruleGateResult('dormant', ['missing-explicit-canonical-key']);
     }
-    if (operation === 'forget') return ruleGateResult('active', ['explicit-forget-tool']);
+    if (operation === 'forget') return ruleGateResult('draft', ['explicit-forget-tool']);
     const reasons = [];
     if (operation !== 'remember') reasons.push('operation-not-remember');
     if (!classification.claimed) reasons.push('weak-user-attribution');
@@ -261,13 +270,75 @@ export class RulePack {
     this.#requireFeature('rule.review');
     if (!isPlainObject(input)) throw new RulePackError('RULE_INVALID', 'input must be an object');
     input = { ...input };
-    for (const key of Object.keys(input)) if (!TRANSITION_FIELDS.has(key)) throw new RulePackError('RULE_INVALID', `unknown field: ${key}`);
+    for (const key of Object.keys(input)) if (!ACTIVATE_FIELDS.has(key)) throw new RulePackError('RULE_INVALID', `unknown field: ${key}`);
     const node = this.#ruleNode(input.nodeId);
-    this.#assertState(node, ['draft'], 'active');
     if (!text(input.reviewer)) throw new RulePackError('RULE_REVIEW_REQUIRED', 'reviewer must be a non-empty string');
+    const suppliedDigest = input.confirmationDigest;
+    if (suppliedDigest === undefined || suppliedDigest === null || typeof suppliedDigest !== 'string' || suppliedDigest.trim().length === 0) {
+      throw new RulePackError('RULE_CONFIRMATION_REQUIRED', 'confirmationDigest is required for rule activation');
+    }
+    if (!CONFIRMATION_DIGEST_RE.test(suppliedDigest)) {
+      throw new RulePackError('RULE_CONFIRMATION_INVALID', 'confirmationDigest must be 64 lowercase hex characters');
+    }
+    if (!Number.isSafeInteger(input.expectedRevision) || input.expectedRevision < 1) {
+      throw new RulePackError('RULE_INVALID', 'expectedRevision must be a positive integer');
+    }
+    const actor = input.actor ?? 'rule-pack';
+    const reason = input.reason ?? null;
+    const note = input.note ?? null;
+    let fingerprint;
+    try {
+      fingerprint = ruleActivationFingerprint({
+        nodeId: node.id, expectedRevision: input.expectedRevision, confirmationDigest: suppliedDigest,
+        reviewer: input.reviewer, note, actor, reason,
+      });
+    } catch {
+      throw new RulePackError('RULE_INVALID', 'activation confirmation fields are invalid');
+    }
+    let currentDigest;
+    try {
+      currentDigest = ruleConfirmationDigest({ typeId: node.typeId, schemaVersion: node.schemaVersion, data: node.data });
+    } catch {
+      throw new RulePackError('RULE_CONFIRMATION_INVALID', 'rule data cannot be hashed for confirmation');
+    }
+    const identity = createHash('sha256')
+      .update(JSON.stringify([node.id, input.expectedRevision, suppliedDigest]), 'utf8').digest('hex');
+    const reviewId = 'rule-confirm:' + identity;
+    const commandId = 'rule-activate:' + identity;
+    const transitionInput = { ...input, actor, reason };
     return this.#store.transaction(() => {
-      this.#governance.recordReview({ nodeId: node.id, decision: 'approve', reviewer: input.reviewer, note: input.note });
-      return this.#transition(input, 'active');
+      const existing = this.#governance.listReviews({ nodeId: node.id }).find((item) => item.id === reviewId);
+      if (existing) {
+        const prior = readRuleActivationConfirmation(existing.note);
+        if (existing.decision !== 'approve' || prior === null
+          || existing.reviewer !== input.reviewer || prior.requestFingerprint !== fingerprint
+          || prior.draftRevision !== input.expectedRevision || prior.confirmationDigest !== suppliedDigest
+          || prior.confirmedVia !== actor || prior.userNote !== note || prior.policyVersion !== RULE_GATE_POLICY_VERSION) {
+          throw new RulePackError('RULE_CONFIRMATION_CONFLICT', 'this draft revision and digest were confirmed with different request fields', { nodeId: node.id });
+        }
+        if (node.state !== 'active') throw new RulePackError('RULE_STATE_INVALID', `${node.state} cannot become active through a prior confirmation`, { from: node.state, to: 'active' });
+        if (node.revision !== input.expectedRevision + 1 || currentDigest !== suppliedDigest) {
+          throw new RulePackError('RULE_CONFIRMATION_CONFLICT', 'active rule no longer matches the recorded confirmation', { nodeId: node.id });
+        }
+        return node;
+      }
+      if (node.state !== 'draft') throw new RulePackError('RULE_STATE_INVALID', `${node.state} cannot become active through this operation`, { from: node.state, to: 'active' });
+      if (node.revision !== input.expectedRevision) {
+        throw new RulePackError('RULE_CONFIRMATION_STALE', 'rule revision no longer matches the reviewed revision', { reason: 'revision', current: node.revision, expected: input.expectedRevision });
+      }
+      if (currentDigest !== suppliedDigest) {
+        throw new RulePackError('RULE_CONFIRMATION_STALE', 'rule content no longer matches the reviewed confirmationDigest', { reason: 'digest' });
+      }
+      this.#governance.recordReview({
+        id: reviewId, nodeId: node.id, decision: 'approve', reviewer: input.reviewer,
+        note: JSON.stringify({
+          kind: RULE_CONFIRMATION_KIND, version: RULE_CONFIRMATION_VERSION, action: RULE_CONFIRMATION_ACTION,
+          draftRevision: input.expectedRevision, confirmationDigest: suppliedDigest,
+          policyVersion: RULE_GATE_POLICY_VERSION, requestFingerprint: fingerprint,
+          confirmedVia: actor, userNote: note,
+        }),
+      });
+      return this.#transition(transitionInput, 'active', commandId);
     });
   }
 
@@ -275,7 +346,7 @@ export class RulePack {
     this.#requireFeature('rule.lifecycle');
     if (!isPlainObject(input)) throw new RulePackError('RULE_INVALID', 'input must be an object');
     input = { ...input };
-    for (const key of Object.keys(input)) if (!TRANSITION_FIELDS.has(key)) throw new RulePackError('RULE_INVALID', `unknown field: ${key}`);
+    for (const key of Object.keys(input)) if (!RETIRE_FIELDS.has(key)) throw new RulePackError('RULE_INVALID', `unknown field: ${key}`);
     const node = this.#ruleNode(input.nodeId);
     this.#assertState(node, ['draft', 'active'], 'retired');
     return this.#transition(input, 'retired');

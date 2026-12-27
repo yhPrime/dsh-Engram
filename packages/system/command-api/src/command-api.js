@@ -21,7 +21,7 @@ const ACTIONS = Object.freeze([
   Object.freeze({ action: 'skill.retire', title: 'Retire skill', group: 'skill-manager', uiSwitch: 'ui.skill-manager', required: Object.freeze(['nodeId', 'expectedRevision']) }),
   Object.freeze({ action: 'skill.restore', title: 'Restore skill', group: 'skill-manager', uiSwitch: 'ui.skill-manager', required: Object.freeze(['nodeId', 'expectedRevision']) }),
   Object.freeze({ action: 'skill.revise', title: 'Revise skill', group: 'skill-manager', uiSwitch: 'ui.skill-manager', required: Object.freeze(['nodeId', 'expectedRevision']) }),
-  Object.freeze({ action: 'rule.activate', title: 'Activate rule', group: 'inbox', uiSwitch: 'ui.inbox', required: Object.freeze(['nodeId', 'expectedRevision', 'reviewer']) }),
+  Object.freeze({ action: 'rule.activate', title: 'Activate rule', group: 'inbox', uiSwitch: 'ui.inbox', required: Object.freeze(['nodeId', 'expectedRevision', 'reviewer', 'confirmationDigest']) }),
   Object.freeze({ action: 'rule.retire', title: 'Retire rule', group: 'inbox', uiSwitch: 'ui.inbox', required: Object.freeze(['nodeId', 'expectedRevision']) }),
   Object.freeze({ action: 'controls.setEnabled', title: 'Set feature switch', group: 'controls', uiSwitch: 'ui.controls', required: Object.freeze(['id', 'enabled']) }),
   Object.freeze({ action: 'controls.clearOverride', title: 'Clear feature override', group: 'controls', uiSwitch: 'ui.controls', required: Object.freeze(['id']) }),
@@ -67,7 +67,15 @@ export class CommandApi {
       const routed = context === undefined ? input : { ...input, actor: context.actor, reason: context.reason ?? ('ui:' + definition.action) };
       return this.#skill[definition.action.slice(6)](routed);
     }
-    if (definition.action.startsWith('rule.')) return this.#rule[definition.action.slice(5)](input);
+    if (definition.action === 'rule.activate') {
+      // A rule activation needs a server-issued channel actor; browser actor/reason are never trusted.
+      const routed = { ...input, actor: context.actor, reason: context.reason ?? 'ui:rule.activate' };
+      return this.#rule.activate(routed);
+    }
+    if (definition.action === 'rule.retire') {
+      const routed = context === undefined ? input : { ...input, actor: context.actor, reason: context.reason ?? 'ui:rule.retire' };
+      return this.#rule.retire(routed);
+    }
     if (definition.action === 'controls.setEnabled') {
       for (const key of Object.keys(input)) if (key !== 'id' && key !== 'enabled') throw new CommandApiError('COMMAND_INVALID', 'unknown field: ' + key);
       if (typeof input.id !== 'string' || input.id.trim().length === 0) throw new CommandApiError('COMMAND_INVALID', 'id must be a non-empty string');
@@ -88,7 +96,15 @@ export class CommandApi {
     if (!definition) throw new CommandApiError('COMMAND_UNKNOWN', 'unknown action: ' + action);
     this.#gate(definition);
     if (!isPlainObject(input)) throw new CommandApiError('COMMAND_INVALID', 'command input must be an object');
-    const trusted = trustedContext(context);
+    let trusted;
+    try {
+      trusted = trustedContext(context);
+    } catch (error) {
+      if (definition.action === 'rule.activate') {
+        throw new CommandApiError('COMMAND_CONFIRMATION_CONTEXT_REQUIRED', 'rule.activate requires a trusted context with a non-empty actor');
+      }
+      throw error;
+    }
     const c = { ...input };
     if (definition.action.startsWith('skill.')) {
       // Channel attribution is trusted-context only; browser-provided actor/reason are discarded for skill commands.
@@ -98,6 +114,19 @@ export class CommandApi {
       for (const key of Object.keys(c)) if (key !== 'filename' && key !== 'contentBase64') throw new CommandApiError('COMMAND_INVALID', 'unknown field: ' + key, { action });
     }
     for (const field of definition.required) if (!Object.prototype.hasOwnProperty.call(c, field) || c[field] === undefined) throw new CommandApiError('COMMAND_INVALID', 'missing required field: ' + field, { action });
+    if (definition.action === 'rule.activate') {
+      if (typeof c.confirmationDigest !== 'string' || c.confirmationDigest.trim().length === 0) {
+        throw new CommandApiError('COMMAND_INVALID', 'confirmationDigest must be a non-empty string', { action });
+      }
+      if (trusted === undefined) throw new CommandApiError('COMMAND_CONFIRMATION_CONTEXT_REQUIRED', 'rule.activate requires a trusted context with a non-empty actor');
+      delete c.actor; delete c.reason;
+      c.actor = trusted.actor;
+      c.reason = trusted.reason ?? 'ui:rule.activate';
+    } else if (definition.action === 'rule.retire' && trusted !== undefined) {
+      delete c.actor; delete c.reason;
+      c.actor = trusted.actor;
+      c.reason = trusted.reason ?? 'ui:rule.retire';
+    }
     return this.#delegate(definition, c, trusted);
   }
 }

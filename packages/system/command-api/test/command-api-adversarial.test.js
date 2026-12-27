@@ -23,6 +23,7 @@ import { skillPackPlugin } from '../../../packs/skill/src/index.js';
 import { rulePackPlugin } from '../../../packs/rule/src/index.js';
 import { registerUiDefinition } from '../../../ui/ui-shell/src/index.js';
 import { CommandApi, CommandApiError, commandApiPlugin, COMMAND_API_SERVICE } from '../src/index.js';
+import { ruleConfirmationDigest } from 'engram-contracts';
 
 const PACK_METHODS = Object.freeze({
   memory: ['promote', 'reject', 'retire'],
@@ -32,7 +33,7 @@ const PACK_METHODS = Object.freeze({
 });
 const PACK_KEYS = Object.freeze({ memory: 'memoryPack', experience: 'experiencePack', skill: 'skillPack', rule: 'rulePack' });
 const UI_SWITCH_IDS = ['ui.shell', 'ui.inbox', 'ui.skill-manager', 'ui.controls'];
-const REQUIRED_VALUES = Object.freeze({ nodeId: 'node-1', expectedRevision: 7, reviewer: 'alice', id: 'memory.capture', enabled: true, name: 'skill-name', description: 'skill description', body: 'skill body', filename: 'import.md', contentBase64: 'aGVsbG8=', kind: 'manual', sourceId: 'source-1', outcome: 'helped' });
+const REQUIRED_VALUES = Object.freeze({ nodeId: 'node-1', expectedRevision: 7, reviewer: 'alice', confirmationDigest: 'a'.repeat(64), id: 'memory.capture', enabled: true, name: 'skill-name', description: 'skill description', body: 'skill body', filename: 'import.md', contentBase64: 'aGVsbG8=', kind: 'manual', sourceId: 'source-1', outcome: 'helped' });
 const EXPECTED_ACTIONS = Object.freeze([
   { action: 'memory.promote', title: 'Promote memory', group: 'inbox', uiSwitch: 'ui.inbox', required: ['nodeId', 'expectedRevision', 'reviewer'] },
   { action: 'memory.reject', title: 'Reject memory', group: 'inbox', uiSwitch: 'ui.inbox', required: ['nodeId', 'expectedRevision', 'reviewer'] },
@@ -50,13 +51,18 @@ const EXPECTED_ACTIONS = Object.freeze([
   { action: 'skill.retire', title: 'Retire skill', group: 'skill-manager', uiSwitch: 'ui.skill-manager', required: ['nodeId', 'expectedRevision'] },
   { action: 'skill.restore', title: 'Restore skill', group: 'skill-manager', uiSwitch: 'ui.skill-manager', required: ['nodeId', 'expectedRevision'] },
   { action: 'skill.revise', title: 'Revise skill', group: 'skill-manager', uiSwitch: 'ui.skill-manager', required: ['nodeId', 'expectedRevision'] },
-  { action: 'rule.activate', title: 'Activate rule', group: 'inbox', uiSwitch: 'ui.inbox', required: ['nodeId', 'expectedRevision', 'reviewer'] },
+  { action: 'rule.activate', title: 'Activate rule', group: 'inbox', uiSwitch: 'ui.inbox', required: ['nodeId', 'expectedRevision', 'reviewer', 'confirmationDigest'] },
   { action: 'rule.retire', title: 'Retire rule', group: 'inbox', uiSwitch: 'ui.inbox', required: ['nodeId', 'expectedRevision'] },
   { action: 'controls.setEnabled', title: 'Set feature switch', group: 'controls', uiSwitch: 'ui.controls', required: ['id', 'enabled'] },
   { action: 'controls.clearOverride', title: 'Clear feature override', group: 'controls', uiSwitch: 'ui.controls', required: ['id'] },
 ]);
 
 const cErr = (code) => (error) => error instanceof CommandApiError && error.code === code;
+const RULE_TRUSTED_CONTEXT = Object.freeze({ actor: 'ui:inbox' });
+// Generic matrices exercise every action; rule.activate always needs a server-issued context.
+function runCommand(api, action, input, context = undefined) {
+  return api.execute(action, input, context === undefined && action === 'rule.activate' ? RULE_TRUSTED_CONTEXT : context);
+}
 function validInput(definition) { const input = {}; for (const key of definition.required) input[key] = REQUIRED_VALUES[key]; return input; }
 
 function makeSpies() {
@@ -198,7 +204,7 @@ test('all 20 commands reach the real packs/hub, return their result unchanged an
   const b = await boot(t);
   // --- memory ---
   const mp = b.memory.capture({ text: 'promote through command', title: 'promote' });
-  const promoted = b.command.execute('memory.promote', { nodeId: mp.id, expectedRevision: 1, reviewer: 'alice', note: 'ui-promote-note', actor: 'ui-actor', reason: 'ui-promote-reason' });
+  const promoted = runCommand(b.command, 'memory.promote', { nodeId: mp.id, expectedRevision: 1, reviewer: 'alice', note: 'ui-promote-note', actor: 'ui-actor', reason: 'ui-promote-reason' });
   assert.equal(promoted.id, mp.id); assert.equal(promoted.state, 'active');
   assert.equal(b.memory.get(mp.id).state, 'active');
   assert.deepEqual(promoted, b.memory.get(mp.id), 'memory.promote returns the plain node unchanged');
@@ -207,11 +213,11 @@ test('all 20 commands reach the real packs/hub, return their result unchanged an
   const promoteRevision = b.graph.listRevisions(mp.id).at(-1);
   assert.equal(promoteRevision.actor, 'ui-actor'); assert.equal(promoteRevision.reason, 'ui-promote-reason');
   const mr = b.memory.capture({ text: 'reject through command' });
-  const rejected = b.command.execute('memory.reject', { nodeId: mr.id, expectedRevision: 1, reviewer: 'bob', note: 'reject-note' });
+  const rejected = runCommand(b.command, 'memory.reject', { nodeId: mr.id, expectedRevision: 1, reviewer: 'bob', note: 'reject-note' });
   assert.equal(rejected.state, 'rejected'); assert.equal(b.memory.get(mr.id).state, 'rejected');
   assert.equal(b.governance.listReviews({ nodeId: mr.id })[0].decision, 'reject');
   const mt = b.memory.capture({ text: 'retire through command' });
-  const retired = b.command.execute('memory.retire', { nodeId: mt.id, expectedRevision: 1, reason: 'ui-retire-reason' });
+  const retired = runCommand(b.command, 'memory.retire', { nodeId: mt.id, expectedRevision: 1, reason: 'ui-retire-reason' });
   assert.equal(retired.state, 'retired'); assert.equal(b.memory.get(mt.id).state, 'retired');
   assert.equal(b.governance.listReviews({ nodeId: mt.id }).length, 0, 'memory.retire records no review');
   assert.equal(b.graph.listRevisions(mt.id).at(-1).reason, 'ui-retire-reason');
@@ -223,56 +229,58 @@ test('all 20 commands reach the real packs/hub, return their result unchanged an
   b.experience.attachEvidence({ nodeId: lesson.id, sourceId: sa.id });
   b.experience.attachEvidence({ nodeId: lesson.id, sourceId: sb.id });
   b.experience.recordOutcome({ nodeId: lesson.id, outcome: 'helped' });
-  const verified = b.command.execute('experience.verify', { nodeId: lesson.id, expectedRevision: 1 });
+  const verified = runCommand(b.command, 'experience.verify', { nodeId: lesson.id, expectedRevision: 1 });
   assert.equal(verified.state, 'verified'); assert.equal(b.experience.get(lesson.id).state, 'verified');
-  const activated = b.command.execute('experience.activate', { nodeId: lesson.id, expectedRevision: verified.revision });
+  const activated = runCommand(b.command, 'experience.activate', { nodeId: lesson.id, expectedRevision: verified.revision });
   assert.equal(activated.state, 'active'); assert.equal(b.experience.get(lesson.id).state, 'active');
-  const expRetired = b.command.execute('experience.retire', { nodeId: lesson.id, expectedRevision: activated.revision });
+  const expRetired = runCommand(b.command, 'experience.retire', { nodeId: lesson.id, expectedRevision: activated.revision });
   assert.equal(expRetired.state, 'retired'); assert.equal(b.experience.get(lesson.id).state, 'retired');
 
   // --- skill: activate/deprecate/retire/restore on one node, revise on another ---
   const sk = b.skill.draft({ name: 'Command Skill', description: 'v1', body: '## Steps\nOne.', tags: ['k7c'] });
-  const skActive = b.command.execute('skill.activate', { nodeId: sk.id, expectedRevision: 1, reviewer: 'carol' });
+  const skActive = runCommand(b.command, 'skill.activate', { nodeId: sk.id, expectedRevision: 1, reviewer: 'carol' });
   assert.equal(skActive.state, 'active'); assert.equal(b.skill.get(sk.id).state, 'active');
   assert.equal(b.governance.listReviews({ nodeId: sk.id })[0].reviewer, 'carol');
   let cur = b.skill.get(sk.id);
-  const skDeprecated = b.command.execute('skill.deprecate', { nodeId: sk.id, expectedRevision: cur.revision });
+  const skDeprecated = runCommand(b.command, 'skill.deprecate', { nodeId: sk.id, expectedRevision: cur.revision });
   assert.equal(skDeprecated.state, 'deprecated');
   cur = b.skill.get(sk.id);
-  const skRetired = b.command.execute('skill.retire', { nodeId: sk.id, expectedRevision: cur.revision });
+  const skRetired = runCommand(b.command, 'skill.retire', { nodeId: sk.id, expectedRevision: cur.revision });
   assert.equal(skRetired.state, 'retired');
   cur = b.skill.get(sk.id);
-  const skRestored = b.command.execute('skill.restore', { nodeId: sk.id, expectedRevision: cur.revision });
+  const skRestored = runCommand(b.command, 'skill.restore', { nodeId: sk.id, expectedRevision: cur.revision });
   assert.equal(skRestored.state, 'draft'); assert.equal(b.skill.get(sk.id).state, 'draft');
   const sk2 = b.skill.draft({ name: 'Revise Skill', description: 'v1', body: '## Steps\nOne.', tags: ['k7c'] });
-  const revised = b.command.execute('skill.revise', { nodeId: sk2.id, expectedRevision: 1, name: 'Revise Skill v2', description: 'v2', body: '## Steps\nTwo.', tags: ['k7c'] });
+  const revised = runCommand(b.command, 'skill.revise', { nodeId: sk2.id, expectedRevision: 1, name: 'Revise Skill v2', description: 'v2', body: '## Steps\nTwo.', tags: ['k7c'] });
   assert.equal(revised.state, 'draft'); assert.equal(revised.revision, 2); assert.equal(revised.data.name, 'Revise Skill v2');
   assert.equal(b.skill.get(sk2.id).data.name, 'Revise Skill v2');
   const importMd = '---\nname: "Imported via command"\ndescription: "import command path"\nwhenToUse: "When importing"\ntags: ["k7c", "import"]\n---\n\nImported body.\n';
-  const imported = b.command.execute('skill.import', { filename: 'imported.md', contentBase64: Buffer.from(importMd, 'utf8').toString('base64') }, { actor: 'ui:skill-manager' });
+  const imported = runCommand(b.command, 'skill.import', { filename: 'imported.md', contentBase64: Buffer.from(importMd, 'utf8').toString('base64') }, { actor: 'ui:skill-manager' });
   assert.equal(imported.node.state, 'draft'); assert.equal(imported.node.data.name, 'Imported via command'); assert.deepEqual(imported.warnings, []);
   assert.equal(b.skill.get(imported.node.id).state, 'draft'); assert.equal(b.skill.history(imported.node.id)[0].actor, 'skill-import');
 
   // --- rule: activation records the human review through rule-pack; retirement uses the rule lifecycle ---
   const ruleDraft = b.rule.capture({ title: '回答格式', text: '用户明确要求：所有回答先给结论。' });
-  const ruleActive = b.command.execute('rule.activate', { nodeId: ruleDraft.id, expectedRevision: ruleDraft.revision, reviewer: 'dana', note: 'policy approved' });
+  const ruleDigest = ruleConfirmationDigest({ typeId: ruleDraft.typeId, schemaVersion: ruleDraft.schemaVersion, data: ruleDraft.data });
+  const ruleActive = runCommand(b.command, 'rule.activate', { nodeId: ruleDraft.id, expectedRevision: ruleDraft.revision, reviewer: 'dana', note: 'policy approved', confirmationDigest: ruleDigest }, { actor: 'ui:inbox', reason: 'ui:rule.activate' });
   assert.equal(ruleActive.state, 'active'); assert.equal(b.rule.get(ruleDraft.id).state, 'active');
   assert.equal(b.governance.listReviews({ nodeId: ruleDraft.id })[0].reviewer, 'dana');
   assert.equal(b.governance.listReviews({ nodeId: ruleDraft.id })[0].decision, 'approve');
+  assert.equal(JSON.parse(b.governance.listReviews({ nodeId: ruleDraft.id })[0].note).confirmedVia, 'ui:inbox');
   const ruleDraft2 = b.rule.capture({ title: '临时规则', text: '用户明确要求：不要使用表情符号。' });
-  const ruleRetired = b.command.execute('rule.retire', { nodeId: ruleDraft2.id, expectedRevision: ruleDraft2.revision, reason: 'ui-retire-rule' });
+  const ruleRetired = runCommand(b.command, 'rule.retire', { nodeId: ruleDraft2.id, expectedRevision: ruleDraft2.revision, reason: 'ui-retire-rule' });
   assert.equal(ruleRetired.state, 'retired'); assert.equal(b.rule.get(ruleDraft2.id).state, 'retired');
   assert.equal(b.graph.listRevisions(ruleDraft2.id).at(-1).reason, 'ui-retire-rule');
 
   // --- controls: setEnabled / clearOverride really change the hub and return the refreshed descriptor ---
   const snapshotOf = (id) => b.switches.snapshot().find((entry) => entry.id === id);
-  const disabled = b.command.execute('controls.setEnabled', { id: 'memory.capture', enabled: false });
+  const disabled = runCommand(b.command, 'controls.setEnabled', { id: 'memory.capture', enabled: false });
   assert.deepEqual(disabled, snapshotOf('memory.capture'));
   assert.equal(disabled.id, 'memory.capture'); assert.equal(disabled.owner, 'memory-pack'); assert.equal(disabled.default, true);
   assert.equal(disabled.enabled, false); assert.equal(disabled.override, false); assert.deepEqual(disabled.dependsOn, ['memory.pack']);
   assert.equal(b.switches.isEnabled('memory.capture'), false);
   assert.equal(b.memory.get(mt.id).state, 'retired', 'unrelated command did not change state');
-  const cleared = b.command.execute('controls.clearOverride', { id: 'memory.capture' });
+  const cleared = runCommand(b.command, 'controls.clearOverride', { id: 'memory.capture' });
   assert.deepEqual(cleared, snapshotOf('memory.capture'));
   assert.equal(cleared.enabled, true); assert.equal(cleared.override, null);
   assert.equal(b.switches.isEnabled('memory.capture'), true);
@@ -284,87 +292,87 @@ test('domain preconditions keep their original error type/code/details; a disabl
   const isNotCommand = (error) => error instanceof Error && !(error instanceof CommandApiError);
 
   const m = b.memory.capture({ text: 'm' });
-  let error = attempt(() => b.command.execute('memory.promote', { nodeId: m.id, expectedRevision: 1, reviewer: '   ' }));
+  let error = attempt(() => runCommand(b.command, 'memory.promote', { nodeId: m.id, expectedRevision: 1, reviewer: '   ' }));
   assert.ok(isNotCommand(error)); assert.equal(error.name, 'MemoryPackError'); assert.equal(error.code, 'MEMORY_REVIEW_REQUIRED');
-  error = attempt(() => b.command.execute('memory.promote', { nodeId: m.id, expectedRevision: 99, reviewer: 'ok' }));
+  error = attempt(() => runCommand(b.command, 'memory.promote', { nodeId: m.id, expectedRevision: 99, reviewer: 'ok' }));
   assert.ok(isNotCommand(error)); assert.equal(error.name, 'WriteGateError'); assert.equal(error.code, 'WRITE_REVISION_CONFLICT'); assert.deepEqual(error.details, { current: 1, expected: 99 });
   assert.equal(b.memory.get(m.id).state, 'candidate'); assert.equal(b.memory.get(m.id).revision, 1); assert.equal(b.governance.listReviews({ nodeId: m.id }).length, 0, 'rolled back review after revision conflict');
   b.memory.promote({ nodeId: m.id, expectedRevision: 1, reviewer: 'seed' });
-  error = attempt(() => b.command.execute('memory.reject', { nodeId: m.id, expectedRevision: 2, reviewer: 'x' }));
+  error = attempt(() => runCommand(b.command, 'memory.reject', { nodeId: m.id, expectedRevision: 2, reviewer: 'x' }));
   assert.ok(isNotCommand(error)); assert.equal(error.name, 'MemoryPackError'); assert.equal(error.code, 'MEMORY_STATE_INVALID');
-  error = attempt(() => b.command.execute('memory.retire', { nodeId: 'missing-node', expectedRevision: 1 }));
+  error = attempt(() => runCommand(b.command, 'memory.retire', { nodeId: 'missing-node', expectedRevision: 1 }));
   assert.ok(isNotCommand(error)); assert.equal(error.name, 'MemoryPackError'); assert.equal(error.code, 'MEMORY_NODE_NOT_FOUND'); assert.deepEqual(error.details, { nodeId: 'missing-node' });
   const e0 = b.experience.capture({ text: 'lesson' });
-  error = attempt(() => b.command.execute('memory.retire', { nodeId: e0.id, expectedRevision: 1 }));
+  error = attempt(() => runCommand(b.command, 'memory.retire', { nodeId: e0.id, expectedRevision: 1 }));
   assert.ok(isNotCommand(error)); assert.equal(error.code, 'MEMORY_WRONG_TYPE');
-  error = attempt(() => b.command.execute('experience.verify', { nodeId: e0.id, expectedRevision: 1 }));
+  error = attempt(() => runCommand(b.command, 'experience.verify', { nodeId: e0.id, expectedRevision: 1 }));
   assert.ok(isNotCommand(error)); assert.equal(error.name, 'ExperiencePackError'); assert.equal(error.code, 'EXPERIENCE_EVIDENCE_REQUIRED'); assert.deepEqual(error.details, { independent: 0 });
   const s1 = b.governance.addSource({ kind: 'conversation', uri: 'session://k7c-c' });
   const s2 = b.governance.addSource({ kind: 'conversation', uri: 'session://k7c-d' });
   b.experience.attachEvidence({ nodeId: e0.id, sourceId: s1.id }); b.experience.attachEvidence({ nodeId: e0.id, sourceId: s2.id });
-  error = attempt(() => b.command.execute('experience.verify', { nodeId: e0.id, expectedRevision: 1 }));
+  error = attempt(() => runCommand(b.command, 'experience.verify', { nodeId: e0.id, expectedRevision: 1 }));
   assert.ok(isNotCommand(error)); assert.equal(error.code, 'EXPERIENCE_OUTCOME_REQUIRED'); assert.deepEqual(error.details, { outcomes: 0 });
   b.experience.recordOutcome({ nodeId: e0.id, outcome: 'helped' });
-  const verified = b.command.execute('experience.verify', { nodeId: e0.id, expectedRevision: 1 });
-  error = attempt(() => b.command.execute('experience.verify', { nodeId: e0.id, expectedRevision: verified.revision }));
+  const verified = runCommand(b.command, 'experience.verify', { nodeId: e0.id, expectedRevision: 1 });
+  error = attempt(() => runCommand(b.command, 'experience.verify', { nodeId: e0.id, expectedRevision: verified.revision }));
   assert.ok(isNotCommand(error)); assert.equal(error.code, 'EXPERIENCE_STATE_INVALID');
-  error = attempt(() => b.command.execute('experience.activate', { nodeId: e0.id, expectedRevision: verified.revision }));
+  error = attempt(() => runCommand(b.command, 'experience.activate', { nodeId: e0.id, expectedRevision: verified.revision }));
   assert.equal(error, undefined, 'activate from verified must succeed');
-  error = attempt(() => b.command.execute('experience.retire', { nodeId: e0.id, expectedRevision: 3 }));
+  error = attempt(() => runCommand(b.command, 'experience.retire', { nodeId: e0.id, expectedRevision: 3 }));
   assert.equal(error, undefined, 'retire from active must succeed');
-  error = attempt(() => b.command.execute('experience.retire', { nodeId: e0.id, expectedRevision: 4 }));
+  error = attempt(() => runCommand(b.command, 'experience.retire', { nodeId: e0.id, expectedRevision: 4 }));
   assert.ok(isNotCommand(error)); assert.equal(error.name, 'ExperiencePackError'); assert.equal(error.code, 'EXPERIENCE_STATE_INVALID');
   const candidate = b.experience.capture({ text: 'candidate lesson' });
-  error = attempt(() => b.command.execute('experience.activate', { nodeId: candidate.id, expectedRevision: 1 }));
+  error = attempt(() => runCommand(b.command, 'experience.activate', { nodeId: candidate.id, expectedRevision: 1 }));
   assert.ok(isNotCommand(error)); assert.equal(error.code, 'EXPERIENCE_STATE_INVALID'); assert.deepEqual(error.details, { from: 'candidate', to: 'active' });
 
   const sk = b.skill.draft({ name: 'Skill A', description: 'd', body: '## One' });
-  error = attempt(() => b.command.execute('skill.activate', { nodeId: sk.id, expectedRevision: 1, reviewer: ' ' }));
+  error = attempt(() => runCommand(b.command, 'skill.activate', { nodeId: sk.id, expectedRevision: 1, reviewer: ' ' }));
   assert.ok(isNotCommand(error)); assert.equal(error.name, 'SkillPackError'); assert.equal(error.code, 'SKILL_REVIEW_REQUIRED');
-  error = attempt(() => b.command.execute('skill.activate', { nodeId: sk.id, expectedRevision: 9, reviewer: 'carol' }));
+  error = attempt(() => runCommand(b.command, 'skill.activate', { nodeId: sk.id, expectedRevision: 9, reviewer: 'carol' }));
   assert.ok(isNotCommand(error)); assert.equal(error.name, 'WriteGateError'); assert.equal(error.code, 'WRITE_REVISION_CONFLICT');
   assert.equal(b.governance.listReviews({ nodeId: sk.id }).length, 0, 'rolled back review after revision conflict');
-  error = attempt(() => b.command.execute('skill.deprecate', { nodeId: sk.id, expectedRevision: 1 }));
+  error = attempt(() => runCommand(b.command, 'skill.deprecate', { nodeId: sk.id, expectedRevision: 1 }));
   assert.ok(isNotCommand(error)); assert.equal(error.code, 'SKILL_STATE_INVALID');
-  error = attempt(() => b.command.execute('skill.restore', { nodeId: sk.id, expectedRevision: 1 }));
+  error = attempt(() => runCommand(b.command, 'skill.restore', { nodeId: sk.id, expectedRevision: 1 }));
   assert.ok(isNotCommand(error)); assert.equal(error.code, 'SKILL_STATE_INVALID');
-  error = attempt(() => b.command.execute('skill.revise', { nodeId: sk.id, expectedRevision: 1, bogus: true }));
+  error = attempt(() => runCommand(b.command, 'skill.revise', { nodeId: sk.id, expectedRevision: 1, bogus: true }));
   assert.ok(isNotCommand(error)); assert.equal(error.code, 'SKILL_INVALID');
-  error = attempt(() => b.command.execute('skill.revise', { nodeId: sk.id, expectedRevision: 9, name: 'Skill A2', description: 'd', body: '## Two' }));
+  error = attempt(() => runCommand(b.command, 'skill.revise', { nodeId: sk.id, expectedRevision: 9, name: 'Skill A2', description: 'd', body: '## Two' }));
   assert.ok(isNotCommand(error)); assert.equal(error.name, 'WriteGateError'); assert.equal(error.code, 'WRITE_REVISION_CONFLICT');
-  b.command.execute('skill.revise', { nodeId: sk.id, expectedRevision: 1, name: 'Skill A2', description: 'd', body: '## Two' });
+  runCommand(b.command, 'skill.revise', { nodeId: sk.id, expectedRevision: 1, name: 'Skill A2', description: 'd', body: '## Two' });
   let cur = b.skill.get(sk.id);
-  b.command.execute('skill.activate', { nodeId: sk.id, expectedRevision: cur.revision, reviewer: 'carol' });
-  cur = b.skill.get(sk.id); b.command.execute('skill.deprecate', { nodeId: sk.id, expectedRevision: cur.revision });
-  cur = b.skill.get(sk.id); b.command.execute('skill.retire', { nodeId: sk.id, expectedRevision: cur.revision });
+  runCommand(b.command, 'skill.activate', { nodeId: sk.id, expectedRevision: cur.revision, reviewer: 'carol' });
+  cur = b.skill.get(sk.id); runCommand(b.command, 'skill.deprecate', { nodeId: sk.id, expectedRevision: cur.revision });
+  cur = b.skill.get(sk.id); runCommand(b.command, 'skill.retire', { nodeId: sk.id, expectedRevision: cur.revision });
   cur = b.skill.get(sk.id);
-  error = attempt(() => b.command.execute('skill.revise', { nodeId: sk.id, expectedRevision: cur.revision, name: 'Skill A3', description: 'd', body: '## Three' }));
+  error = attempt(() => runCommand(b.command, 'skill.revise', { nodeId: sk.id, expectedRevision: cur.revision, name: 'Skill A3', description: 'd', body: '## Three' }));
   assert.ok(isNotCommand(error)); assert.equal(error.code, 'SKILL_STATE_INVALID'); assert.match(error.message, /restored before editing/);
-  error = attempt(() => b.command.execute('skill.restore', { nodeId: sk.id, expectedRevision: cur.revision }));
+  error = attempt(() => runCommand(b.command, 'skill.restore', { nodeId: sk.id, expectedRevision: cur.revision }));
   assert.equal(error, undefined, 'restore from retired succeeds');
-  cur = b.skill.get(sk.id); b.command.execute('skill.retire', { nodeId: sk.id, expectedRevision: cur.revision });
+  cur = b.skill.get(sk.id); runCommand(b.command, 'skill.retire', { nodeId: sk.id, expectedRevision: cur.revision });
   cur = b.skill.get(sk.id);
-  error = attempt(() => b.command.execute('skill.retire', { nodeId: sk.id, expectedRevision: cur.revision }));
+  error = attempt(() => runCommand(b.command, 'skill.retire', { nodeId: sk.id, expectedRevision: cur.revision }));
   assert.ok(isNotCommand(error)); assert.equal(error.code, 'SKILL_STATE_INVALID');
 
   // hub errors surface unchanged as FeatureSwitchError SWITCH_UNKNOWN, never as CommandApiError
-  error = attempt(() => b.command.execute('controls.setEnabled', { id: 'no.such.switch', enabled: true }));
+  error = attempt(() => runCommand(b.command, 'controls.setEnabled', { id: 'no.such.switch', enabled: true }));
   assert.ok(isNotCommand(error)); assert.equal(error.name, 'FeatureSwitchError'); assert.equal(error.code, 'SWITCH_UNKNOWN');
-  error = attempt(() => b.command.execute('controls.clearOverride', { id: 'no.such.switch' }));
+  error = attempt(() => runCommand(b.command, 'controls.clearOverride', { id: 'no.such.switch' }));
   assert.ok(isNotCommand(error)); assert.equal(error.name, 'FeatureSwitchError'); assert.equal(error.code, 'SWITCH_UNKNOWN');
 
   // domain-level switches (not UI switches) are enforced by the domain pack and passed through unchanged
-  b.command.execute('controls.setEnabled', { id: 'memory.review', enabled: false });
+  runCommand(b.command, 'controls.setEnabled', { id: 'memory.review', enabled: false });
   const mc = b.memory.capture({ text: 'candidate with memory.review off' });
-  error = attempt(() => b.command.execute('memory.promote', { nodeId: mc.id, expectedRevision: 1, reviewer: 'x' }));
+  error = attempt(() => runCommand(b.command, 'memory.promote', { nodeId: mc.id, expectedRevision: 1, reviewer: 'x' }));
   assert.ok(isNotCommand(error)); assert.equal(error.name, 'MemoryPackError'); assert.equal(error.code, 'MEMORY_FEATURE_DISABLED'); assert.deepEqual(error.details, { switchId: 'memory.review' });
   assert.equal(b.memory.get(mc.id).state, 'candidate');
-  b.command.execute('controls.clearOverride', { id: 'memory.review' });
-  b.command.execute('controls.setEnabled', { id: 'skill.activate', enabled: false });
+  runCommand(b.command, 'controls.clearOverride', { id: 'memory.review' });
+  runCommand(b.command, 'controls.setEnabled', { id: 'skill.activate', enabled: false });
   const skb = b.skill.draft({ name: 'Skill B', description: 'd', body: '## One' });
-  error = attempt(() => b.command.execute('skill.activate', { nodeId: skb.id, expectedRevision: 1, reviewer: 'x' }));
+  error = attempt(() => runCommand(b.command, 'skill.activate', { nodeId: skb.id, expectedRevision: 1, reviewer: 'x' }));
   assert.ok(isNotCommand(error)); assert.equal(error.name, 'SkillPackError'); assert.equal(error.code, 'SKILL_FEATURE_DISABLED'); assert.deepEqual(error.details, { switchId: 'skill.activate' });
-  b.command.execute('controls.clearOverride', { id: 'skill.activate' });
+  runCommand(b.command, 'controls.clearOverride', { id: 'skill.activate' });
 });
 
 test('required-field matrix over all 20 actions: every required field is an own, defined field, checked before any delegate call', () => {
@@ -375,24 +383,24 @@ test('required-field matrix over all 20 actions: every required field is an own,
     for (const field of definition.required) {
       const missing = { ...base }; delete missing[field];
       const before = delegateCalls();
-      let error = null; try { api.execute(definition.action, missing); } catch (caught) { error = caught; }
+      let error = null; try { runCommand(api, definition.action, missing); } catch (caught) { error = caught; }
       assert.ok(error instanceof CommandApiError, definition.action + ' missing ' + field + ' is CommandApiError');
       assert.equal(error.code, 'COMMAND_INVALID'); assert.equal(error.message, 'missing required field: ' + field);
       assert.deepEqual(error.details, { action: definition.action });
       assert.equal(delegateCalls(), before, definition.action + ' missing ' + field + ' never calls a delegate');
       const undefinedField = { ...base, [field]: undefined };
-      error = null; try { api.execute(definition.action, undefinedField); } catch (caught) { error = caught; }
+      error = null; try { runCommand(api, definition.action, undefinedField); } catch (caught) { error = caught; }
       assert.ok(error instanceof CommandApiError && error.code === 'COMMAND_INVALID', definition.action + ' undefined ' + field);
       assert.equal(error.message, 'missing required field: ' + field);
       assert.equal(delegateCalls(), before, definition.action + ' undefined ' + field + ' never calls a delegate');
     }
     const before = delegateCalls();
-    const result = api.execute(definition.action, base);
+    const result = runCommand(api, definition.action, base);
     assert.equal(delegateCalls(), before + 1, definition.action + ' full input delegates once');
     if (definition.action.startsWith('controls.')) assert.equal(result, hub.calls.at(-1).result);
     else assert.equal(result, spies.calls.at(-1).result);
     // omitted input defaults to {} and reports the first required field
-    let error = null; try { api.execute(definition.action); } catch (caught) { error = caught; }
+    let error = null; try { runCommand(api, definition.action); } catch (caught) { error = caught; }
     assert.ok(error instanceof CommandApiError && error.code === 'COMMAND_INVALID');
     assert.equal(error.message, 'missing required field: ' + definition.required[0]);
     assert.equal(delegateCalls(), before + 1);
@@ -402,12 +410,12 @@ test('required-field matrix over all 20 actions: every required field is an own,
   const badInputs = [null, [], 'text', 1, true, Symbol('x'), () => ({}), new Date(), /re/, new Map(), new Set(), new NotPlain(), Object.create({ nodeId: 'x' })];
   for (const definition of api.listActions()) {
     const before = delegateCalls();
-    for (const bad of badInputs) assert.throws(() => api.execute(definition.action, bad), cErr('COMMAND_INVALID'), definition.action + ' non-plain input');
+    for (const bad of badInputs) assert.throws(() => runCommand(api, definition.action, bad), cErr('COMMAND_INVALID'), definition.action + ' non-plain input');
     assert.equal(delegateCalls(), before, definition.action + ' non-plain inputs never delegate');
     // null-prototype plain objects are accepted and snapshotted into a normal object
     const nullProto = Object.assign(Object.create(null), validInput(definition));
     const beforeNull = delegateCalls();
-    const result = api.execute(definition.action, nullProto);
+    const result = runCommand(api, definition.action, nullProto);
     assert.equal(delegateCalls(), beforeNull + 1, definition.action + ' null-prototype input delegates');
     if (definition.action.startsWith('controls.')) assert.equal(result, hub.calls.at(-1).result); else assert.equal(result, spies.calls.at(-1).result);
   }
@@ -434,7 +442,7 @@ test('input getters are read exactly once per own enumerable field (required and
     if (strictExtra) {
       // controls and skill.import are strict: the extra own field is still read exactly once while snapshotting, then rejected before any hub/pack call
       const before = spies.calls.length + hub.calls.length;
-      let error = null; try { api.execute(definition.action, extra.input); } catch (caught) { error = caught; }
+      let error = null; try { runCommand(api, definition.action, extra.input); } catch (caught) { error = caught; }
       assert.ok(error instanceof CommandApiError && error.code === 'COMMAND_INVALID', definition.action + ' extra getter field rejected');
       assert.equal(error.message, 'unknown field: extraField');
       for (const key of withExtraKeys) assert.equal(extra.reads[key], 1, definition.action + ' reads ' + key + ' exactly once');
@@ -444,15 +452,16 @@ test('input getters are read exactly once per own enumerable field (required and
     } else {
       // 12 domain actions: every getter (required and extra) is read once; the first-read snapshot goes to the pack
       const before = spies.calls.length + hub.calls.length;
-      const result = api.execute(definition.action, extra.input);
+      const result = runCommand(api, definition.action, extra.input);
       assert.equal(spies.calls.length + hub.calls.length, before + 1, definition.action + ' delegates exactly once');
       for (const key of withExtraKeys) assert.equal(extra.reads[key], 1, definition.action + ' reads ' + key + ' exactly once');
       const call = spies.calls.at(-1);
       assert.equal(result, call.result, definition.action + ' returns the pack result identity');
       assert.notEqual(call.input, extra.input, definition.action + ' delegate input is a copy');
       assert.equal(Object.getPrototypeOf(call.input), Object.prototype);
-      assert.deepEqual(call.input, extra.expected, definition.action + ' delegate sees first-read values for every field');
-      assert.deepEqual(Object.keys(call.input).sort(), [...withExtraKeys].sort(), definition.action + ' extra field is preserved');
+      const trustedFields = definition.action === 'rule.activate' ? { actor: 'ui:inbox', reason: 'ui:rule.activate' } : {};
+      assert.deepEqual(call.input, { ...extra.expected, ...trustedFields }, definition.action + ' delegate sees first-read values for every field');
+      assert.deepEqual(Object.keys(call.input).sort(), [...withExtraKeys, ...Object.keys(trustedFields)].sort(), definition.action + ' extra field is preserved');
       assert.deepEqual(Object.keys(extra.input), withExtraKeys);
       for (const key of withExtraKeys) { assert.equal(Object.getOwnPropertyDescriptor(extra.input, key).get, extra.getters[key]); assert.equal(extra.reads[key], 1); }
       assert.equal(Object.getPrototypeOf(extra.input), Object.prototype);
@@ -460,7 +469,7 @@ test('input getters are read exactly once per own enumerable field (required and
     // required-only getter input succeeds for every action and the delegate sees the first-read snapshot
     const plain = makeGetterInput([...definition.required]);
     const before = spies.calls.length + hub.calls.length;
-    const result = api.execute(definition.action, plain.input);
+    const result = runCommand(api, definition.action, plain.input);
     assert.equal(spies.calls.length + hub.calls.length, before + 1, definition.action + ' required-only getters delegate once');
     for (const key of definition.required) assert.equal(plain.reads[key], 1, definition.action + ' required getter ' + key + ' read exactly once');
     if (isControls) {
@@ -472,7 +481,8 @@ test('input getters are read exactly once per own enumerable field (required and
       const call = spies.calls.at(-1);
       assert.equal(result, call.result, definition.action + ' returns the pack result identity');
       assert.notEqual(call.input, plain.input);
-      assert.deepEqual(call.input, plain.expected, definition.action + ' delegate sees first-read values');
+      const trustedFields = definition.action === 'rule.activate' ? { actor: 'ui:inbox', reason: 'ui:rule.activate' } : {};
+      assert.deepEqual(call.input, { ...plain.expected, ...trustedFields }, definition.action + ' delegate sees first-read values');
     }
     assert.deepEqual(Object.keys(plain.input), [...definition.required]);
     for (const key of definition.required) { assert.equal(Object.getOwnPropertyDescriptor(plain.input, key).get, plain.getters[key]); assert.equal(plain.reads[key], 1); }
@@ -485,21 +495,21 @@ test('UI gate matrix (stub hub): master ui.shell first, then the action switch, 
     let env = makeApi({ registered: allUiOn() });
     const baseline = env.delegateCalls();
     const okInput = validInput(definition);
-    assert.equal(env.api.execute(definition.action, okInput).token !== undefined || definition.action.startsWith('controls.'), true);
+    assert.equal(runCommand(env.api, definition.action, okInput).token !== undefined || definition.action.startsWith('controls.'), true);
     assert.equal(env.delegateCalls(), baseline + 1, definition.action + ' passes with all UI switches on');
 
     // own workbench switch off -> blocked, details action/switchId, no getter read, no delegate, no state change
     env = makeApi({ registered: allUiOn({ [definition.uiSwitch]: false }) });
     const stateBefore = JSON.stringify([...env.hub.state]);
     const bomb = makeBomb();
-    let error = null; try { env.api.execute(definition.action, bomb.bomb); } catch (caught) { error = caught; }
+    let error = null; try { runCommand(env.api, definition.action, bomb.bomb); } catch (caught) { error = caught; }
     assert.ok(error instanceof CommandApiError, definition.action + ' own-switch-off is CommandApiError');
     assert.equal(error.code, 'COMMAND_FEATURE_DISABLED');
     assert.deepEqual(error.details, { action: definition.action, switchId: definition.uiSwitch });
     assert.equal(bomb.reads.count, 0, definition.action + ' gate runs before reading the input getter');
     assert.equal(env.delegateCalls(), 0, definition.action + ' disabled never delegates');
     assert.equal(JSON.stringify([...env.hub.state]), stateBefore);
-    assert.throws(() => env.api.execute(definition.action, null), cErr('COMMAND_FEATURE_DISABLED'), definition.action + ' disabled wins over a null input');
+    assert.throws(() => runCommand(env.api, definition.action, null), cErr('COMMAND_FEATURE_DISABLED'), definition.action + ' disabled wins over a null input');
     assert.equal(env.delegateCalls(), 0);
 
     // every other workbench switch off, own on -> still delegates
@@ -507,51 +517,51 @@ test('UI gate matrix (stub hub): master ui.shell first, then the action switch, 
     for (const id of UI_SWITCH_IDS) if (id !== 'ui.shell' && id !== definition.uiSwitch) onlyMine[id] = false;
     env = makeApi({ registered: onlyMine });
     const onlyMineBefore = env.delegateCalls();
-    env.api.execute(definition.action, okInput);
+    runCommand(env.api, definition.action, okInput);
     assert.equal(env.delegateCalls(), onlyMineBefore + 1, definition.action + ' ignores unrelated workbench switches');
 
     // master off blocks everything; master is reported first when both are off
     for (const own of [true, false]) {
       env = makeApi({ registered: allUiOn({ 'ui.shell': false, [definition.uiSwitch]: own }) });
       const masterBomb = makeBomb();
-      error = null; try { env.api.execute(definition.action, masterBomb.bomb); } catch (caught) { error = caught; }
+      error = null; try { runCommand(env.api, definition.action, masterBomb.bomb); } catch (caught) { error = caught; }
       assert.ok(error instanceof CommandApiError && error.code === 'COMMAND_FEATURE_DISABLED', definition.action + ' master off');
       assert.deepEqual(error.details, { action: definition.action, switchId: 'ui.shell' });
       assert.equal(masterBomb.reads.count, 0);
       assert.equal(env.delegateCalls(), 0);
-      assert.throws(() => env.api.execute(definition.action, okInput), cErr('COMMAND_FEATURE_DISABLED'));
+      assert.throws(() => runCommand(env.api, definition.action, okInput), cErr('COMMAND_FEATURE_DISABLED'));
     }
 
     // no UI switch registered at all -> gate passes through (pure domain/test usage)
     env = makeApi({ registered: {} });
     const unregisteredBefore = env.delegateCalls();
-    env.api.execute(definition.action, okInput);
+    runCommand(env.api, definition.action, okInput);
     assert.equal(env.delegateCalls(), unregisteredBefore + 1, definition.action + ' passes when UI switches are unregistered');
     assert.equal(env.hub.enabledCalls.length, 0, definition.action + ' does not call isEnabled for missing switches');
 
     // hub.get returning undefined (not throwing) for missing switches is also unregistered
     env = makeApi({ registered: {}, missingMode: 'undefined' });
     const undefinedBefore = env.delegateCalls();
-    env.api.execute(definition.action, okInput);
+    runCommand(env.api, definition.action, okInput);
     assert.equal(env.delegateCalls(), undefinedBefore + 1, definition.action + ' passes when hub.get returns undefined');
     assert.equal(env.hub.enabledCalls.length, 0);
 
     // partially registered: only master on -> pass; only own on -> pass; own off without master -> blocked; master off without own -> blocked
     env = makeApi({ registered: { 'ui.shell': true } });
     const shellOnlyBefore = env.delegateCalls();
-    env.api.execute(definition.action, okInput);
+    runCommand(env.api, definition.action, okInput);
     assert.equal(env.delegateCalls(), shellOnlyBefore + 1, definition.action + ' passes with only ui.shell registered');
     env = makeApi({ registered: { [definition.uiSwitch]: true } });
     const ownOnlyBefore = env.delegateCalls();
-    env.api.execute(definition.action, okInput);
+    runCommand(env.api, definition.action, okInput);
     assert.equal(env.delegateCalls(), ownOnlyBefore + 1, definition.action + ' passes with only its own switch registered');
     env = makeApi({ registered: { [definition.uiSwitch]: false } });
-    error = null; try { env.api.execute(definition.action, makeBomb().bomb); } catch (caught) { error = caught; }
+    error = null; try { runCommand(env.api, definition.action, makeBomb().bomb); } catch (caught) { error = caught; }
     assert.ok(error instanceof CommandApiError && error.code === 'COMMAND_FEATURE_DISABLED');
     assert.deepEqual(error.details, { action: definition.action, switchId: definition.uiSwitch });
     assert.equal(env.delegateCalls(), 0);
     env = makeApi({ registered: { 'ui.shell': false } });
-    error = null; try { env.api.execute(definition.action, makeBomb().bomb); } catch (caught) { error = caught; }
+    error = null; try { runCommand(env.api, definition.action, makeBomb().bomb); } catch (caught) { error = caught; }
     assert.ok(error instanceof CommandApiError && error.code === 'COMMAND_FEATURE_DISABLED');
     assert.deepEqual(error.details, { action: definition.action, switchId: 'ui.shell' });
     assert.equal(env.delegateCalls(), 0);
@@ -559,7 +569,7 @@ test('UI gate matrix (stub hub): master ui.shell first, then the action switch, 
   // action resolution happens before the gate: unknown / non-string names stay COMMAND_UNKNOWN with ui.shell off
   const env = makeApi({ registered: allUiOn({ 'ui.shell': false }) });
   for (const bad of ['__proto__', 'constructor', 'hasOwnProperty', 'toString', 'Memory.promote', 'memory.promote ', ' memory.promote', 'memory.promote\n', 'MEMORY.PROMOTE', '', ' ', 'nope', null, undefined, 42, {}, Symbol('x'), new String('memory.promote')]) {
-    assert.throws(() => env.api.execute(bad, makeBomb().bomb), cErr('COMMAND_UNKNOWN'), 'unknown action ' + String(bad));
+    assert.throws(() => runCommand(env.api, bad, makeBomb().bomb), cErr('COMMAND_UNKNOWN'), 'unknown action ' + String(bad));
   }
   assert.equal(env.delegateCalls(), 0);
   assert.equal(env.hub.enabledCalls.length, 0, 'unknown actions never reach the gate');
@@ -569,57 +579,57 @@ test('real UI switches: disabled commands read no getter, call no domain code, c
   const b = await boot(t);
   const m = b.memory.capture({ text: 'gated promote' });
   const before = tableCounts(b.store);
-  const off = b.command.execute('controls.setEnabled', { id: 'ui.inbox', enabled: false });
+  const off = runCommand(b.command, 'controls.setEnabled', { id: 'ui.inbox', enabled: false });
   assert.equal(off.enabled, false); assert.equal(off.override, false);
   const gated = makeBomb();
-  let error = null; try { b.command.execute('memory.promote', gated.bomb); } catch (caught) { error = caught; }
+  let error = null; try { runCommand(b.command, 'memory.promote', gated.bomb); } catch (caught) { error = caught; }
   assert.ok(error instanceof CommandApiError); assert.equal(error.code, 'COMMAND_FEATURE_DISABLED');
   assert.deepEqual(error.details, { action: 'memory.promote', switchId: 'ui.inbox' });
   assert.equal(gated.reads.count, 0, 'disabled UI gate reads no input getter');
-  assert.throws(() => b.command.execute('memory.promote', validInput(EXPECTED_ACTIONS[0])), cErr('COMMAND_FEATURE_DISABLED'));
-  assert.throws(() => b.command.execute('memory.promote', {}), cErr('COMMAND_FEATURE_DISABLED'));
-  assert.throws(() => b.command.execute('experience.verify', {}), cErr('COMMAND_FEATURE_DISABLED'));
+  assert.throws(() => runCommand(b.command, 'memory.promote', validInput(EXPECTED_ACTIONS[0])), cErr('COMMAND_FEATURE_DISABLED'));
+  assert.throws(() => runCommand(b.command, 'memory.promote', {}), cErr('COMMAND_FEATURE_DISABLED'));
+  assert.throws(() => runCommand(b.command, 'experience.verify', {}), cErr('COMMAND_FEATURE_DISABLED'));
   assert.deepEqual(tableCounts(b.store), before, 'blocked command wrote no rows');
   assert.equal(b.memory.get(m.id).state, 'candidate'); assert.equal(b.memory.get(m.id).revision, 1);
   assert.equal(b.governance.listReviews({ nodeId: m.id }).length, 0);
   // re-enable inbox, promote works; other groups stay independent
-  const on = b.command.execute('controls.setEnabled', { id: 'ui.inbox', enabled: true });
+  const on = runCommand(b.command, 'controls.setEnabled', { id: 'ui.inbox', enabled: true });
   assert.equal(on.enabled, true); assert.equal(on.override, true);
-  assert.equal(b.command.execute('memory.promote', { nodeId: m.id, expectedRevision: 1, reviewer: 'alice' }).state, 'active');
+  assert.equal(runCommand(b.command, 'memory.promote', { nodeId: m.id, expectedRevision: 1, reviewer: 'alice' }).state, 'active');
 
-  b.command.execute('controls.setEnabled', { id: 'ui.skill-manager', enabled: false });
-  assert.throws(() => b.command.execute('skill.activate', { nodeId: 'x', expectedRevision: 1, reviewer: 'r' }), (e) => e instanceof CommandApiError && e.code === 'COMMAND_FEATURE_DISABLED' && e.details.switchId === 'ui.skill-manager');
+  runCommand(b.command, 'controls.setEnabled', { id: 'ui.skill-manager', enabled: false });
+  assert.throws(() => runCommand(b.command, 'skill.activate', { nodeId: 'x', expectedRevision: 1, reviewer: 'r' }), (e) => e instanceof CommandApiError && e.code === 'COMMAND_FEATURE_DISABLED' && e.details.switchId === 'ui.skill-manager');
   const m2 = b.memory.capture({ text: 'inbox still works while skill-manager is off' });
-  assert.equal(b.command.execute('memory.promote', { nodeId: m2.id, expectedRevision: 1, reviewer: 'alice' }).state, 'active');
-  b.command.execute('controls.clearOverride', { id: 'ui.skill-manager' });
+  assert.equal(runCommand(b.command, 'memory.promote', { nodeId: m2.id, expectedRevision: 1, reviewer: 'alice' }).state, 'active');
+  runCommand(b.command, 'controls.clearOverride', { id: 'ui.skill-manager' });
   assert.equal(b.switches.isEnabled('ui.skill-manager'), true);
 
   // ui.controls off hides its own command gate; other groups remain usable; host/hub restores it
-  const controlsOff = b.command.execute('controls.setEnabled', { id: 'ui.controls', enabled: false });
+  const controlsOff = runCommand(b.command, 'controls.setEnabled', { id: 'ui.controls', enabled: false });
   assert.equal(controlsOff.enabled, false);
-  assert.throws(() => b.command.execute('controls.setEnabled', { id: 'ui.controls', enabled: true }), (e) => e instanceof CommandApiError && e.code === 'COMMAND_FEATURE_DISABLED' && e.details.switchId === 'ui.controls');
-  assert.throws(() => b.command.execute('controls.clearOverride', { id: 'memory.capture' }), cErr('COMMAND_FEATURE_DISABLED'));
+  assert.throws(() => runCommand(b.command, 'controls.setEnabled', { id: 'ui.controls', enabled: true }), (e) => e instanceof CommandApiError && e.code === 'COMMAND_FEATURE_DISABLED' && e.details.switchId === 'ui.controls');
+  assert.throws(() => runCommand(b.command, 'controls.clearOverride', { id: 'memory.capture' }), cErr('COMMAND_FEATURE_DISABLED'));
   assert.equal(b.switches.isEnabled('ui.controls'), false);
   const m3 = b.memory.capture({ text: 'inbox still works while ui.controls is off' });
-  assert.equal(b.command.execute('memory.promote', { nodeId: m3.id, expectedRevision: 1, reviewer: 'alice' }).state, 'active');
+  assert.equal(runCommand(b.command, 'memory.promote', { nodeId: m3.id, expectedRevision: 1, reviewer: 'alice' }).state, 'active');
   b.switches.setEnabled('ui.controls', true);
-  assert.equal(b.command.execute('controls.clearOverride', { id: 'memory.capture' }).override, null);
+  assert.equal(runCommand(b.command, 'controls.clearOverride', { id: 'memory.capture' }).override, null);
 
   // master off: every one of the 20 commands is blocked at ui.shell, even with valid input
-  const masterOff = b.command.execute('controls.setEnabled', { id: 'ui.shell', enabled: false });
+  const masterOff = runCommand(b.command, 'controls.setEnabled', { id: 'ui.shell', enabled: false });
   assert.equal(masterOff.enabled, false); assert.equal(masterOff.override, false);
   assert.equal(b.switches.isEnabled('ui.inbox'), false, 'ui.inbox cascades off with ui.shell');
   const masterBefore = tableCounts(b.store);
   for (const definition of b.command.listActions()) {
     const reads = makeBomb();
-    error = null; try { b.command.execute(definition.action, reads.bomb); } catch (caught) { error = caught; }
+    error = null; try { runCommand(b.command, definition.action, reads.bomb); } catch (caught) { error = caught; }
     assert.ok(error instanceof CommandApiError, definition.action + ' master off'); assert.equal(error.code, 'COMMAND_FEATURE_DISABLED');
     assert.deepEqual(error.details, { action: definition.action, switchId: 'ui.shell' });
     assert.equal(reads.reads.count, 0, definition.action + ' master gate reads no input getter');
   }
   assert.deepEqual(tableCounts(b.store), masterBefore, 'master-off commands wrote no rows');
   // master off cannot be undone through the command surface
-  error = null; try { b.command.execute('controls.setEnabled', { id: 'ui.shell', enabled: true }); } catch (caught) { error = caught; }
+  error = null; try { runCommand(b.command, 'controls.setEnabled', { id: 'ui.shell', enabled: true }); } catch (caught) { error = caught; }
   assert.ok(error instanceof CommandApiError); assert.equal(error.code, 'COMMAND_FEATURE_DISABLED'); assert.equal(error.details.switchId, 'ui.shell');
   assert.equal(b.switches.isEnabled('ui.shell'), false);
   assert.equal(b.switches.snapshot().find((entry) => entry.id === 'ui.shell').override, false);
@@ -627,16 +637,16 @@ test('real UI switches: disabled commands read no getter, call no domain code, c
   b.switches.setEnabled('ui.shell', true);
   assert.equal(b.switches.isEnabled('ui.shell'), true); assert.equal(b.switches.isEnabled('ui.inbox'), true);
   const m4 = b.memory.capture({ text: 'after master restored' });
-  assert.equal(b.command.execute('memory.promote', { nodeId: m4.id, expectedRevision: 1, reviewer: 'alice' }).state, 'active');
+  assert.equal(runCommand(b.command, 'memory.promote', { nodeId: m4.id, expectedRevision: 1, reviewer: 'alice' }).state, 'active');
 
   // fresh boot without registerUiDefinition: UI switches are unregistered, so no UI gate blocks any command
   const bare = await boot(t, { ui: false });
   assert.equal(bare.switches.snapshot().some((entry) => entry.id.startsWith('ui.')), false);
-  for (const definition of bare.command.listActions()) assert.throws(() => bare.command.execute(definition.action, {}), cErr('COMMAND_INVALID'), definition.action + ' unregistered UI switch passes the gate and reaches input validation');
+  for (const definition of bare.command.listActions()) assert.throws(() => runCommand(bare.command, definition.action, {}), cErr('COMMAND_INVALID'), definition.action + ' unregistered UI switch passes the gate and reaches input validation');
   const bm = bare.memory.capture({ text: 'bare promote' });
-  assert.equal(bare.command.execute('memory.promote', { nodeId: bm.id, expectedRevision: 1, reviewer: 'alice' }).state, 'active');
-  assert.equal(bare.command.execute('controls.setEnabled', { id: 'memory.capture', enabled: false }).enabled, false);
-  error = null; try { bare.command.execute('controls.setEnabled', { id: 'ui.inbox', enabled: true }); } catch (caught) { error = caught; }
+  assert.equal(runCommand(bare.command, 'memory.promote', { nodeId: bm.id, expectedRevision: 1, reviewer: 'alice' }).state, 'active');
+  assert.equal(runCommand(bare.command, 'controls.setEnabled', { id: 'memory.capture', enabled: false }).enabled, false);
+  error = null; try { runCommand(bare.command, 'controls.setEnabled', { id: 'ui.inbox', enabled: true }); } catch (caught) { error = caught; }
   assert.ok(error instanceof Error && !(error instanceof CommandApiError)); assert.equal(error.name, 'FeatureSwitchError'); assert.equal(error.code, 'SWITCH_UNKNOWN');
 });
 
@@ -646,25 +656,25 @@ test('controls return refreshed descriptors, really change the hub (override sem
   const before = JSON.stringify(b.switches.snapshot());
   assert.equal(b.switches.isEnabled('memory.capture'), true);
 
-  const off = b.command.execute('controls.setEnabled', { id: 'memory.capture', enabled: false });
+  const off = runCommand(b.command, 'controls.setEnabled', { id: 'memory.capture', enabled: false });
   assert.deepEqual(off, snapshot('memory.capture'));
   assert.deepEqual(Object.keys(off).sort(), ['default', 'dependsOn', 'effect', 'enabled', 'id', 'override', 'owner', 'title']);
   assert.equal(off.enabled, false); assert.equal(off.override, false); assert.equal(off.default, true);
   assert.equal(b.switches.isEnabled('memory.capture'), false);
   // an explicit true override is distinct from clearing the override
-  const explicitOn = b.command.execute('controls.setEnabled', { id: 'memory.capture', enabled: true });
+  const explicitOn = runCommand(b.command, 'controls.setEnabled', { id: 'memory.capture', enabled: true });
   assert.equal(explicitOn.override, true); assert.equal(explicitOn.enabled, true);
-  const cleared = b.command.execute('controls.clearOverride', { id: 'memory.capture' });
+  const cleared = runCommand(b.command, 'controls.clearOverride', { id: 'memory.capture' });
   assert.equal(cleared.override, null); assert.equal(cleared.enabled, true); assert.deepEqual(cleared, snapshot('memory.capture'));
   assert.equal(JSON.stringify(b.switches.snapshot()), before, 'clearOverride restored the original hub snapshot');
   // dependency cascade: memory.capture's effective value follows memory.pack; the returned descriptor is refreshed
-  b.command.execute('controls.setEnabled', { id: 'memory.pack', enabled: false });
+  runCommand(b.command, 'controls.setEnabled', { id: 'memory.pack', enabled: false });
   assert.equal(b.switches.isEnabled('memory.capture'), false);
-  const cascade = b.command.execute('controls.setEnabled', { id: 'memory.capture', enabled: true });
+  const cascade = runCommand(b.command, 'controls.setEnabled', { id: 'memory.capture', enabled: true });
   assert.equal(cascade.override, true); assert.equal(cascade.enabled, false, 'descriptor reports effective enabled=false under a disabled dependency');
-  const clearedUnderCascade = b.command.execute('controls.clearOverride', { id: 'memory.capture' });
+  const clearedUnderCascade = runCommand(b.command, 'controls.clearOverride', { id: 'memory.capture' });
   assert.equal(clearedUnderCascade.override, null); assert.equal(clearedUnderCascade.enabled, false);
-  const packOn = b.command.execute('controls.clearOverride', { id: 'memory.pack' });
+  const packOn = runCommand(b.command, 'controls.clearOverride', { id: 'memory.pack' });
   assert.equal(packOn.enabled, true); assert.equal(b.switches.isEnabled('memory.capture'), true);
 
   // invalid id types/values -> CommandApiError COMMAND_INVALID, hub untouched
@@ -672,30 +682,30 @@ test('controls return refreshed descriptors, really change the hub (override sem
   for (const badId of [null, '', '   ', 42, true, {}, [], ['memory.capture']]) {
     for (const action of ['controls.setEnabled', 'controls.clearOverride']) {
       const input = { id: badId }; if (action === 'controls.setEnabled') input.enabled = true;
-      assert.throws(() => b.command.execute(action, input), (e) => e instanceof CommandApiError && e.code === 'COMMAND_INVALID', action + ' invalid id ' + String(badId));
+      assert.throws(() => runCommand(b.command, action, input), (e) => e instanceof CommandApiError && e.code === 'COMMAND_INVALID', action + ' invalid id ' + String(badId));
     }
   }
-  assert.throws(() => b.command.execute('controls.setEnabled', { enabled: true }), (e) => e instanceof CommandApiError && e.code === 'COMMAND_INVALID' && e.message === 'missing required field: id');
-  assert.throws(() => b.command.execute('controls.clearOverride', {}), (e) => e instanceof CommandApiError && e.code === 'COMMAND_INVALID' && e.message === 'missing required field: id');
-  assert.throws(() => b.command.execute('controls.setEnabled', { id: 'memory.capture' }), (e) => e instanceof CommandApiError && e.code === 'COMMAND_INVALID' && e.message === 'missing required field: enabled');
+  assert.throws(() => runCommand(b.command, 'controls.setEnabled', { enabled: true }), (e) => e instanceof CommandApiError && e.code === 'COMMAND_INVALID' && e.message === 'missing required field: id');
+  assert.throws(() => runCommand(b.command, 'controls.clearOverride', {}), (e) => e instanceof CommandApiError && e.code === 'COMMAND_INVALID' && e.message === 'missing required field: id');
+  assert.throws(() => runCommand(b.command, 'controls.setEnabled', { id: 'memory.capture' }), (e) => e instanceof CommandApiError && e.code === 'COMMAND_INVALID' && e.message === 'missing required field: enabled');
   for (const badEnabled of [null, 0, 1, 'true', 'false', '', {}, [], NaN]) {
-    assert.throws(() => b.command.execute('controls.setEnabled', { id: 'memory.capture', enabled: badEnabled }), (e) => e instanceof CommandApiError && e.code === 'COMMAND_INVALID', 'invalid enabled ' + String(badEnabled));
+    assert.throws(() => runCommand(b.command, 'controls.setEnabled', { id: 'memory.capture', enabled: badEnabled }), (e) => e instanceof CommandApiError && e.code === 'COMMAND_INVALID', 'invalid enabled ' + String(badEnabled));
   }
-  assert.throws(() => b.command.execute('controls.setEnabled', { id: 'memory.capture', enabled: undefined }), (e) => e instanceof CommandApiError && e.code === 'COMMAND_INVALID' && e.message === 'missing required field: enabled');
+  assert.throws(() => runCommand(b.command, 'controls.setEnabled', { id: 'memory.capture', enabled: undefined }), (e) => e instanceof CommandApiError && e.code === 'COMMAND_INVALID' && e.message === 'missing required field: enabled');
   // controls are strict: extra string fields (even explicit undefined) are COMMAND_INVALID before any hub call
   for (const input of [{ id: 'memory.capture', enabled: true, bogus: 1 }, { id: 'memory.capture', enabled: true, bogus: undefined }, { id: 'memory.capture', enabled: true, note: 'x' }]) {
     const extraKey = Object.keys(input).find((key) => key !== 'id' && key !== 'enabled');
-    assert.throws(() => b.command.execute('controls.setEnabled', input), (e) => e instanceof CommandApiError && e.code === 'COMMAND_INVALID' && e.message === 'unknown field: ' + extraKey, 'setEnabled rejects ' + extraKey);
+    assert.throws(() => runCommand(b.command, 'controls.setEnabled', input), (e) => e instanceof CommandApiError && e.code === 'COMMAND_INVALID' && e.message === 'unknown field: ' + extraKey, 'setEnabled rejects ' + extraKey);
   }
   for (const input of [{ id: 'memory.capture', bogus: 1 }, { id: 'memory.capture', enabled: true }, { id: 'memory.capture', note: undefined }]) {
     const extraKey = Object.keys(input).find((key) => key !== 'id');
-    assert.throws(() => b.command.execute('controls.clearOverride', input), (e) => e instanceof CommandApiError && e.code === 'COMMAND_INVALID' && e.message === 'unknown field: ' + extraKey, 'clearOverride rejects ' + extraKey);
+    assert.throws(() => runCommand(b.command, 'controls.clearOverride', input), (e) => e instanceof CommandApiError && e.code === 'COMMAND_INVALID' && e.message === 'unknown field: ' + extraKey, 'clearOverride rejects ' + extraKey);
   }
   assert.equal(JSON.stringify(b.switches.snapshot()), quiet, 'invalid control inputs changed no switch');
   // unknown ids surface as the hub's own FeatureSwitchError SWITCH_UNKNOWN, not re-coded
   for (const unknownId of ['no.such', 'UI.SHELL', 'ui.shell ', ' ui.shell', 'memory.capture.nope']) {
-    assert.throws(() => b.command.execute('controls.setEnabled', { id: unknownId, enabled: true }), (e) => !(e instanceof CommandApiError) && e.name === 'FeatureSwitchError' && e.code === 'SWITCH_UNKNOWN', 'unknown id ' + unknownId);
-    assert.throws(() => b.command.execute('controls.clearOverride', { id: unknownId }), (e) => !(e instanceof CommandApiError) && e.name === 'FeatureSwitchError' && e.code === 'SWITCH_UNKNOWN', 'unknown id ' + unknownId);
+    assert.throws(() => runCommand(b.command, 'controls.setEnabled', { id: unknownId, enabled: true }), (e) => !(e instanceof CommandApiError) && e.name === 'FeatureSwitchError' && e.code === 'SWITCH_UNKNOWN', 'unknown id ' + unknownId);
+    assert.throws(() => runCommand(b.command, 'controls.clearOverride', { id: unknownId }), (e) => !(e instanceof CommandApiError) && e.name === 'FeatureSwitchError' && e.code === 'SWITCH_UNKNOWN', 'unknown id ' + unknownId);
   }
   assert.equal(JSON.stringify(b.switches.snapshot()), quiet, 'unknown ids changed no switch');
 });
@@ -716,7 +726,7 @@ test('arbitrary thrown values from packs, hub, getters and the gate are rethrown
         spies[PACK_KEYS[group]][method] = () => { throw sentinel; };
       }
       const api = new CommandApi({ memoryPack: spies.memoryPack, experiencePack: spies.experiencePack, skillPack: spies.skillPack, rulePack: spies.rulePack, switches: hub });
-      const outcome = caught(() => api.execute(definition.action, validInput(definition)));
+      const outcome = caught(() => runCommand(api, definition.action, validInput(definition)));
       assert.equal(outcome.threw, true, definition.action + ' propagates a thrown sentinel');
       assert.equal(outcome.error, sentinel, definition.action + ' rethrows the exact sentinel value');
     }
@@ -727,7 +737,7 @@ test('arbitrary thrown values from packs, hub, getters and the gate are rethrown
     const sentinel = new RangeError('getter-boom');
     const input = { expectedRevision: 1, reviewer: 'a' };
     Object.defineProperty(input, 'nodeId', { enumerable: true, get() { throw sentinel; } });
-    const outcome = caught(() => api.execute('memory.promote', input));
+    const outcome = caught(() => runCommand(api, 'memory.promote', input));
     assert.equal(outcome.threw, true); assert.equal(outcome.error, sentinel);
   }
   // a throwing gate (isEnabled) propagates unchanged, not wrapped and not turned into COMMAND_FEATURE_DISABLED
@@ -737,7 +747,7 @@ test('arbitrary thrown values from packs, hub, getters and the gate are rethrown
     hub.isEnabled = () => { throw sentinel; };
     const spies = makeSpies();
     const api = new CommandApi({ memoryPack: spies.memoryPack, experiencePack: spies.experiencePack, skillPack: spies.skillPack, rulePack: spies.rulePack, switches: hub });
-    const outcome = caught(() => api.execute('memory.promote', validInput(EXPECTED_ACTIONS[0])));
+    const outcome = caught(() => runCommand(api, 'memory.promote', validInput(EXPECTED_ACTIONS[0])));
     assert.equal(outcome.threw, true); assert.equal(outcome.error, sentinel); assert.equal(spies.calls.length, 0);
   }
 
@@ -748,11 +758,11 @@ test('arbitrary thrown values from packs, hub, getters and the gate are rethrown
     hub.get = () => { throw sentinel; };
     const spies = makeSpies();
     const api = new CommandApi({ memoryPack: spies.memoryPack, experiencePack: spies.experiencePack, skillPack: spies.skillPack, rulePack: spies.rulePack, switches: hub });
-    const outcome = caught(() => api.execute('memory.promote', validInput(EXPECTED_ACTIONS[0])));
+    const outcome = caught(() => runCommand(api, 'memory.promote', validInput(EXPECTED_ACTIONS[0])));
     assert.equal(outcome.threw, true); assert.equal(outcome.error, sentinel); assert.equal(spies.calls.length, 0, 'hub.get outage never reaches a domain pack');
     const codeLess = new Error('code-less hub failure');
     hub.get = () => { throw codeLess; };
-    const outcome2 = caught(() => api.execute('memory.promote', validInput(EXPECTED_ACTIONS[0])));
+    const outcome2 = caught(() => runCommand(api, 'memory.promote', validInput(EXPECTED_ACTIONS[0])));
     assert.equal(outcome2.error, codeLess); assert.equal(spies.calls.length, 0);
   }
   {
@@ -762,7 +772,7 @@ test('arbitrary thrown values from packs, hub, getters and the gate are rethrown
     hub.get = () => { throw unknown(); };
     const spies = makeSpies();
     const api = new CommandApi({ memoryPack: spies.memoryPack, experiencePack: spies.experiencePack, skillPack: spies.skillPack, rulePack: spies.rulePack, switches: hub });
-    const result = api.execute('memory.promote', validInput(EXPECTED_ACTIONS[0]));
+    const result = runCommand(api, 'memory.promote', validInput(EXPECTED_ACTIONS[0]));
     assert.equal(result, spies.calls.at(-1).result); assert.equal(spies.calls.length, 1);
   }
 
@@ -803,7 +813,7 @@ test('arbitrary thrown values from packs, hub, getters and the gate are rethrown
   const fakeCtx = { memoryPack: spies.memoryPack, experiencePack: spies.experiencePack, skillPack: spies.skillPack, rulePack: spies.rulePack, featureSwitches: hub, provide(name, value) { provided.push([name, value]); } };
   commandApiPlugin.apply(fakeCtx);
   assert.equal(provided.length, 1); assert.equal(provided[0][0], 'commandApi'); assert.ok(provided[0][1] instanceof CommandApi);
-  assert.equal(provided[0][1].execute('memory.retire', { nodeId: 'n', expectedRevision: 1 }), spies.calls.at(-1).result);
+  assert.equal(runCommand(provided[0][1], 'memory.retire', { nodeId: 'n', expectedRevision: 1 }), spies.calls.at(-1).result);
   assert.throws(() => commandApiPlugin.apply({ experiencePack: spies.experiencePack, skillPack: spies.skillPack, rulePack: spies.rulePack, featureSwitches: hub, provide() {} }), (e) => e instanceof CommandApiError && e.code === 'COMMAND_INVALID');
   // the real kernel mount exposes the same service instance
   const b = await boot(t);
@@ -817,7 +827,7 @@ test('no extra command audit: a successful command writes exactly the same rows 
   const m1 = b.memory.capture({ text: 'via command' });
   const m2 = b.memory.capture({ text: 'via direct pack' });
   const before = tableCounts(b.store);
-  b.command.execute('memory.promote', { nodeId: m1.id, expectedRevision: 1, reviewer: 'ui' });
+  runCommand(b.command, 'memory.promote', { nodeId: m1.id, expectedRevision: 1, reviewer: 'ui' });
   const mid = tableCounts(b.store);
   b.memory.promote({ nodeId: m2.id, expectedRevision: 1, reviewer: 'direct' });
   const after = tableCounts(b.store);
@@ -828,7 +838,7 @@ test('no extra command audit: a successful command writes exactly the same rows 
   // blocked commands write nothing at all
   const beforeBlocked = tableCounts(b.store);
   b.switches.setEnabled('ui.inbox', false);
-  for (const attempt of [() => b.command.execute('memory.promote', { nodeId: m1.id, expectedRevision: 2, reviewer: 'x' }), () => b.command.execute('memory.retire', {}), () => b.command.execute('unknown.action', {})]) {
+  for (const attempt of [() => runCommand(b.command, 'memory.promote', { nodeId: m1.id, expectedRevision: 2, reviewer: 'x' }), () => runCommand(b.command, 'memory.retire', {}), () => runCommand(b.command, 'unknown.action', {})]) {
     assert.throws(attempt, (error) => error instanceof CommandApiError);
   }
   assert.deepEqual(tableCounts(b.store), beforeBlocked, 'blocked/invalid commands wrote no rows');

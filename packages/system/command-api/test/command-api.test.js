@@ -17,6 +17,7 @@ import { skillPackPlugin } from '../../../packs/skill/src/index.js';
 import { rulePackPlugin } from '../../../packs/rule/src/index.js';
 import { registerUiDefinition } from '../../../ui/ui-shell/src/index.js';
 import { commandApiPlugin, COMMAND_API_SERVICE, CommandApiError, CommandApi } from '../src/index.js';
+import { ruleConfirmationDigest } from 'engram-contracts';
 
 async function boot(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'engram-k7c-command-'));
@@ -55,14 +56,16 @@ test('M7 rule review commands delegate to the real Rule Pack: activation needs a
   const b = await boot(t);
   const draft = b.rule.capture({ title: '回答格式', text: '用户明确要求：所有回答先给结论。' });
   assert.equal(draft.state, 'draft');
+  const digest = ruleConfirmationDigest({ typeId: draft.typeId, schemaVersion: draft.schemaVersion, data: draft.data });
   assert.throws(() => b.command.execute('rule.activate', { nodeId: draft.id, expectedRevision: draft.revision }), cErr('COMMAND_INVALID'));
-  assert.throws(() => b.command.execute('rule.activate', { nodeId: draft.id, expectedRevision: draft.revision, reviewer: '   ' }), (error) => !(error instanceof CommandApiError) && error.code === 'RULE_REVIEW_REQUIRED');
+  assert.throws(() => b.command.execute('rule.activate', { nodeId: draft.id, expectedRevision: draft.revision, reviewer: '   ', confirmationDigest: digest }, { actor: 'ui:inbox' }), (error) => !(error instanceof CommandApiError) && error.code === 'RULE_REVIEW_REQUIRED');
   assert.equal(b.rule.get(draft.id).state, 'draft');
-  const active = b.command.execute('rule.activate', { nodeId: draft.id, expectedRevision: draft.revision, reviewer: 'alice', note: 'policy approved' });
+  const active = b.command.execute('rule.activate', { nodeId: draft.id, expectedRevision: draft.revision, reviewer: 'alice', note: 'policy approved', confirmationDigest: digest }, { actor: 'ui:inbox', reason: 'ui:rule.activate' });
   assert.equal(active.state, 'active');
   assert.equal(b.rule.get(draft.id).state, 'active');
   assert.equal(b.governance.listReviews({ nodeId: draft.id })[0].reviewer, 'alice');
   assert.equal(b.governance.listReviews({ nodeId: draft.id })[0].decision, 'approve');
+  assert.equal(JSON.parse(b.governance.listReviews({ nodeId: draft.id })[0].note).confirmedVia, 'ui:inbox');
   const second = b.rule.capture({ title: '临时规则', text: '用户明确要求：不要在回复中使用表情符号。' });
   const retired = b.command.execute('rule.retire', { nodeId: second.id, expectedRevision: second.revision, reason: 'ui-retire-rule' });
   assert.equal(retired.state, 'retired');

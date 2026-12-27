@@ -1,7 +1,8 @@
 // Real-kernel integration through auto-production → graph-organize → write-gate:
-// generic prefix type resolution, rule-gate-v1 decisions, supersede/correct, forget and claim idempotence.
+// generic prefix type resolution, rule-gate-v2 advisory-draft decisions, no auto supersede/retire and claim idempotence.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { ruleConfirmationDigest } from 'engram-contracts';
 import { RULE_TYPE_ID, RULE_SCHEMA_VERSION, RULE_CLAIM_EVIDENCE, RULE_CLAIM_EXTRACTOR_ID, claimRuleCandidates } from '../src/index.js';
 import { bootRule } from './helpers.js';
 import { S1_REVIEW_ORACLE_FIXTURES } from './s1-review-oracle-fixtures.js';
@@ -37,7 +38,7 @@ function seedCandidate(store, seqState, overrides = {}) {
   return { candidateId, eventId, seq, operation, data, canonicalKey };
 }
 
-test('real pipeline resolves kind=rule to rule.directive and rule-gate-v1 activates explicit claims while weak or invalid claims fail closed', async (t) => {
+test('real pipeline resolves kind=rule to rule.directive and rule-gate-v2 leaves explicit claims as advisory drafts while weak or invalid claims fail closed', async (t) => {
   const b = await bootRule(t, { pipeline: true });
   const seq = { value: 0 };
   const strong = seedCandidate(b.store, seq, {
@@ -66,12 +67,15 @@ test('real pipeline resolves kind=rule to rule.directive and rule-gate-v1 activa
   const report = b.organizer.organize({ limit: 10 });
   assert.equal(report.status, 'ok');
   assert.equal(report.processed, 7);
-  assert.equal(report.active, 1);
+  assert.equal(report.active, 0);
+  assert.equal(report.draft, 1);
   assert.equal(report.dormant, 5);
   assert.equal(report.rejected, 1);
   assert.equal(report.failed, 0);
   assert.equal(report.pending, 0);
-  assert.equal(report.results.find((r) => r.candidateId === strong.candidateId).status, 'active');
+  const strongResult = report.results.find((r) => r.candidateId === strong.candidateId);
+  assert.equal(strongResult.status, 'draft');
+  assert.equal(strongResult.decision, 'draft');
   for (const weakCase of weakOnes) {
     assert.equal(report.results.find((r) => r.candidateId === weakCase.candidateId).status, 'dormant', weakCase.candidateId);
   }
@@ -85,7 +89,7 @@ test('real pipeline resolves kind=rule to rule.directive and rule-gate-v1 activa
   assert.equal(strongNode.typeId, RULE_TYPE_ID);
   assert.equal(weakNode.typeId, RULE_TYPE_ID);
   assert.equal(strongNode.schemaVersion, RULE_SCHEMA_VERSION);
-  assert.equal(strongNode.state, 'active');
+  assert.equal(strongNode.state, 'draft', 'an L1 rule is a non-recallable advisory draft');
   assert.equal(weakNode.state, 'draft', 'a dormant rule is a non-recallable draft because rule.directive has no dormant state');
   for (const weakCase of weakExtras) {
     const extraNode = b.graph.getNode(nodeIdOf(weakCase.candidateId));
@@ -93,26 +97,27 @@ test('real pipeline resolves kind=rule to rule.directive and rule-gate-v1 activa
     assert.equal(extraNode.state, 'draft', weakCase.candidateId);
     assert.equal(b.pack.get(extraNode.id).state, 'draft', weakCase.candidateId);
   }
-  assert.equal(b.pack.get(strongNode.id).state, 'active');
+  assert.equal(b.pack.get(strongNode.id).state, 'draft');
   assert.equal(b.pack.get(weakNode.id).state, 'draft');
-  assert.deepEqual(b.pack.list({ state: 'active' }).map((n) => n.id), [strongNode.id]);
-  assert.deepEqual(b.pack.list({ state: 'draft' }).map((n) => n.id).sort(), weakOnes.map((r) => nodeIdOf(r.candidateId)).sort());
+  assert.deepEqual(b.pack.list({ state: 'active' }), []);
+  assert.deepEqual(b.pack.list({ state: 'draft' }).map((n) => n.id).sort(), [strongNode.id, ...weakOnes.map((r) => nodeIdOf(r.candidateId))].sort());
   assert.equal(b.graph.listNodes({ typeId: 'memory.fact' }).length, 0);
 
   const strongReview = b.governance.listReviews({ nodeId: strongNode.id });
   const weakReview = b.governance.listReviews({ nodeId: weakNode.id });
-  assert.equal(strongReview[0].decision, 'approve');
+  assert.equal(strongReview[0].decision, 'defer');
   assert.equal(weakReview[0].decision, 'defer');
   assert.match(strongReview[0].reviewer, /^auto-governor:/u);
+  assert.equal(strongReview.some((item) => item.decision === 'approve'), false, 'no automatic rule approval');
   assert.deepEqual(strongNode.data, strong.data);
   const strongLedger = b.store.get('SELECT status, decision, is_fact FROM engram_graph_organize_items WHERE candidate_id = ?', strong.candidateId);
   const weakLedger = b.store.get('SELECT status, decision, is_fact FROM engram_graph_organize_items WHERE candidate_id = ?', weak.candidateId);
-  assert.deepEqual({ ...strongLedger }, { status: 'active', decision: 'active', is_fact: 1 });
+  assert.deepEqual({ ...strongLedger }, { status: 'draft', decision: 'draft', is_fact: 1 });
   assert.deepEqual({ ...weakLedger }, { status: 'dormant', decision: 'dormant', is_fact: 1 });
   assert.equal(b.organizer.status().pending, 0);
 });
 
-test('real pipeline correct supersedes the old active rule via four-state transition and forget retires only the live replacement', async (t) => {
+test('real pipeline correct and forget stay advisory drafts; only a confirmed manual activation makes the original active and forget never retires it', async (t) => {
   const b = await bootRule(t, { pipeline: true });
   const seq = { value: 0 };
   const canonicalKey = 'rule:format:verbosity';
@@ -121,43 +126,62 @@ test('real pipeline correct supersedes the old active rule via four-state transi
     data: { title: '回答详细度', text: '用户明确要求：所有回答先给详细推理。', scope: 'project', environment: 'production' },
   });
   const first = b.organizer.organizeCandidate(original.candidateId);
-  assert.equal(first.status, 'active');
+  assert.equal(first.status, 'draft');
   const oldId = nodeIdOf(original.candidateId);
-  const oldActive = b.pack.get(oldId);
+  const oldDraft = b.pack.get(oldId);
+  assert.equal(oldDraft.state, 'draft');
+  const oldActive = b.pack.activate({
+    nodeId: oldId, expectedRevision: oldDraft.revision, reviewer: 'alice',
+    confirmationDigest: ruleConfirmationDigest({ typeId: oldDraft.typeId, schemaVersion: oldDraft.schemaVersion, data: oldDraft.data }),
+    actor: 'ui:inbox',
+  });
   assert.equal(oldActive.state, 'active');
+  assert.equal(b.pack.list({ state: 'active' }).map((n) => n.id).join(), oldId);
 
   const correction = seedCandidate(b.store, seq, {
     candidateId: 'rules-corrected', canonicalKey, operation: 'correct', independenceKey: 'user:rule-corrected',
     data: { title: '回答详细度', text: '用户明确要求：所有回答先给结论。', scope: 'project', environment: 'production' },
   });
   const corrected = b.organizer.organizeCandidate(correction.candidateId);
-  assert.equal(corrected.status, 'active');
+  assert.equal(corrected.status, 'draft');
+  assert.equal(corrected.decision, 'draft');
   const newId = nodeIdOf(correction.candidateId);
-  assert.deepEqual(corrected.supersedes, [oldId]);
+  assert.deepEqual(corrected.supersedes, []);
   assert.equal(corrected.nodeId, newId);
   const oldNode = b.graph.getNode(oldId);
   const replacement = b.graph.getNode(newId);
-  assert.equal(oldNode.state, 'superseded', 'active→superseded must be reachable or graph-organize correct fails');
-  assert.equal(replacement.state, 'active');
+  assert.equal(oldNode.state, 'active', 'an automatic correct must not supersede the active rule');
+  assert.equal(oldNode.revision, oldActive.revision);
+  assert.equal(replacement.state, 'draft');
   assert.equal(replacement.typeId, RULE_TYPE_ID);
   assert.equal(replacement.data.text, correction.data.text);
-  assert.deepEqual(b.graph.listEdges({ fromId: oldId, relation: 'superseded-by' }).map((edge) => edge.toId), [newId]);
-  assert.deepEqual(b.pack.list({ state: 'active' }).map((n) => n.id), [newId]);
-  assert.deepEqual(b.pack.list({ state: 'superseded' }).map((n) => n.id), [oldId]);
-  assert.throws(() => b.pack.retire({ nodeId: oldId, expectedRevision: oldNode.revision }), (error) => error.code === 'RULE_STATE_INVALID');
+  assert.deepEqual(b.graph.listEdges({ fromId: oldId, relation: 'superseded-by' }), []);
+  assert.deepEqual(b.pack.list({ state: 'active' }).map((n) => n.id), [oldId]);
+  assert.deepEqual(b.pack.list({ state: 'superseded' }), []);
 
   const forget = seedCandidate(b.store, seq, {
     candidateId: 'rules-forget', canonicalKey, operation: 'forget', independenceKey: 'user:rule-forget',
     data: { title: '回答详细度', text: '不再生效', scope: 'project', environment: 'production' },
   });
   const forgotten = b.organizer.organizeCandidate(forget.candidateId);
-  assert.equal(forgotten.status, 'retired');
-  assert.deepEqual(forgotten.retiredNodeIds, [newId], 'terminal superseded node is not a forget target');
-  assert.equal(b.graph.getNode(newId).state, 'retired');
-  assert.equal(b.graph.getNode(oldId).state, 'superseded', 'the historical superseded revision is never re-typed or resurrected');
-  assert.equal(b.pack.list({ state: 'active' }).length, 0);
-  assert.deepEqual(b.pack.list().map((n) => n.id).sort(), [oldId, newId].sort());
-  assert.equal(b.graph.listEdges({ fromId: oldId, relation: 'superseded-by' }).length, 1, 'supersede evidence remains on the retired household');
+  assert.equal(forgotten.status, 'draft');
+  assert.equal(forgotten.decision, 'draft');
+  assert.deepEqual(forgotten.retiredNodeIds, [], 'an automatic forget must not retire any live rule');
+  assert.equal(forgotten.nodeId, null);
+  assert.equal(b.graph.getNode(oldId).state, 'active');
+  assert.equal(b.graph.getNode(newId).state, 'draft');
+  assert.deepEqual(b.pack.list({ state: 'active' }).map((n) => n.id), [oldId]);
+  const forgetLedger = b.store.get('SELECT status, decision, node_id, is_fact, result_json FROM engram_graph_organize_items WHERE candidate_id = ?', forget.candidateId);
+  assert.deepEqual({ status: forgetLedger.status, decision: forgetLedger.decision, nodeId: forgetLedger.node_id, isFact: forgetLedger.is_fact }, { status: 'draft', decision: 'draft', nodeId: null, isFact: 0 });
+  assert.deepEqual(JSON.parse(forgetLedger.result_json).retiredNodeIds, []);
+  assert.equal(b.governance.listReviews().filter((r) => String(r.reviewer).startsWith('auto-governor:') && r.decision === 'approve').length, 0, 'no automatic approve');
+
+  // The legitimate lifecycle remains reachable only through the confirmed/manual surface.
+  const retired = b.pack.retire({ nodeId: oldId, expectedRevision: oldActive.revision, reason: 'obsolete by user decision' });
+  assert.equal(retired.state, 'retired');
+  const replacementNow = b.graph.getNode(newId);
+  const retiredReplacement = b.pack.retire({ nodeId: newId, expectedRevision: replacementNow.revision, reason: 'obsolete by user decision' });
+  assert.equal(retiredReplacement.state, 'retired');
   const noop = seedCandidate(b.store, seq, {
     candidateId: 'rules-forget-again', canonicalKey, operation: 'forget', independenceKey: 'user:rule-forget-again',
     data: { title: '回答详细度', text: '不再生效', scope: 'project', environment: 'production' },
@@ -197,13 +221,14 @@ test('claimed committed fact candidates dedupe by canonicalKey on the real pipel
     independenceKey: claimB[0].independenceKey, extractor: claimB[0].extractor, policyVersion: claimB[0].policyVersion,
   });
   const admitted = b.organizer.organizeCandidate(first.candidateId);
-  assert.equal(admitted.status, 'active');
+  assert.equal(admitted.status, 'draft');
+  assert.equal(admitted.decision, 'draft');
   const ruleId = nodeIdOf(first.candidateId);
-  assert.equal(b.pack.get(ruleId).state, 'active');
+  assert.equal(b.pack.get(ruleId).state, 'draft');
   assert.deepEqual(b.pack.get(ruleId).data, { text: claimA[0].data.text, title: claimA[0].data.title });
   const replay = b.organizer.organizeCandidate(first.candidateId);
   assert.equal(replay.alreadyOrganized, true);
-  assert.equal(replay.status, 'active');
+  assert.equal(replay.status, 'draft');
   assert.equal(replay.nodeId, ruleId);
   assert.equal(b.graph.listNodes({ typeId: RULE_TYPE_ID }).length, 1, 'repeating the same claim never creates a second rule household');
 
@@ -218,9 +243,9 @@ test('claimed committed fact candidates dedupe by canonicalKey on the real pipel
 });
 
 // M7 S1 review fix-2: the reviewer previously observed 14 extended variants leaking through
-// auto-production → graph-organize → rule-gate → GAM. This pins all 43 persisted texts at
-// that real layer: 14 active nodes and 29 dormant candidates whose draft nodes never activate.
-test('S1 reviewer oracle fix-2: real organize pipeline activates exactly the 14 positives and keeps all 29 negatives dormant as draft nodes', async (t) => {
+// auto-production → graph-organize → rule-gate → GAM. After A3 that real layer pins all 43
+// persisted texts as draft nodes: 14 advisory draft verdicts plus 29 dormant verdicts.
+test('S1 reviewer oracle fix-2: real organize pipeline leaves the 14 positives as advisory drafts and keeps all 29 negatives dormant as draft nodes', async (t) => {
   const b = await bootRule(t, { pipeline: true });
   const seq = { value: 0 };
   const seeded = new Map();
@@ -241,26 +266,29 @@ test('S1 reviewer oracle fix-2: real organize pipeline activates exactly the 14 
   assert.equal(report.failed, 0);
   assert.equal(report.pending, 0);
   assert.equal(report.rejected, 0);
-  assert.equal(report.active, 14);
+  assert.equal(report.active, 0);
+  assert.equal(report.draft, 14);
   assert.equal(report.dormant, 29);
   assert.equal(report.results.length, 43);
-  const activeIds = [];
+  const draftDecisionIds = [];
   for (const [candidateId, fixture] of seeded) {
     const result = report.results.find((entry) => entry.candidateId === candidateId);
     assert.ok(result, fixture.id + ' must be processed');
-    assert.equal(result.status, fixture.expected === 'active' ? 'active' : 'dormant', fixture.id + ' organize status');
+    assert.equal(result.status, fixture.expected === 'active' ? 'draft' : 'dormant', fixture.id + ' organize status');
     const node = b.graph.getNode(nodeIdOf(candidateId));
     assert.ok(node, fixture.id + ' must have a persisted rule node');
     assert.equal(node.typeId, RULE_TYPE_ID, fixture.id);
     assert.equal(node.schemaVersion, RULE_SCHEMA_VERSION, fixture.id);
-    assert.equal(node.state, fixture.expected === 'active' ? 'active' : 'draft', fixture.id + ' GAM state');
-    assert.equal(b.pack.get(node.id).state, fixture.expected === 'active' ? 'active' : 'draft', fixture.id + ' RulePack state');
+    assert.equal(node.state, 'draft', fixture.id + ' GAM state');
+    assert.equal(b.pack.get(node.id).state, 'draft', fixture.id + ' RulePack state');
     assert.deepEqual(node.data, { title: 'S1 oracle ' + fixture.id, text: fixture.text }, fixture.id + ' data');
-    if (fixture.expected === 'active') activeIds.push(node.id);
+    if (fixture.expected === 'active') draftDecisionIds.push(node.id);
   }
-  assert.equal(activeIds.length, 14);
-  assert.deepEqual([...b.pack.list({ state: 'active' }).map((node) => node.id)].sort(), activeIds.sort());
-  assert.equal(b.pack.list({ state: 'draft' }).length, 29);
+  assert.equal(draftDecisionIds.length, 14);
+  assert.deepEqual(b.pack.list({ state: 'active' }), []);
+  const allDraftIds = b.pack.list({ state: 'draft' }).map((node) => node.id);
+  assert.equal(allDraftIds.length, 43);
+  for (const id of draftDecisionIds) assert.ok(allDraftIds.includes(id), id + ' stays a draft');
   assert.equal(b.pack.list({ state: 'superseded' }).length, 0);
   assert.equal(b.pack.list({ state: 'retired' }).length, 0);
   assert.equal(b.graph.listNodes({ typeId: RULE_TYPE_ID }).length, 43);
@@ -271,8 +299,8 @@ test('S1 reviewer oracle fix-2: real organize pipeline activates exactly the 14 
 // M7 S1 fix-3 four-layer evidence for the 49-row matrix. Pure classifier/candidates are
 // asserted in claim-extractor.test.js and direct gate in rule-gate.test.js; this test seeds
 // the real organizer with the extractor's data (including data.conditional=true for L2) and
-// also with raw residual negatives, then verifies only the 9 L1 positives become active.
-test('S1 reviewer fix-3: real organize persists exactly 9 active rules; 11 conditional candidates and 29 weak candidates remain non-active drafts', async (t) => {
+// also with raw residual negatives, then verifies the 9 L1 positives are only advisory drafts.
+test('S1 reviewer fix-3: real organize persists zero active rules; 9 L1 draft verdicts, 11 conditional candidates and 29 weak candidates all remain non-active drafts', async (t) => {
   const b = await bootRule(t, { pipeline: true });
   const seq = { value: 0 };
   const seeded = new Map();
@@ -316,24 +344,25 @@ test('S1 reviewer fix-3: real organize persists exactly 9 active rules; 11 condi
   assert.equal(report.failed, 0);
   assert.equal(report.pending, 0);
   assert.equal(report.rejected, 0);
-  assert.equal(report.active, 9);
+  assert.equal(report.active, 0);
+  assert.equal(report.draft, 9);
   assert.equal(report.dormant, 40);
   assert.equal(report.results.length, 49);
-  const activeIds = [];
+  const draftDecisionIds = [];
   const conditionalDraftIds = [];
   const weakDraftIds = [];
   for (const [candidateId, { fixture, data }] of seeded) {
     const result = report.results.find((entry) => entry.candidateId === candidateId);
     assert.ok(result, fixture.id + ' must be processed');
-    const shouldBeActive = fixture.expected === 'active';
-    assert.equal(result.status, shouldBeActive ? 'active' : 'dormant', fixture.id + ' organize status');
-    assert.equal(result.decision, shouldBeActive ? 'active' : 'dormant', fixture.id + ' gate decision');
+    const isDraftAdvisory = fixture.expected === 'active';
+    assert.equal(result.status, isDraftAdvisory ? 'draft' : 'dormant', fixture.id + ' organize status');
+    assert.equal(result.decision, isDraftAdvisory ? 'draft' : 'dormant', fixture.id + ' gate decision');
     const node = b.graph.getNode(nodeIdOf(candidateId));
     assert.ok(node, fixture.id + ' must have a persisted rule node');
     assert.equal(node.typeId, RULE_TYPE_ID, fixture.id);
     assert.equal(node.schemaVersion, RULE_SCHEMA_VERSION, fixture.id);
-    assert.equal(node.state, shouldBeActive ? 'active' : 'draft', fixture.id + ' GAM state');
-    assert.equal(b.pack.get(node.id).state, shouldBeActive ? 'active' : 'draft', fixture.id + ' RulePack state');
+    assert.equal(node.state, 'draft', fixture.id + ' GAM state');
+    assert.equal(b.pack.get(node.id).state, 'draft', fixture.id + ' RulePack state');
     assert.deepEqual(node.data, data, fixture.id + ' persisted data equals extractor output');
     if (fixture.expected === 'conditional-dormant') {
       assert.equal(result.threshold.reason, 'conditional-review', fixture.id + ' organizer records the conditional review reason');
@@ -342,18 +371,18 @@ test('S1 reviewer fix-3: real organize persists exactly 9 active rules; 11 condi
       conditionalDraftIds.push(node.id);
     } else if (fixture.expected === 'active') {
       assert.equal(Object.hasOwn(node.data, 'conditional'), false, fixture.id + ' L1 durable data is unconditional');
-      activeIds.push(node.id);
+      draftDecisionIds.push(node.id);
     } else {
       assert.equal(Object.hasOwn(node.data, 'conditional'), false, fixture.id + ' residual negative has no conditional flag');
       weakDraftIds.push(node.id);
     }
   }
-  assert.equal(activeIds.length, 9);
+  assert.equal(draftDecisionIds.length, 9);
   assert.equal(conditionalDraftIds.length, 11);
   assert.equal(weakDraftIds.length, 29);
-  assert.deepEqual([...b.pack.list({ state: 'active' }).map((node) => node.id)].sort(), activeIds.sort());
+  assert.deepEqual(b.pack.list({ state: 'active' }), []);
   const drafts = b.pack.list({ state: 'draft' }).map((node) => node.id).sort();
-  assert.deepEqual(drafts, [...conditionalDraftIds, ...weakDraftIds].sort());
+  assert.deepEqual(drafts, [...draftDecisionIds, ...conditionalDraftIds, ...weakDraftIds].sort());
   assert.equal(b.graph.listNodes({ typeId: RULE_TYPE_ID }).length, 49);
   assert.equal(b.pack.list({ state: 'superseded' }).length, 0);
   assert.equal(b.pack.list({ state: 'retired' }).length, 0);
