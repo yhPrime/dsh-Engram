@@ -1582,3 +1582,177 @@ test('M7 star legend lists the rule label with its recognizable glyph alongside 
   assert.equal(text.includes('#fbbf24'), false, 'rule legend introduces no separate layer-color design');
   assert.equal(text.includes('✦'), false);
 });
+
+test('m8-P1 controls renders Chinese two/three-level collapsible switch groups with counts and unchanged rows', () => {
+  const mk = (id, title, group, extra = {}) => ({ id, title, owner: 'owner', default: true, enabled: true, override: null, dependsOn: [], effect: { frontend: 'controls.' + id, backend: id + '.enabled' }, group, ...extra });
+  const switches = [
+    mk('memory.pack', '记忆包', '知识处理/记忆'),
+    mk('memory.capture', '记忆采集', '知识处理/记忆'),
+    mk('skill.pack', '技能包', '知识处理/技能'),
+    mk('skill.external.overlay', '外部技能覆盖层', '知识处理/技能/外部技能'),
+    mk('skill.external.fork', '派生外部技能', '知识处理/技能/外部技能', { override: false, enabled: false }),
+    mk('capture.tool-call', '采集：工具调用', '采集/工具采集/调用'),
+    mk('capture.tool-result', '采集：工具结果', '采集/工具采集/结果'),
+    mk('ui.shell', '界面外壳', '界面与星图/界面外壳'),
+  ];
+  const view = { enabled: true, view: 'controls', data: { generatedAt: 'x', enabled: 7, disabled: 1, switches } };
+  const harness = uiHarness('controls', view, {}, 'zh');
+  const host = harness.renderPage().find((n) => n.type && n.type.name === 'ControlsPanel'); assert.ok(host);
+  let tree = harness.renderChild(host);
+  const group = (path) => tree.find((n) => n.props && n.props['data-engram-switch-group'] === path);
+  const textOf = (node) => typeof node === 'string' || typeof node === 'number' ? String(node) : Array.isArray(node) ? node.map(textOf).join('') : node && node.children ? textOf(node.children) : '';
+  const summaryText = (node) => textOf(node.children.find((c) => c && c.type === 'summary'));
+  assert.equal(group('知识处理').type, 'details');
+  assert.equal(group('知识处理').props.open, true);
+  assert.equal(group('知识处理').props['aria-expanded'], 'true');
+  assert.equal(group('知识处理').props['data-engram-switch-group-depth'], '1');
+  assert.equal(summaryText(group('知识处理')), '知识处理5');
+  assert.equal(summaryText(group('知识处理/记忆')), '记忆2');
+  assert.equal(summaryText(group('知识处理/技能')), '技能3');
+  assert.equal(summaryText(group('知识处理/技能/外部技能')), '外部技能2');
+  assert.equal(group('知识处理/技能').props['data-engram-switch-group-depth'], '2');
+  assert.equal(group('知识处理/技能/外部技能').props['data-engram-switch-group-depth'], '3');
+  assert.equal(summaryText(group('采集')), '采集2');
+  assert.equal(summaryText(group('采集/工具采集')), '工具采集2');
+  assert.equal(summaryText(group('采集/工具采集/调用')), '调用1');
+  assert.equal(summaryText(group('采集/工具采集/结果')), '结果1');
+  assert.equal(summaryText(group('界面与星图')), '界面与星图1');
+  const row = tree.find((n) => n.props && n.props['data-engram-switch'] === 'skill.external.overlay'); assert.ok(row);
+  assert.equal(row.props.className, 'wb-control-row');
+  assert.equal(row.props['data-engram-switch-state'], 'active');
+  assert.ok(JSON.stringify(row).includes('外部技能覆盖层'), 'row title is the Chinese switch title');
+  const toggle = walk(row).find((n) => n.props && n.props['data-engram-command'] === 'controls.setEnabled:skill.external.overlay'); assert.ok(toggle);
+  assert.equal(toggle.props.role, 'switch');
+  assert.equal(toggle.props['aria-label'], '切换开关 外部技能覆盖层', 'aria-label reuses the same title everywhere');
+  const fork = tree.find((n) => n.props && n.props['data-engram-switch'] === 'skill.external.fork'); assert.ok(fork);
+  assert.ok(walk(fork).some((n) => n.props && n.props['data-engram-command'] === 'controls.clearOverride:skill.external.fork'));
+  group('知识处理/技能/外部技能').props.onToggle({ currentTarget: { open: false } });
+  tree = harness.renderChild(host);
+  assert.equal(group('知识处理/技能/外部技能').props.open, false);
+  assert.equal(group('知识处理/技能/外部技能').props['aria-expanded'], 'false');
+  assert.equal(tree.some((n) => n.props && n.props['data-engram-switch'] === 'skill.external.overlay'), false, 'collapsed group hides its rows');
+  assert.equal(summaryText(group('知识处理/技能/外部技能')), '外部技能2', 'a collapsed group still shows its count');
+  group('知识处理/技能/外部技能').props.onToggle({ currentTarget: { open: true } });
+  tree = harness.renderChild(host);
+  assert.equal(group('知识处理/技能/外部技能').props.open, true);
+  assert.equal(group('知识处理/技能/外部技能').props['aria-expanded'], 'true');
+  assert.ok(tree.some((n) => n.props && n.props['data-engram-switch'] === 'skill.external.overlay'));
+  tree.find((n) => n.props && n.props['data-engram-controls-search'] !== undefined).props.onChange({ target: { value: '记忆包' } });
+  tree = harness.renderChild(host);
+  assert.ok(group('知识处理/记忆')); assert.ok(group('知识处理'));
+  assert.equal(summaryText(group('知识处理')), '知识处理1');
+  assert.equal(group('知识处理/技能'), undefined, 'empty groups disappear after searching');
+  assert.equal(group('采集'), undefined);
+  assert.equal(group('界面与星图'), undefined);
+  assert.ok(tree.some((n) => n.props && n.props['data-engram-switch'] === 'memory.pack'));
+  assert.equal(tree.some((n) => n.props && n.props['data-engram-switch'] === 'ui.shell'), false);
+  tree.find((n) => n.props && n.props['data-engram-controls-search'] !== undefined).props.onChange({ target: { value: '' } });
+  tree = harness.renderChild(host);
+  assert.ok(group('采集'));
+  tree.find((n) => n.props && n.props['data-engram-controls-filter'] === 'off').props.onClick();
+  tree = harness.renderChild(host);
+  assert.equal(group('知识处理/记忆'), undefined, 'groups with no filtered switch disappear');
+  assert.equal(group('采集'), undefined);
+  assert.equal(group('界面与星图'), undefined);
+  assert.equal(summaryText(group('知识处理')), '知识处理1');
+  assert.equal(summaryText(group('知识处理/技能/外部技能')), '外部技能1');
+  assert.ok(tree.some((n) => n.props && n.props['data-engram-switch'] === 'skill.external.fork'));
+  assert.equal(tree.some((n) => n.props && n.props['data-engram-switch'] === 'skill.external.overlay'), false);
+});
+
+test('m8-P1 controls falls back to the localized other group for missing or malformed switch groups', () => {
+  const switches = [
+    { id: 'legacy.one', title: '旧开关', owner: 'legacy', default: true, enabled: true, override: null, dependsOn: [], effect: { frontend: 'controls.legacy.one', backend: 'legacy.one.enabled' } },
+    { id: 'legacy.two', title: '旧开关二', owner: 'legacy', group: 42, default: true, enabled: false, override: null, dependsOn: [], effect: { frontend: 'controls.legacy.two', backend: 'legacy.two.enabled' } },
+    { id: 'legacy.three', title: '旧开关三', owner: 'legacy', group: ' / ', default: true, enabled: true, override: null, dependsOn: [], effect: { frontend: 'controls.legacy.three', backend: 'legacy.three.enabled' } },
+    { id: 'grouped.four', title: '记忆包', owner: 'memory-pack', group: '知识处理/记忆', default: true, enabled: true, override: null, dependsOn: [], effect: { frontend: 'controls.grouped.four', backend: 'grouped.four.enabled' } },
+  ];
+  const view = { enabled: true, view: 'controls', data: { generatedAt: 'x', enabled: 3, disabled: 1, switches } };
+  for (const [locale, label] of [['zh', '其他'], ['en', 'Other']]) {
+    const harness = uiHarness('controls', view, {}, locale);
+    const host = harness.renderPage().find((n) => n.type && n.type.name === 'ControlsPanel'); assert.ok(host);
+    const tree = harness.renderChild(host);
+    const other = tree.find((n) => n.props && n.props['data-engram-switch-group'] === label); assert.ok(other, locale + ' fallback group ' + label);
+    assert.equal(other.type, 'details');
+    assert.equal(other.props['data-engram-switch-group-depth'], '1');
+    assert.equal(other.props['aria-expanded'], 'true');
+    const summary = other.children.find((c) => c && c.type === 'summary'); assert.ok(summary);
+    assert.equal(summary.children[0].children.join(''), label);
+    assert.equal(summary.children[1].children.join(''), '3');
+    const rowIds = tree.filter((n) => n.props && n.props['data-engram-switch']).map((n) => n.props['data-engram-switch']);
+    for (const id of ['legacy.one', 'legacy.two', 'legacy.three', 'grouped.four']) assert.ok(rowIds.includes(id), locale + ' still renders ' + id);
+    assert.ok(tree.some((n) => n.props && n.props['data-engram-switch-group'] === '知识处理/记忆'));
+  }
+});
+
+test('m8-P1 controls force-expands a collapsed group for search hits and restores collapse after clearing', () => {
+  const mk = (id, title, group, extra = {}) => ({ id, title, owner: 'owner', default: true, enabled: true, override: null, dependsOn: [], effect: { frontend: 'controls.' + id, backend: id + '.enabled' }, group, ...extra });
+  const switches = [
+    mk('memory.pack', '记忆包', '知识处理/记忆'),
+    mk('memory.capture', '记忆采集', '知识处理/记忆'),
+    mk('skill.pack', '技能包', '知识处理/技能'),
+    mk('ui.shell', '界面外壳', '界面与星图/界面外壳'),
+  ];
+  const view = { enabled: true, view: 'controls', data: { generatedAt: 'x', enabled: 4, disabled: 0, switches } };
+  const harness = uiHarness('controls', view, {}, 'zh');
+  const host = harness.renderPage().find((n) => n.type && n.type.name === 'ControlsPanel'); assert.ok(host);
+  let tree = harness.renderChild(host);
+  const group = (path) => tree.find((n) => n.props && n.props['data-engram-switch-group'] === path);
+  const rowVisible = (id) => tree.some((n) => n.props && n.props['data-engram-switch'] === id);
+  group('知识处理/记忆').props.onToggle({ currentTarget: { open: false } });
+  tree = harness.renderChild(host);
+  assert.equal(group('知识处理/记忆').props.open, false);
+  assert.equal(group('知识处理/记忆').props['aria-expanded'], 'false');
+  assert.equal(rowVisible('memory.pack'), false, 'collapsed group hides its rows before search');
+  tree.find((n) => n.props && n.props['data-engram-controls-search'] !== undefined).props.onChange({ target: { value: '记忆包' } });
+  tree = harness.renderChild(host);
+  assert.equal(group('知识处理/记忆').props.open, true, 'search forces a collapsed hit group open');
+  assert.equal(group('知识处理/记忆').props['aria-expanded'], 'true');
+  assert.equal(rowVisible('memory.pack'), true, 'the search hit row is visible');
+  assert.equal(rowVisible('memory.capture'), false, 'non-matching rows stay filtered out');
+  tree.find((n) => n.props && n.props['data-engram-controls-search'] !== undefined).props.onChange({ target: { value: '' } });
+  tree = harness.renderChild(host);
+  assert.equal(group('知识处理/记忆').props.open, false, 'clearing search restores the user collapsed state');
+  assert.equal(group('知识处理/记忆').props['aria-expanded'], 'false');
+  assert.equal(rowVisible('memory.pack'), false, 'rows are hidden again after clearing search');
+});
+
+test('m8-P1 controls force-expands collapsed groups for filter hits and restores collapse after clearing the filter', () => {
+  const mk = (id, title, group, extra = {}) => ({ id, title, owner: 'owner', default: true, enabled: true, override: null, dependsOn: [], effect: { frontend: 'controls.' + id, backend: id + '.enabled' }, group, ...extra });
+  const switches = [
+    mk('memory.pack', '记忆包', '知识处理/记忆'),
+    mk('skill.pack', '技能包', '知识处理/技能'),
+    mk('skill.external.overlay', '外部技能覆盖层', '知识处理/技能/外部技能'),
+    mk('skill.external.fork', '派生外部技能', '知识处理/技能/外部技能', { override: false, enabled: false }),
+  ];
+  const view = { enabled: true, view: 'controls', data: { generatedAt: 'x', enabled: 3, disabled: 1, switches } };
+  const harness = uiHarness('controls', view, {}, 'zh');
+  const host = harness.renderPage().find((n) => n.type && n.type.name === 'ControlsPanel'); assert.ok(host);
+  let tree = harness.renderChild(host);
+  const group = (path) => tree.find((n) => n.props && n.props['data-engram-switch-group'] === path);
+  const rowVisible = (id) => tree.some((n) => n.props && n.props['data-engram-switch'] === id);
+  group('知识处理/技能/外部技能').props.onToggle({ currentTarget: { open: false } });
+  tree = harness.renderChild(host);
+  group('知识处理/技能').props.onToggle({ currentTarget: { open: false } });
+  tree = harness.renderChild(host);
+  assert.equal(group('知识处理/技能').props.open, false);
+  assert.equal(group('知识处理/技能/外部技能'), undefined, 'collapsed ancestors hide nested groups');
+  assert.equal(rowVisible('skill.external.fork'), false);
+  tree.find((n) => n.props && n.props['data-engram-controls-filter'] === 'off').props.onClick();
+  tree = harness.renderChild(host);
+  assert.equal(group('知识处理/技能').props.open, true, 'filter forces the collapsed ancestor open');
+  assert.equal(group('知识处理/技能').props['aria-expanded'], 'true');
+  assert.equal(group('知识处理/技能/外部技能').props.open, true, 'filter forces the collapsed hit group open');
+  assert.equal(group('知识处理/技能/外部技能').props['aria-expanded'], 'true');
+  assert.equal(rowVisible('skill.external.fork'), true, 'the filter hit row is visible');
+  assert.equal(rowVisible('skill.pack'), false, 'non-matching rows stay filtered out');
+  assert.equal(rowVisible('memory.pack'), false);
+  assert.equal(group('知识处理/记忆'), undefined, 'empty groups disappear under the filter');
+  tree.find((n) => n.props && n.props['data-engram-controls-filter'] === 'all').props.onClick();
+  tree = harness.renderChild(host);
+  assert.equal(group('知识处理/技能').props.open, false, 'clearing the filter restores the user collapsed state');
+  assert.equal(group('知识处理/技能').props['aria-expanded'], 'false');
+  assert.equal(group('知识处理/技能/外部技能'), undefined, 'the nested group stays hidden after clearing the filter');
+  assert.equal(rowVisible('skill.external.fork'), false);
+  assert.ok(group('知识处理/记忆'));
+});

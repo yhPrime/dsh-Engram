@@ -18,7 +18,7 @@ const ADMISSION_POLICIES = Object.freeze({ quality: 'skill-quality-v1', gate: 's
 const ADMISSION_STAT_KEYS = Object.freeze({ admitted: 'admitted', rejected: 'rejected', 'needs-evidence': 'needsEvidence', duplicate: 'duplicate', 'gray-band': 'grayBand', 'semantic-unavailable': 'semanticUnavailable', disabled: 'disabled', parked: 'parked' });
 function emptyAdmissionStats() { return { admitted: 0, rejected: 0, needsEvidence: 0, duplicate: 0, grayBand: 0, semanticUnavailable: 0, disabled: 0, parked: 0 }; }
 export const SLEEP_SWITCHES = Object.freeze([
-  Object.freeze({ id: 'sleep.runtime', title: 'Sleep runtime', owner: 'sleep-runtime', default: true, effect: Object.freeze({ frontend: 'controls.sleep.runtime', backend: 'sleep-runtime.enabled' }) }),
+  Object.freeze({ id: 'sleep.runtime', title: '睡眠整理', owner: 'sleep-runtime', group: '知识处理/睡眠整理', default: true, effect: Object.freeze({ frontend: 'controls.sleep.runtime', backend: 'sleep-runtime.enabled' }) }),
 ]);
 const KINDS = new Set(['memory', 'experience', 'skill']);
 const USAGE_FIELDS = ['inputTokens', 'outputTokens', 'totalTokens', 'cost'];

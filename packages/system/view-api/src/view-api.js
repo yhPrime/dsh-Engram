@@ -332,7 +332,7 @@ export class ViewApi {
 
   controls(options = {}) {
     validateOptions(options, []);
-    const switches = this.#switches.snapshot().map((entry) => ({ id: entry.id, title: entry.title, owner: entry.owner, default: entry.default, enabled: entry.enabled, override: entry.override, dependsOn: entry.dependsOn, effect: entry.effect && typeof entry.effect === 'object' ? { frontend: entry.effect.frontend, backend: entry.effect.backend } : null }));
+    const switches = this.#switches.snapshot().map((entry) => ({ id: entry.id, title: entry.title, owner: entry.owner, ...(entry.group !== undefined ? { group: entry.group } : {}), default: entry.default, enabled: entry.enabled, override: entry.override, dependsOn: entry.dependsOn, effect: entry.effect && typeof entry.effect === 'object' ? { frontend: entry.effect.frontend, backend: entry.effect.backend } : null }));
     return { generatedAt: this.#stamp(), switches, enabled: switches.filter((entry) => entry.enabled).length, disabled: switches.filter((entry) => !entry.enabled).length };
   }
 

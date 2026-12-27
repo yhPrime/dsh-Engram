@@ -30,7 +30,8 @@ function isPlainObject(value) {
 
 function sameSwitchDefinition(existing, incoming) {
   if (!isPlainObject(incoming) || incoming.id !== existing.id || incoming.title !== existing.title
-    || incoming.owner !== existing.owner || incoming.default !== existing.default) return false;
+    || incoming.owner !== existing.owner || incoming.default !== existing.default
+    || incoming.group !== existing.group) return false;
   if (!isPlainObject(incoming.effect) || incoming.effect.frontend !== existing.effect.frontend
     || incoming.effect.backend !== existing.effect.backend) return false;
   const dependsOn = incoming.dependsOn === undefined ? [] : incoming.dependsOn;
@@ -112,6 +113,7 @@ export class FeatureSwitchHub {
       id: entry.id,
       title: entry.title,
       owner: entry.owner,
+      ...(entry.group !== undefined ? { group: entry.group } : {}),
       default: entry.default,
       enabled: this.#effective(id, new Set()),
       override,

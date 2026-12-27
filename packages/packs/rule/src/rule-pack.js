@@ -118,10 +118,10 @@ export const RULE_TYPE_DEFINITION = deepFreeze({
 });
 
 export const RULE_SWITCHES = deepFreeze([
-  { id: 'rule.pack', title: 'Rule pack', owner: 'rule-pack', default: true, effect: { frontend: 'controls.rule.pack', backend: 'rule-pack.enabled' } },
-  { id: 'rule.capture', title: 'Rule capture', owner: 'rule-pack', default: true, dependsOn: ['rule.pack'], effect: { frontend: 'controls.rule.capture', backend: 'rule-pack.capture' } },
-  { id: 'rule.review', title: 'Rule review and activation', owner: 'rule-pack', default: true, dependsOn: ['rule.pack'], effect: { frontend: 'controls.rule.review', backend: 'rule-pack.review' } },
-  { id: 'rule.lifecycle', title: 'Rule supersede and retirement', owner: 'rule-pack', default: true, dependsOn: ['rule.pack'], effect: { frontend: 'controls.rule.lifecycle', backend: 'rule-pack.lifecycle' } },
+  { id: 'rule.pack', title: '规则包', owner: 'rule-pack', group: '知识处理/规则', default: true, effect: { frontend: 'controls.rule.pack', backend: 'rule-pack.enabled' } },
+  { id: 'rule.capture', title: '规则采集', owner: 'rule-pack', group: '知识处理/规则', default: true, dependsOn: ['rule.pack'], effect: { frontend: 'controls.rule.capture', backend: 'rule-pack.capture' } },
+  { id: 'rule.review', title: '规则复核与激活', owner: 'rule-pack', group: '知识处理/规则', default: true, dependsOn: ['rule.pack'], effect: { frontend: 'controls.rule.review', backend: 'rule-pack.review' } },
+  { id: 'rule.lifecycle', title: '规则取代与归档', owner: 'rule-pack', group: '知识处理/规则', default: true, dependsOn: ['rule.pack'], effect: { frontend: 'controls.rule.lifecycle', backend: 'rule-pack.lifecycle' } },
 ]);
 
 const DATA_FIELDS = new Set(['text', 'title', 'scope', 'environment', 'conditional', 'validFrom', 'validUntil', 'recall', 'proposedRecall']);

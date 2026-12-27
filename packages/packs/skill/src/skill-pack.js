@@ -94,15 +94,15 @@ export const SKILL_TYPE_DEFINITION = deepFreeze({
 });
 
 export const SKILL_SWITCHES = deepFreeze([
-  { id: 'skill.pack', title: 'Skill pack', owner: 'skill-pack', default: true, effect: { frontend: 'controls.skill.pack', backend: 'skill-pack.enabled' } },
-  { id: 'skill.draft', title: 'Skill draft and edit', owner: 'skill-pack', default: true, dependsOn: ['skill.pack'], effect: { frontend: 'controls.skill.draft', backend: 'skill-pack.draft' } },
-  { id: 'skill.activate', title: 'Skill activation', owner: 'skill-pack', default: true, dependsOn: ['skill.pack'], effect: { frontend: 'controls.skill.activate', backend: 'skill-pack.activate' } },
-  { id: 'skill.lifecycle', title: 'Skill deprecate, retire and restore', owner: 'skill-pack', default: true, dependsOn: ['skill.pack'], effect: { frontend: 'controls.skill.lifecycle', backend: 'skill-pack.lifecycle' } },
-  { id: 'skill.external', title: 'External skills', owner: 'skill-pack', default: true, dependsOn: ['skill.pack'], effect: { frontend: 'controls.skill.external', backend: 'skill-pack.external' } },
-  { id: 'skill.external.overlay', title: 'External skill overlays', owner: 'skill-pack', default: true, dependsOn: ['skill.external'], effect: { frontend: 'controls.skill.external.overlay', backend: 'skill-pack.external.overlay' } },
-  { id: 'skill.external.fork', title: 'Fork external skills', owner: 'skill-pack', default: true, dependsOn: ['skill.external', 'skill.draft'], effect: { frontend: 'controls.skill.external.fork', backend: 'skill-pack.external.fork' } },
-  { id: 'skill.import', title: 'Import SKILL.md as draft', owner: 'skill-pack', default: true, dependsOn: ['skill.draft'], effect: { frontend: 'controls.skill.import', backend: 'skill-pack.import' } },
-  { id: 'skill.admission', title: 'Skill admission gate', owner: 'skill-pack', default: false, dependsOn: ['skill.pack'], effect: { frontend: 'controls.skill.admission', backend: 'skill-pack.admission' } },
+  { id: 'skill.pack', title: '技能包', owner: 'skill-pack', group: '知识处理/技能', default: true, effect: { frontend: 'controls.skill.pack', backend: 'skill-pack.enabled' } },
+  { id: 'skill.draft', title: '技能草稿与编辑', owner: 'skill-pack', group: '知识处理/技能', default: true, dependsOn: ['skill.pack'], effect: { frontend: 'controls.skill.draft', backend: 'skill-pack.draft' } },
+  { id: 'skill.activate', title: '技能激活', owner: 'skill-pack', group: '知识处理/技能', default: true, dependsOn: ['skill.pack'], effect: { frontend: 'controls.skill.activate', backend: 'skill-pack.activate' } },
+  { id: 'skill.lifecycle', title: '技能弃用、归档与恢复', owner: 'skill-pack', group: '知识处理/技能', default: true, dependsOn: ['skill.pack'], effect: { frontend: 'controls.skill.lifecycle', backend: 'skill-pack.lifecycle' } },
+  { id: 'skill.external', title: '外部技能', owner: 'skill-pack', group: '知识处理/技能', default: true, dependsOn: ['skill.pack'], effect: { frontend: 'controls.skill.external', backend: 'skill-pack.external' } },
+  { id: 'skill.external.overlay', title: '外部技能覆盖层', owner: 'skill-pack', group: '知识处理/技能/外部技能', default: true, dependsOn: ['skill.external'], effect: { frontend: 'controls.skill.external.overlay', backend: 'skill-pack.external.overlay' } },
+  { id: 'skill.external.fork', title: '派生外部技能', owner: 'skill-pack', group: '知识处理/技能/外部技能', default: true, dependsOn: ['skill.external', 'skill.draft'], effect: { frontend: 'controls.skill.external.fork', backend: 'skill-pack.external.fork' } },
+  { id: 'skill.import', title: '从 SKILL.md 导入为草稿', owner: 'skill-pack', group: '知识处理/技能', default: true, dependsOn: ['skill.draft'], effect: { frontend: 'controls.skill.import', backend: 'skill-pack.import' } },
+  { id: 'skill.admission', title: '技能准入闸门', owner: 'skill-pack', group: '知识处理/技能', default: false, dependsOn: ['skill.pack'], effect: { frontend: 'controls.skill.admission', backend: 'skill-pack.admission' } },
 ]);
 
 const CONTENT_FIELDS = new Set(['name', 'description', 'whenToUse', 'tags', 'disableModelInvocation', 'userInvocable', 'body', 'scripts']);

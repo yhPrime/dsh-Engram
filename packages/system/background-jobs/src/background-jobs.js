@@ -15,8 +15,9 @@ export const BACKGROUND_JOBS_SWITCH_ID = 'background.jobs';
 export const BACKGROUND_JOBS_SWITCHES = Object.freeze([
   Object.freeze({
     id: BACKGROUND_JOBS_SWITCH_ID,
-    title: 'Background jobs',
+    title: '后台任务',
     owner: 'background-jobs',
+    group: '运行支撑/后台任务',
     default: true,
     effect: { frontend: 'controls.background.jobs', backend: 'background-jobs.enabled' },
   }),

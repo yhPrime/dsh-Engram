@@ -108,6 +108,24 @@ test('registration emits the normalized snapshot exactly once and rejected regis
   off();
 });
 
+test('optional group metadata passes through describe/snapshot, is compared for idempotent registration and stays absent on legacy entries', (t) => {
+  const { hub } = setup(t);
+  const plain = hub.register(entry('plain.feature'));
+  assert.equal(Object.prototype.hasOwnProperty.call(plain, 'group'), false);
+  assert.equal(Object.prototype.hasOwnProperty.call(hub.get('plain.feature'), 'group'), false);
+  const grouped = hub.register(entry('grouped.feature', { group: '知识处理/记忆' }));
+  assert.equal(grouped.group, '知识处理/记忆');
+  assert.equal(hub.get('grouped.feature').group, '知识处理/记忆');
+  assert.equal(hub.snapshot().find((item) => item.id === 'grouped.feature').group, '知识处理/记忆');
+  assert.equal(Object.prototype.hasOwnProperty.call(hub.snapshot().find((item) => item.id === 'plain.feature'), 'group'), false);
+  assert.equal(hub.register(entry('grouped.feature', { group: '知识处理/记忆' })), grouped, 'identical group re-registration returns the existing entry');
+  assert.throws(() => hub.register(entry('grouped.feature', { group: '知识处理/经验' })), switchError('SWITCH_CONFLICT'), 'changed group conflicts');
+  assert.throws(() => hub.register(entry('grouped.feature')), switchError('SWITCH_CONFLICT'), 'an omitted group differs from a registered group');
+  assert.equal(hub.setEnabled('grouped.feature', true).group, '知识处理/记忆');
+  assert.equal(hub.clearOverride('grouped.feature').group, '知识处理/记忆');
+  assert.equal(hub.snapshot().find((item) => item.id === 'grouped.feature').group, '知识处理/记忆');
+});
+
 test('dependency cascade resolves a diamond plus a deep chain from own overrides, and only the changed id emits', (t) => {
   const { hub } = setup(t);
   hub.register(entry('root', { default: true }));

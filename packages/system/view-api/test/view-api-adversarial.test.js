@@ -300,6 +300,19 @@ test('runtimeTrace and controls: exact keys, totals, newest-first ordering, limi
   assert.equal(env.calls.listNodes, 0);
 });
 
+test('controls DTO carries group only when the hub snapshot defines it, without changing legacy keys', () => {
+  const fixture = richFixture();
+  const grouped = { ...fixture.switches[0], group: '知识处理/记忆' };
+  const env = makeEnv({ ...fixture, switches: [grouped, fixture.switches[1]] });
+  const controls = env.api.controls();
+  assert.equal(controls.switches.length, 2);
+  assert.equal(controls.switches[0].group, '知识处理/记忆');
+  assert.equal(controls.switches[0].title, grouped.title);
+  assert.deepEqual(keys(controls.switches[0]), [...CONTROL_SWITCH_KEYS, 'group'].sort());
+  assert.equal(Object.prototype.hasOwnProperty.call(controls.switches[1], 'group'), false);
+  assert.deepEqual(keys(controls.switches[1]), CONTROL_SWITCH_KEYS);
+});
+
 test('every memory/experience/skill state: inbox only returns the four pending pairs; skillManager lists all skill states with fresh action copies', () => {
   const memoryStates = ['candidate', 'active', 'contested', 'superseded', 'expired', 'retired', 'rejected'];
   const experienceStates = ['candidate', 'verified', 'active', 'weakened', 'stale', 'superseded', 'retired'];

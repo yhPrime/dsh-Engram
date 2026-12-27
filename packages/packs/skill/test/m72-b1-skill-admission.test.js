@@ -88,8 +88,8 @@ const IMPORT_MD = ['---', 'name: "Imported manual checklist"', 'description: "A 
 test('b1-main-1 skill.admission registers default false with dependency, disabled blocks admission writes, manual draft/import stay available', async (t) => {
   const b = await boot(t);
   const entry = SKILL_SWITCHES.find((item) => item.id === 'skill.admission');
-  assert.deepEqual({ id: entry.id, title: entry.title, owner: entry.owner, default: entry.default, dependsOn: [...entry.dependsOn], effect: entry.effect }, {
-    id: 'skill.admission', title: 'Skill admission gate', owner: 'skill-pack', default: false, dependsOn: ['skill.pack'], effect: { frontend: 'controls.skill.admission', backend: 'skill-pack.admission' },
+  assert.deepEqual({ id: entry.id, title: entry.title, owner: entry.owner, group: entry.group, default: entry.default, dependsOn: [...entry.dependsOn], effect: entry.effect }, {
+    id: 'skill.admission', title: '技能准入闸门', owner: 'skill-pack', group: '知识处理/技能', default: false, dependsOn: ['skill.pack'], effect: { frontend: 'controls.skill.admission', backend: 'skill-pack.admission' },
   });
   assert.equal(SKILL_SWITCHES.length, 9);
   // M7.2b2 additive contract bump (reviseTags): version 1.3.0 and 15 methods; b1 admission behavior is unchanged.

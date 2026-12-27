@@ -477,7 +477,7 @@ test('missing or malformed source/extractor show in status and fail run explicit
   assert.ok(Object.isFrozen(SLEEP_DEFAULTS));
   assert.deepEqual({ ...SLEEP_DEFAULTS }, { defaultLimit: 20, maxLimit: 100, leaseMs: 1800000, admissionMaxPerRun: 1, admissionMaxPendingDrafts: 20 });
   assert.deepEqual({ ...SLEEP_SWITCHES[0] }, {
-    id: 'sleep.runtime', title: 'Sleep runtime', owner: 'sleep-runtime', default: true,
+    id: 'sleep.runtime', title: '睡眠整理', owner: 'sleep-runtime', group: '知识处理/睡眠整理', default: true,
     effect: { frontend: 'controls.sleep.runtime', backend: 'sleep-runtime.enabled' },
   });
   await assert.rejects(() => none.sleep.run({ trigger: 'manual' }), sErr('SLEEP_SOURCE_UNAVAILABLE'));

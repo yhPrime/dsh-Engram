@@ -71,3 +71,24 @@ test('a dependency must already be registered; order matters', () => {
   manifest.register(entry({ id: 'parent' }));
   assert.equal(manifest.register(entry({ id: 'child', dependsOn: ['parent'] })).dependsOn[0], 'parent');
 });
+
+test('optional group metadata is schema-validated, trimmed of no key when absent and frozen when present', () => {
+  assert.deepEqual(FEATURE_SWITCH_SCHEMA.properties.group, { type: 'string', minLength: 1, maxLength: 256, pattern: '\\S' });
+  assert.equal(FEATURE_SWITCH_REQUIRED_FIELDS.includes('group'), false);
+  assert.deepEqual(validateSwitchEntry(entry({ group: '知识处理/记忆' })), []);
+  assert.deepEqual(validateSwitchEntry(entry({ group: '界面与星图/技能/外部技能' })), []);
+  for (const group of ['', '   ', 42, null, ['a'], 'a'.repeat(257), 'bad\u0000group', 'bad\ngroup', 'bad\tgroup']) {
+    assert.notDeepEqual(validateSwitchEntry(entry({ group })), [], 'invalid group: ' + JSON.stringify(group));
+  }
+  const manifest = new FeatureSwitchManifest();
+  const plain = manifest.register(entry());
+  assert.equal(Object.prototype.hasOwnProperty.call(plain, 'group'), false, 'legacy entries keep the exact old shape');
+  const grouped = manifest.register(entry({ id: 'memory.grouped', group: '知识处理/记忆' }));
+  assert.equal(grouped.group, '知识处理/记忆');
+  assert.ok(Object.isFrozen(grouped));
+  assert.throws(() => manifest.register(entry({ id: 'memory.bad-group', group: '   ' })), (error) => {
+    assert.equal(error.code, 'FEATURE_SWITCH_INVALID');
+    assert.ok(error.details.issues.some((issue) => issue.includes('group')));
+    return true;
+  });
+});

@@ -125,8 +125,8 @@ test('K5b runtime surface: frozen defaults/types/switch, plugin wiring and idemp
   assert.ok(Object.isFrozen(DISCLOSURE_SUPPORTED_TYPES));
   assert.equal(DISCLOSURE_SWITCHES.length, 1);
   const entry = DISCLOSURE_SWITCHES[0];
-  assert.deepEqual({ id: entry.id, title: entry.title, owner: entry.owner, default: entry.default, effect: { ...entry.effect } }, {
-    id: 'retrieval.disclosure', title: 'T0-T3 disclosure gate', owner: 'disclosure-gate', default: true,
+  assert.deepEqual({ id: entry.id, title: entry.title, owner: entry.owner, group: entry.group, default: entry.default, effect: { ...entry.effect } }, {
+    id: 'retrieval.disclosure', title: '披露闸门（T0-T3）', owner: 'disclosure-gate', group: '检索与披露/披露', default: true,
     effect: { frontend: 'controls.retrieval.disclosure', backend: 'disclosure-gate.enabled' },
   });
   assert.ok(Object.isFrozen(DISCLOSURE_SWITCHES) && Object.isFrozen(entry) && Object.isFrozen(entry.effect));

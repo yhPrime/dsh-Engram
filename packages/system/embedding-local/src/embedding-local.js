@@ -86,7 +86,7 @@ export function createHashEmbeddingProvider({ dimension = HASH_EMBEDDING_DIMENSI
 export const HASH_EMBEDDING_PROVIDER = createHashEmbeddingProvider();
 
 export const EMBEDDING_SWITCHES = Object.freeze([
-  Object.freeze({ id: 'retrieval.embedding', title: 'Local embedding provider', owner: 'embedding-local', default: true, effect: Object.freeze({ frontend: 'controls.retrieval.embedding', backend: 'embedding-local.enabled' }) }),
+  Object.freeze({ id: 'retrieval.embedding', title: '本地向量嵌入', owner: 'embedding-local', group: '检索与披露/检索', default: true, effect: Object.freeze({ frontend: 'controls.retrieval.embedding', backend: 'embedding-local.enabled' }) }),
 ]);
 
 function vectorArray(value, dimension) {

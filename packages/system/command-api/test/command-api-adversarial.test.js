@@ -678,7 +678,7 @@ test('controls return refreshed descriptors, really change the hub (override sem
 
   const off = runCommand(b.command, 'controls.setEnabled', { id: 'memory.capture', enabled: false });
   assert.deepEqual(off, snapshot('memory.capture'));
-  assert.deepEqual(Object.keys(off).sort(), ['default', 'dependsOn', 'effect', 'enabled', 'id', 'override', 'owner', 'title']);
+  assert.deepEqual(Object.keys(off).sort(), ['default', 'dependsOn', 'effect', 'enabled', 'group', 'id', 'override', 'owner', 'title']);
   assert.equal(off.enabled, false); assert.equal(off.override, false); assert.equal(off.default, true);
   assert.equal(b.switches.isEnabled('memory.capture'), false);
   // an explicit true override is distinct from clearing the override

@@ -17,8 +17,9 @@ export const AUTO_PRODUCTION_SWITCH_ID = 'auto.production';
 export const AUTO_PRODUCTION_SWITCHES = Object.freeze([
   Object.freeze({
     id: AUTO_PRODUCTION_SWITCH_ID,
-    title: 'Auto production',
+    title: '自动生产',
     owner: 'auto-production',
+    group: '知识处理/自动生产',
     default: true,
     effect: Object.freeze({ frontend: 'controls.auto.production', backend: 'auto-production.enabled' }),
   }),
@@ -36,11 +37,11 @@ export const CAPTURE_SWITCH_IDS = Object.freeze({
   taskState: 'capture.task-state',
 });
 export const AUTO_PRODUCTION_CAPTURE_SWITCHES = Object.freeze([
-  Object.freeze({ id: CAPTURE_SWITCH_IDS.toolCall, title: 'Capture tool calls', owner: 'auto-production', default: false, effect: Object.freeze({ frontend: 'controls.capture.tool-call', backend: 'l0-capture.tool-call' }) }),
-  Object.freeze({ id: CAPTURE_SWITCH_IDS.command, title: 'Capture commands', owner: 'auto-production', default: false, effect: Object.freeze({ frontend: 'controls.capture.command', backend: 'l0-capture.command' }) }),
-  Object.freeze({ id: CAPTURE_SWITCH_IDS.toolResult, title: 'Capture tool results', owner: 'auto-production', default: false, effect: Object.freeze({ frontend: 'controls.capture.tool-result', backend: 'l0-capture.tool-result' }) }),
-  Object.freeze({ id: CAPTURE_SWITCH_IDS.assistant, title: 'Capture visible assistant output', owner: 'auto-production', default: true, effect: Object.freeze({ frontend: 'controls.capture.assistant', backend: 'l0-capture.assistant' }) }),
-  Object.freeze({ id: CAPTURE_SWITCH_IDS.taskState, title: 'Capture task state', owner: 'auto-production', default: false, effect: Object.freeze({ frontend: 'controls.capture.task-state', backend: 'l0-capture.task-state' }) }),
+  Object.freeze({ id: CAPTURE_SWITCH_IDS.toolCall, title: '采集：工具调用', owner: 'auto-production', group: '采集/工具采集/调用', default: false, effect: Object.freeze({ frontend: 'controls.capture.tool-call', backend: 'l0-capture.tool-call' }) }),
+  Object.freeze({ id: CAPTURE_SWITCH_IDS.command, title: '采集：斜杠命令', owner: 'auto-production', group: '采集/斜杠命令', default: false, effect: Object.freeze({ frontend: 'controls.capture.command', backend: 'l0-capture.command' }) }),
+  Object.freeze({ id: CAPTURE_SWITCH_IDS.toolResult, title: '采集：工具结果', owner: 'auto-production', group: '采集/工具采集/结果', default: false, effect: Object.freeze({ frontend: 'controls.capture.tool-result', backend: 'l0-capture.tool-result' }) }),
+  Object.freeze({ id: CAPTURE_SWITCH_IDS.assistant, title: '采集：助手可见输出', owner: 'auto-production', group: '采集/助手输出', default: true, effect: Object.freeze({ frontend: 'controls.capture.assistant', backend: 'l0-capture.assistant' }) }),
+  Object.freeze({ id: CAPTURE_SWITCH_IDS.taskState, title: '采集：任务状态', owner: 'auto-production', group: '采集/任务状态', default: false, effect: Object.freeze({ frontend: 'controls.capture.task-state', backend: 'l0-capture.task-state' }) }),
 ]);
 export const AUTO_PRODUCTION_TRIGGERS = Object.freeze(['manual', 'silence', 'session-end', 'scheduled', 'timer', 'startup']);
 export const AUTO_PRODUCTION_DEFAULTS = Object.freeze({

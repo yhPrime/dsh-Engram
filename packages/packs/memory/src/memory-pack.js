@@ -56,12 +56,12 @@ export const MEMORY_TYPE_DEFINITION = deepFreeze({
 });
 
 export const MEMORY_SWITCHES = deepFreeze([
-  { id: 'memory.pack', title: 'Memory pack', owner: 'memory-pack', default: true, effect: { frontend: 'controls.memory.pack', backend: 'memory-pack.enabled' } },
-  { id: 'memory.capture', title: 'Memory capture', owner: 'memory-pack', default: true, dependsOn: ['memory.pack'], effect: { frontend: 'controls.memory.capture', backend: 'memory-pack.capture' } },
-  { id: 'memory.review', title: 'Memory review and promotion', owner: 'memory-pack', default: true, dependsOn: ['memory.pack'], effect: { frontend: 'controls.memory.review', backend: 'memory-pack.review' } },
-  { id: 'memory.lifecycle', title: 'Memory supersede, expiry and retirement', owner: 'memory-pack', default: true, dependsOn: ['memory.pack'], effect: { frontend: 'controls.memory.lifecycle', backend: 'memory-pack.lifecycle' } },
-  { id: 'memory.evidence', title: 'Memory evidence links', owner: 'memory-pack', default: true, dependsOn: ['memory.pack'], effect: { frontend: 'controls.memory.evidence', backend: 'memory-pack.evidence' } },
-  { id: 'memory.feedback', title: 'Memory usage feedback', owner: 'memory-pack', default: true, dependsOn: ['memory.pack'], effect: { frontend: 'controls.memory.feedback', backend: 'memory-pack.feedback' } },
+  { id: 'memory.pack', title: '记忆包', owner: 'memory-pack', group: '知识处理/记忆', default: true, effect: { frontend: 'controls.memory.pack', backend: 'memory-pack.enabled' } },
+  { id: 'memory.capture', title: '记忆采集', owner: 'memory-pack', group: '知识处理/记忆', default: true, dependsOn: ['memory.pack'], effect: { frontend: 'controls.memory.capture', backend: 'memory-pack.capture' } },
+  { id: 'memory.review', title: '记忆复核与转正', owner: 'memory-pack', group: '知识处理/记忆', default: true, dependsOn: ['memory.pack'], effect: { frontend: 'controls.memory.review', backend: 'memory-pack.review' } },
+  { id: 'memory.lifecycle', title: '记忆取代、过期与归档', owner: 'memory-pack', group: '知识处理/记忆', default: true, dependsOn: ['memory.pack'], effect: { frontend: 'controls.memory.lifecycle', backend: 'memory-pack.lifecycle' } },
+  { id: 'memory.evidence', title: '记忆证据关联', owner: 'memory-pack', group: '知识处理/记忆', default: true, dependsOn: ['memory.pack'], effect: { frontend: 'controls.memory.evidence', backend: 'memory-pack.evidence' } },
+  { id: 'memory.feedback', title: '记忆使用反馈', owner: 'memory-pack', group: '知识处理/记忆', default: true, dependsOn: ['memory.pack'], effect: { frontend: 'controls.memory.feedback', backend: 'memory-pack.feedback' } },
 ]);
 
 const DATA_FIELDS = new Set(['text', 'title', 'theme', 'tags', 'scope', 'kind', 'confidence', 'environment', 'validFrom', 'validUntil']);

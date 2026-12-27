@@ -32,6 +32,7 @@ export const FEATURE_SWITCH_SCHEMA = deepFreeze({
       items: { type: 'string', minLength: 1, pattern: '\\S' },
       uniqueItems: true,
     },
+    group: { type: 'string', minLength: 1, maxLength: 256, pattern: '\\S' },
   },
 });
 
@@ -84,6 +85,11 @@ export function validateSwitchEntry(entry) {
       if (duplicate) issues.push('dependsOn must not contain duplicates');
     }
   }
+  if (entry.group !== undefined) {
+    if (!isNonEmptyString(entry.group) || entry.group.length > 256 || /[\u0000-\u001f\u007f]/.test(entry.group)) {
+      issues.push('group must be a non-empty single-line string of at most 256 characters');
+    }
+  }
   return issues;
 }
 
@@ -115,6 +121,7 @@ export class FeatureSwitchManifest {
       default: entry.default,
       effect: Object.freeze({ frontend: entry.effect.frontend, backend: entry.effect.backend }),
       dependsOn: Object.freeze(dependsOn),
+      ...(entry.group !== undefined ? { group: entry.group } : {}),
     });
     this.#entries.set(normalized.id, normalized);
     return normalized;

@@ -58,16 +58,16 @@ export const EXPERIENCE_TYPE_DEFINITION = deepFreeze({
 });
 
 export const EXPERIENCE_SWITCHES = deepFreeze([
-  { id: 'experience.pack', title: 'Experience pack', owner: 'experience-pack', default: true, effect: { frontend: 'controls.experience.pack', backend: 'experience-pack.enabled' } },
-  { id: 'experience.capture', title: 'Experience capture', owner: 'experience-pack', default: true, dependsOn: ['experience.pack'], effect: { frontend: 'controls.experience.capture', backend: 'experience-pack.capture' } },
-  { id: 'experience.evidence', title: 'Experience evidence links', owner: 'experience-pack', default: true, dependsOn: ['experience.pack'], effect: { frontend: 'controls.experience.evidence', backend: 'experience-pack.evidence' } },
-  { id: 'experience.verify', title: 'Experience verification', owner: 'experience-pack', default: true, dependsOn: ['experience.pack'], effect: { frontend: 'controls.experience.verify', backend: 'experience-pack.verify' } },
-  { id: 'experience.lifecycle', title: 'Experience activation and lifecycle', owner: 'experience-pack', default: true, dependsOn: ['experience.pack'], effect: { frontend: 'controls.experience.lifecycle', backend: 'experience-pack.lifecycle' } },
-  { id: 'experience.feedback', title: 'Experience outcome feedback', owner: 'experience-pack', default: true, dependsOn: ['experience.pack'], effect: { frontend: 'controls.experience.feedback', backend: 'experience-pack.feedback' } },
-  { id: 'experience.distill', title: 'Experience distill evidence producer', owner: 'experience-pack', default: false, dependsOn: ['experience.pack'], effect: { frontend: 'controls.experience.distill', backend: 'experience-pack.distill' } },
-  { id: 'experience.telemetry', title: 'Experience usage telemetry', owner: 'experience-pack', default: false, dependsOn: ['experience.pack'], effect: { frontend: 'controls.experience.telemetry', backend: 'experience-pack.telemetry' } },
-  { id: 'experience.trial', title: 'Experience candidate trial recall', owner: 'experience-pack', default: false, dependsOn: ['experience.pack'], effect: { frontend: 'controls.experience.trial', backend: 'experience-pack.trial' } },
-  { id: 'experience.growth', title: 'Experience automatic growth governor', owner: 'experience-pack', default: false, dependsOn: ['experience.pack'], effect: { frontend: 'controls.experience.growth', backend: 'experience-pack.growth' } },
+  { id: 'experience.pack', title: '经验包', owner: 'experience-pack', group: '知识处理/经验', default: true, effect: { frontend: 'controls.experience.pack', backend: 'experience-pack.enabled' } },
+  { id: 'experience.capture', title: '经验采集', owner: 'experience-pack', group: '知识处理/经验', default: true, dependsOn: ['experience.pack'], effect: { frontend: 'controls.experience.capture', backend: 'experience-pack.capture' } },
+  { id: 'experience.evidence', title: '经验证据关联', owner: 'experience-pack', group: '知识处理/经验', default: true, dependsOn: ['experience.pack'], effect: { frontend: 'controls.experience.evidence', backend: 'experience-pack.evidence' } },
+  { id: 'experience.verify', title: '经验验证', owner: 'experience-pack', group: '知识处理/经验', default: true, dependsOn: ['experience.pack'], effect: { frontend: 'controls.experience.verify', backend: 'experience-pack.verify' } },
+  { id: 'experience.lifecycle', title: '经验激活与生命周期', owner: 'experience-pack', group: '知识处理/经验', default: true, dependsOn: ['experience.pack'], effect: { frontend: 'controls.experience.lifecycle', backend: 'experience-pack.lifecycle' } },
+  { id: 'experience.feedback', title: '经验结果反馈', owner: 'experience-pack', group: '知识处理/经验', default: true, dependsOn: ['experience.pack'], effect: { frontend: 'controls.experience.feedback', backend: 'experience-pack.feedback' } },
+  { id: 'experience.distill', title: '经验提炼证据产出', owner: 'experience-pack', group: '知识处理/经验', default: false, dependsOn: ['experience.pack'], effect: { frontend: 'controls.experience.distill', backend: 'experience-pack.distill' } },
+  { id: 'experience.telemetry', title: '经验使用遥测', owner: 'experience-pack', group: '知识处理/经验', default: false, dependsOn: ['experience.pack'], effect: { frontend: 'controls.experience.telemetry', backend: 'experience-pack.telemetry' } },
+  { id: 'experience.trial', title: '经验候选试用召回', owner: 'experience-pack', group: '知识处理/经验', default: false, dependsOn: ['experience.pack'], effect: { frontend: 'controls.experience.trial', backend: 'experience-pack.trial' } },
+  { id: 'experience.growth', title: '经验自动增长治理', owner: 'experience-pack', group: '知识处理/经验', default: false, dependsOn: ['experience.pack'], effect: { frontend: 'controls.experience.growth', backend: 'experience-pack.growth' } },
 ]);
 
 const DATA_FIELDS = new Set(['text', 'title', 'theme', 'conditions', 'tags', 'scope', 'confidence', 'environment', 'validFrom', 'validUntil']);

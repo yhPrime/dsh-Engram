@@ -14,22 +14,22 @@ export const UI_WORKBENCHES = Object.freeze([
 ]);
 
 function switchEntry(id, title, dependsOn, extra = {}) {
-  return Object.freeze({ id, title, owner: 'ui-shell', default: extra.default ?? true, ...(dependsOn.length ? { dependsOn } : {}), effect: Object.freeze({ frontend: 'controls.' + id, backend: id + '.enabled' }) });
+  return Object.freeze({ id, title, owner: 'ui-shell', ...(extra.group !== undefined ? { group: extra.group } : {}), default: extra.default ?? true, ...(dependsOn.length ? { dependsOn } : {}), effect: Object.freeze({ frontend: 'controls.' + id, backend: id + '.enabled' }) });
 }
 export const UI_SWITCHES = Object.freeze([
-  switchEntry('ui.shell', 'UI shell', []),
-  switchEntry('ui.star-map', 'Star map', ['ui.shell']),
-  switchEntry('ui.knowledge-tree', 'Knowledge tree', ['ui.shell']),
-  switchEntry('ui.inbox', 'Review inbox', ['ui.shell']),
-  switchEntry('ui.skill-manager', 'Skill manager', ['ui.shell']),
-  switchEntry('ui.runtime-trace', 'Runtime trace', ['ui.shell']),
-  switchEntry('ui.controls', 'UI controls', ['ui.shell']),
-  switchEntry('ui.star-map.labels', 'Star map labels', ['ui.star-map'], { default: false }),
-  switchEntry('ui.star-map.layers', 'Star map layers', ['ui.star-map']),
-  switchEntry('ui.star-map.relations', 'Star map relations', ['ui.star-map']),
-  switchEntry('ui.star-map.motion', 'Star map motion', ['ui.star-map']),
-  switchEntry('ui.star-map.breathing', 'Star map breathing', ['ui.star-map']),
-  switchEntry('ui.star-map.stardust', 'Star map stardust', ['ui.star-map']),
+  switchEntry('ui.shell', '界面外壳', [], { group: '界面与星图/界面外壳' }),
+  switchEntry('ui.star-map', '星图', ['ui.shell'], { group: '界面与星图/工作台' }),
+  switchEntry('ui.knowledge-tree', '知识树', ['ui.shell'], { group: '界面与星图/工作台' }),
+  switchEntry('ui.inbox', '沉淀台', ['ui.shell'], { group: '界面与星图/工作台' }),
+  switchEntry('ui.skill-manager', '技能管理', ['ui.shell'], { group: '界面与星图/工作台' }),
+  switchEntry('ui.runtime-trace', '运行轨迹', ['ui.shell'], { group: '界面与星图/工作台' }),
+  switchEntry('ui.controls', '控制台', ['ui.shell'], { group: '界面与星图/工作台' }),
+  switchEntry('ui.star-map.labels', '星图标签', ['ui.star-map'], { default: false, group: '界面与星图/星图显示' }),
+  switchEntry('ui.star-map.layers', '星图分层', ['ui.star-map'], { group: '界面与星图/星图显示' }),
+  switchEntry('ui.star-map.relations', '星图关系线', ['ui.star-map'], { group: '界面与星图/星图显示' }),
+  switchEntry('ui.star-map.motion', '星图动态效果', ['ui.star-map'], { group: '界面与星图/星图显示' }),
+  switchEntry('ui.star-map.breathing', '星图呼吸', ['ui.star-map'], { group: '界面与星图/星图显示' }),
+  switchEntry('ui.star-map.stardust', '星图星尘', ['ui.star-map'], { group: '界面与星图/星图显示' }),
 ]);
 
 function isPlainObject(value) {

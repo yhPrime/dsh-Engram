@@ -17,7 +17,7 @@ export class IndexEngineError extends Error {
 }
 
 export const INDEX_SWITCHES = Object.freeze([
-  Object.freeze({ id: 'retrieval.index', title: 'Derived retrieval index', owner: 'index-engine', default: true, effect: Object.freeze({ frontend: 'controls.retrieval.index', backend: 'index-engine.enabled' }) }),
+  Object.freeze({ id: 'retrieval.index', title: '派生检索索引', owner: 'index-engine', group: '检索与披露/检索', default: true, effect: Object.freeze({ frontend: 'controls.retrieval.index', backend: 'index-engine.enabled' }) }),
 ]);
 
 const DOC_FIELDS = new Set(['nodeId', 'typeId', 'schemaVersion', 'state', 'text', 'title', 'theme', 'tags', 'scope', 'environment', 'validFrom', 'validUntil', 'updatedAt']);

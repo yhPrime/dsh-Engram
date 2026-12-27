@@ -30,7 +30,7 @@ export class DisclosureGateError extends Error {
 }
 
 export const DISCLOSURE_SWITCHES = Object.freeze([
-  Object.freeze({ id: 'retrieval.disclosure', title: 'T0-T3 disclosure gate', owner: 'disclosure-gate', default: true, effect: Object.freeze({ frontend: 'controls.retrieval.disclosure', backend: 'disclosure-gate.enabled' }) }),
+  Object.freeze({ id: 'retrieval.disclosure', title: '披露闸门（T0-T3）', owner: 'disclosure-gate', group: '检索与披露/披露', default: true, effect: Object.freeze({ frontend: 'controls.retrieval.disclosure', backend: 'disclosure-gate.enabled' }) }),
 ]);
 export const DISCLOSURE_DEFAULTS = Object.freeze({ ttlMs: 300000, t1MaxRefs: 3, t1MaxChars: 600, t3MaxChars: 4000 });
 export const DISCLOSURE_SUPPORTED_TYPES = Object.freeze(['memory.fact', 'experience.lesson', 'skill.entry', 'rule.directive']);
