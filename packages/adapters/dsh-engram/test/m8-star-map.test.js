@@ -1,0 +1,1020 @@
+// m8-P5 VC-STAR-1..19: standalone star-map entry, host shell.overlay full-screen deep-space, spread/reveal animation,
+// LOD seam/conservation, single expanded theme, reduced motion, skin wiring, HUD and CSS redlines.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import { fileURLToPath } from 'node:url';
+import { UI_SWITCHES, UI_WORKBENCHES } from 'engram-ui-shell';
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const CLIENT = fs.readFileSync(path.join(HERE, '..', 'client.js'), 'utf8');
+const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+const settle = async () => { await tick(); await tick(); await tick(); };
+
+function miniReact() {
+  const instances = new Map(); let current = null; const pending = [];
+  const nextHook = (kind, init) => { const inst = current; if (!inst.hooks[inst.index]) inst.hooks[inst.index] = { kind, value: init() }; const h = inst.hooks[inst.index]; inst.index += 1; return h; };
+  const react = {
+    createElement(type, props, ...children) { return { type, props: props ?? {}, children }; },
+    useState(initial) { const h = nextHook('state', () => typeof initial === 'function' ? initial() : initial); const setter = (v) => { h.value = typeof v === 'function' ? v(h.value) : v; }; return [h.value, setter]; },
+    useRef(initial) { return nextHook('ref', () => ({ current: initial })).value; },
+    useEffect(fn, deps) { const h = nextHook('effect', () => ({ fn: null, deps: undefined, cleanup: null, queued: false })); const changed = !h.deps || !deps || deps.length !== h.deps.length || deps.some((d, i) => !Object.is(d, h.deps[i])); h.fn = fn; h.deps = deps; if (changed && !h.queued) { h.queued = true; pending.push(h); } },
+  };
+  const render = (name, Component, props) => { if (!instances.has(name)) instances.set(name, { hooks: [], index: 0 }); current = instances.get(name); current.index = 0; return Component(props); };
+  const commit = () => { while (pending.length) { const h = pending.shift(); h.queued = false; if (typeof h.cleanup === 'function') { try { h.cleanup(); } catch (error) { /* cleanup errors are surfaced by the test body */ } } const c = h.fn(); h.cleanup = typeof c === 'function' ? c : null; } };
+  const unmount = (name) => { const inst = instances.get(name); if (!inst) return; for (const h of inst.hooks) { if (h && h.kind === 'effect' && typeof h.cleanup === 'function') { try { h.cleanup(); } catch (error) { /* ignore */ } h.cleanup = null; } } instances.delete(name); };
+  return { react, render, commit, unmount, instances, pending };
+}
+
+function walk(node) { if (Array.isArray(node)) return node.flatMap(walk); if (!node || typeof node !== 'object') return []; return [node, ...walk(node.children ?? [])]; }
+function textOf(node) { if (node === null || node === undefined || typeof node === 'boolean') return ''; if (typeof node === 'string' || typeof node === 'number') return String(node); if (Array.isArray(node)) return node.map(textOf).join(''); if (typeof node === 'object') return textOf(node.children ?? []); return ''; }
+function attr(tree, key, value) { return tree.filter((n) => n.props && Object.prototype.hasOwnProperty.call(n.props, key) && (value === undefined || n.props[key] === value)); }
+function one(tree, key, value) { return attr(tree, key, value)[0]; }
+const plain = (value) => JSON.parse(JSON.stringify(value));
+
+function fakeCanvas(options = {}) {
+  const rect = { left: 0, top: 0, width: 1280, height: 800, ...(options.rect || {}) };
+  const state = { ops: [], arcs: [], texts: [], gradients: [], transforms: [], listeners: {}, listenerOptions: {}, removed: [], opsCount: 0 };
+  const bump = () => { state.opsCount += 1; if (options.onOp) options.onOp(state.opsCount); };
+  const makeGradient = (...a) => { const g = { args: a, stops: [], addColorStop(offset, color) { this.stops.push([offset, color]); } }; state.gradients.push(g); return g; };
+  const ctx = {
+    clearRect(...a) { state.ops.push(['clearRect', ...a]); bump(); }, fillRect(...a) { state.ops.push(['fillRect', ...a]); bump(); },
+    save() {}, restore() {}, translate(...a) { state.ops.push(['translate', ...a]); bump(); }, scale(...a) { state.ops.push(['scale', ...a]); }, rotate() {},
+    beginPath() {}, closePath() {}, fill() { state.ops.push(['fill']); bump(); }, stroke() { state.ops.push(['stroke']); bump(); },
+    createRadialGradient: makeGradient, createLinearGradient: makeGradient,
+    moveTo(...a) { state.ops.push(['moveTo', ...a]); bump(); }, lineTo(...a) { state.ops.push(['lineTo', ...a]); bump(); },
+    arc(...a) { state.arcs.push(a); state.ops.push(['arc', ...a]); bump(); }, ellipse() { state.ops.push(['ellipse']); },
+    fillText(t, x, y) { state.texts.push([t, x, y]); state.ops.push(['text', t]); bump(); },
+    setTransform(...a) { state.transforms.push(a); state.ops.push(['setTransform', ...a]); },
+    setLineDash() {}, drawImage() {}, rect() {}, roundRect() { state.ops.push(['roundRect']); },
+    measureText(t) { return { width: String(t).length * 6.5 }; },
+  };
+  const canvas = { width: 960, height: 560, style: {}, getContext() { return ctx; }, getBoundingClientRect() { return { ...rect }; }, setPointerCapture() {}, releasePointerCapture() {},
+    addEventListener(t, f, o) { (state.listeners[t] = state.listeners[t] || []).push(f); state.listenerOptions[t] = o; },
+    removeEventListener(t, f) { state.listeners[t] = (state.listeners[t] || []).filter((x) => x !== f); state.removed.push(t); } };
+  return { canvas, ctx, state, setRect(next) { Object.assign(rect, next); }, dispatch(t, event) { for (const f of [...(state.listeners[t] || [])]) f(event); } };
+}
+
+function loadClient(options) {
+  const listeners = new Map();
+  const window = { __ModuleLoader__: { load(d) { window.definition = d; } }, definition: null, devicePixelRatio: options.dpr ?? 1, innerWidth: 1280, innerHeight: 800,
+    addEventListener(t, f) { if (!listeners.has(t)) listeners.set(t, new Set()); listeners.get(t).add(f); },
+    removeEventListener(t, f) { if (listeners.has(t)) listeners.get(t).delete(f); },
+    fire(t, e) { for (const f of [...(listeners.get(t) || [])]) f(e); }, listenerCount(t) { return (listeners.get(t) || new Set()).size; } };
+  if (options.matchMedia) window.matchMedia = options.matchMedia;
+  const docListeners = new Map(); let hostTheme = 'dark';
+  const document = { hidden: false, activeElement: null,
+    documentElement: { getAttribute(name) { return name === 'data-theme' ? hostTheme : null; }, addEventListener() {}, removeEventListener() {} },
+    body: { classList: { contains() { return false; } }, addEventListener() {}, removeEventListener() {} },
+    addEventListener(t, f) { if (!docListeners.has(t)) docListeners.set(t, new Set()); docListeners.get(t).add(f); },
+    removeEventListener(t, f) { if (docListeners.has(t)) docListeners.get(t).delete(f); },
+    fire(t, e) { for (const f of [...(docListeners.get(t) || [])]) f(e); }, listenerCount(t) { return (docListeners.get(t) || new Set()).size; } };
+  const clock = { now: options.clockStart || 10000 };
+  const performance = { now: () => clock.now };
+  const frames = new Map(); let nextFrame = 1; const rafStats = { cancelled: 0 };
+  const requestAnimationFrame = (fn) => { const id = nextFrame++; frames.set(id, fn); return id; };
+  const cancelAnimationFrame = (id) => { if (frames.delete(id)) rafStats.cancelled += 1; };
+  const raf = { requestAnimationFrame, cancelAnimationFrame, pump(ms = 16) { clock.now += ms; const cbs = [...frames.entries()]; frames.clear(); for (const [, fn] of cbs) fn(clock.now); }, get size() { return frames.size; }, stats: rafStats };
+  const regs = []; const dicts = new Map();
+  const locale = { register(ns, table) { dicts.set(ns, table); return () => {}; }, bind(ns) { return (key, params) => { const table = dicts.get(ns); const tpl = (table && table.en && table.en[key]) ?? key; return params ? String(tpl).replace(/\{(\w+)\}/g, (m, n) => Object.prototype.hasOwnProperty.call(params, n) ? String(params[n]) : m) : String(tpl); }; }, getSnapshot() { return { active: 'en', revision: 0 }; }, subscribe() { return () => {}; } };
+  const observers = [];
+  class MutationObserverStub { constructor(cb) { this.cb = cb; this.observed = []; this.disconnected = false; observers.push(this); } observe(target, opts) { this.observed.push({ target, opts }); } disconnect() { this.disconnected = true; } }
+  const ctx = { window, document, performance, fetch: options.fetchImpl, requestAnimationFrame, cancelAnimationFrame, MutationObserver: MutationObserverStub, require: (name) => { if (name === 'react') return options.react; throw new Error('unexpected require ' + name); },
+    slots: { inject(owner, cb) { regs.push({ owner, value: cb() }); }, register(opts, component) { return { opts, component }; } }, locale, effect(fn) { fn(); } };
+  vm.createContext(ctx);
+  new vm.Script(CLIENT, { filename: 'client.js' }).runInContext(ctx);
+  const plugin = window.definition.factory(ctx.require); plugin.apply(ctx);
+  return { plugin, window, document, ctx, regs, raf, clock, dicts, observers, setHostTheme(v) { hostTheme = v; } };
+}
+
+const STAR_UI = (over = {}) => [
+  { id: 'ui.shell', enabled: true }, { id: 'ui.nav.mode', enabled: over.nav === true },
+  { id: 'ui.star-map', enabled: over.starMap !== false },
+  { id: 'ui.star-map.enter-motion', enabled: over.enterMotion !== false },
+  { id: 'ui.star-map.lod', enabled: over.lod !== false },
+];
+function homeView(over = {}) {
+  const zero = { total: 0, active: 0, pending: 0, byState: {} };
+  return { enabled: true, view: 'home', data: { generatedAt: '2027-01-15T00:00:00.000Z', todos: { total: 0, counts: { memory: 0, experience: 0, skill: 0, rule: 0, jobs: 0 }, items: [] }, domains: { memory: { ...zero }, experience: { ...zero }, skill: { ...zero }, rule: { ...zero } }, switches: { total: 0, enabled: 0, disabled: 0, overridden: 0, criticalOff: [] }, anomalies: { total: 0, jobs: { status: 'ready', failed: [] }, items: [] } }, uiSwitches: STAR_UI(over) };
+}
+const TYPES = [['memory.fact', 'dodecahedron'], ['experience.lesson', 'octahedron'], ['skill.entry', 'cube'], ['rule.directive', 'tetrahedron']];
+function starFixture(over = {}) {
+  const themeCount = over.themeCount ?? 2; const nodeCount = over.nodeCount ?? 5;
+  const themes = []; for (let t = 0; t < themeCount; t += 1) themes.push({ id: 'theme-' + t, theme: 't' + t, label: (over.themeLabel || 'Theme ') + t, shape: 'sphere', count: 0 });
+  const nodes = []; const stateFor = over.stateFor || ((i) => (i % 3 === 0 ? 'draft' : 'active'));
+  for (let i = 0; i < nodeCount; i += 1) {
+    const [typeId, shape] = over.typeFor ? over.typeFor(i) : TYPES[i % TYPES.length];
+    const ti = i % themeCount; const state = typeof stateFor === 'string' ? stateFor : stateFor(i);
+    nodes.push({ id: 'n' + i, typeId, schemaVersion: 1, state, revision: 1, title: 'Node ' + i, theme: 't' + ti, themeId: 'theme-' + ti, shape, updatedAt: '2026-12-23T12:00:00.000Z' });
+    themes[ti].count += 1;
+  }
+  const edges = over.edges !== undefined ? over.edges : (nodeCount > 1 ? [{ id: 'e1', fromId: nodes[0].id, toId: nodes[1].id, relation: 'related-to' }] : []);
+  const map = over.switches || {};
+  const starSwitches = [
+    { id: 'ui.star-map.labels', enabled: map.labels === true }, { id: 'ui.star-map.layers', enabled: map.layers !== false }, { id: 'ui.star-map.relations', enabled: map.relations !== false },
+    { id: 'ui.star-map.motion', enabled: map.motion === true }, { id: 'ui.star-map.breathing', enabled: map.breathing === true }, { id: 'ui.star-map.stardust', enabled: map.stardust === true },
+    { id: 'ui.star-map.enter-motion', enabled: map.enterMotion !== false }, { id: 'ui.star-map.lod', enabled: map.lod !== false },
+  ];
+  const uiSwitches = STAR_UI({ starMap: over.starMap, enterMotion: over.enterMotion, lod: over.lod });
+  if (over.enabled === false) return { enabled: false, view: 'star-map', data: null, reason: over.reason || 'disabled by feature switch', starSwitches, uiSwitches };
+  const data = over.data || { root: { id: 'engram-root', title: 'Engram', shape: 'icosahedron' }, themes, nodes, edges };
+  return { enabled: true, view: 'star-map', data, starSwitches, uiSwitches };
+}
+function activeStar(over = {}) { return starFixture({ stateFor: 'active', ...over }); }
+
+function createApp(options = {}) {
+  const mini = miniReact(); const calls = [];
+  let starView = options.starView || starFixture();
+  let home = options.homeView || homeView(options.home || {});
+  let gate = options.gate || null; let commandImpl = options.commandImpl || null;
+  const fetchImpl = async (url, opts = {}) => {
+    const target = String(url); calls.push({ url: target, method: opts.method || 'GET', body: opts.body });
+    if (target === 'engram-api/command') { if (commandImpl) return commandImpl(calls[calls.length - 1], opts); return { ok: true, status: 200, json: async () => ({ ok: true, result: {} }) }; }
+    const m = /[?&]name=([^&]+)/.exec(target); const name = m ? decodeURIComponent(m[1]) : '';
+    if (options.viewHook) { const custom = await options.viewHook(name, calls[calls.length - 1]); if (custom) return custom; }
+    if (name === 'star-map') {
+      if (gate) await gate;
+      const current = typeof starView === 'function' ? starView() : starView;
+      if (current === 'error') return { ok: false, status: 500, json: async () => ({ ok: false, error: 'star view down' }) };
+      return { ok: true, status: 200, json: async () => ({ ok: true, view: current }) };
+    }
+    if (name === 'home') { const current = typeof home === 'function' ? home() : home; return { ok: true, status: 200, json: async () => ({ ok: true, view: current }) }; }
+    return { ok: false, status: 404, json: async () => ({ ok: false, error: 'no view ' + name }) };
+  };
+  const env = loadClient({ react: mini.react, fetchImpl, ...options });
+  const page = env.regs.find((r) => r.owner === 'main').value.component;
+  const overlay = env.regs.find((r) => r.owner === 'shell.overlay').value.component;
+  const app = {
+    mini, env, calls, plugin: env.plugin, star: env.plugin.__star, page, overlay, window: env.window, document: env.document,
+    getStarView: () => starView, setStarView: (v) => { starView = v; }, setHome: (v) => { home = v; }, setGate: (p) => { gate = p; }, setCommand: (fn) => { commandImpl = fn; },
+    renderPage() { return walk(mini.render('page', page)); },
+    renderOverlay() { return walk(mini.render('overlay', overlay)); },
+    renderStage(overlayTree) { const host = overlayTree.find((n) => n.type && n.type.name === 'StarMapPanel'); return host ? walk(mini.render('stage', host.type, host.props)) : null; },
+    commit() { mini.commit(); },
+    async settle() { await settle(); },
+    pump(frames = 1, ms = 16) { for (let i = 0; i < frames; i += 1) env.raf.pump(ms); },
+    pageHook(index) { const inst = mini.instances.get('page'); return inst ? inst.hooks[index] : undefined; },
+  };
+  return app;
+}
+
+function starEntry(tree) { return one(tree, 'data-engram-star-entry'); }
+function canvasOf(stageTree) { return stageTree.find((n) => n.type === 'canvas'); }
+function makeOverlayElement() {
+  const el = { focused: 0, focusables: [], focus() { el.focused += 1; }, getBoundingClientRect() { return { left: 0, top: 0, width: 1280, height: 800 }; }, querySelectorAll() { return el.focusables; } };
+  return el;
+}
+async function boot(options = {}) {
+  const app = createApp(options);
+  let tree = app.renderPage();
+  const scrollNode = one(tree, 'data-engram-scroll'); const fakeScroll = { scrollTop: options.scrollTop ?? 140 };
+  scrollNode.props.ref.current = fakeScroll;
+  const entry = starEntry(tree);
+  const fakeEntry = { focused: 0, focus() { fakeEntry.focused += 1; }, getBoundingClientRect() { return { left: 24, top: 18, width: 36, height: 36 }; } };
+  entry.props.ref.current = fakeEntry; app.fakeEntry = fakeEntry; app.fakeScroll = fakeScroll;
+  app.commit(); await app.settle();
+  tree = app.renderPage(); app.tree = tree;
+  return app;
+}
+async function openOverlay(app, options = {}) {
+  let tree = app.renderPage();
+  starEntry(tree).props.onClick();
+  tree = app.renderPage(); app.tree = tree;
+  if (options.beforeSettle) await options.beforeSettle(app);
+  await app.settle();
+  let overlayTree = app.renderOverlay();
+  const rootNode = one(overlayTree, 'data-engram-star-overlay');
+  if (!rootNode) throw new Error('overlay did not mount');
+  const fakeOverlay = makeOverlayElement(); rootNode.props.ref.current = fakeOverlay; app.fakeOverlay = fakeOverlay;
+  const stageNode = overlayTree.find((n) => n.props && n.props.className === 'engram-star-stage'); const fakeStage = { style: {} }; stageNode.props.ref.current = fakeStage; app.fakeStage = fakeStage;
+  app.commit();
+  overlayTree = app.renderOverlay();
+  const stageTree = app.renderStage(overlayTree);
+  let surface = null;
+  if (stageTree) {
+    const canvasNode = canvasOf(stageTree);
+    surface = fakeCanvas({ rect: options.canvasRect || { left: 0, top: 0, width: 1280, height: 800 }, onOp: options.onOp });
+    canvasNode.props.ref.current = surface.canvas; app.surface = surface; app.canvasNode = canvasNode;
+    app.commit(); await app.settle();
+  }
+  if (options.pump !== false) app.pump(options.frames ?? 36, 16);
+  tree = app.renderPage(); overlayTree = app.renderOverlay(); app.commit();
+  app.tree = tree; app.overlayTree = overlayTree; app.stageTree = app.renderStage(overlayTree);
+  return { tree, overlayTree, stageTree: app.stageTree, surface, rootNode, fakeOverlay, fakeStage };
+}
+function findNodeSpot(app) {
+  const surface = app.surface; const off = surface.state.ops.length; app.pump(1); const spots = frameSpots(surface, off);
+  for (const spot of spots) { pointerMove(app, spot.x, spot.y); app.pump(1); const hover = app.star.getStarState().hover; if (hover && hover.id) return { x: spot.x, y: spot.y, id: hover.id }; }
+  return null;
+}
+function frameSpots(surface, offset = 0) {
+  return surface.state.ops.slice(offset).filter((o) => o[0] === 'translate' && o[1] > 0 && o[2] > 0 && o[1] < 1270 && o[2] < 790).map((o) => ({ x: o[1], y: o[2] }));
+}
+function pointerDown(surface, x, y, extra = {}) { surface.dispatch('pointerdown', { button: 0, clientX: x, clientY: y, pointerId: 1, ...extra }); }
+function pointerMove(app, x, y, extra = {}) { app.window.fire('pointermove', { clientX: x, clientY: y, pointerId: 1, target: app.surface.canvas, ...extra }); }
+function pointerUp(app, x, y, extra = {}) { app.window.fire('pointerup', { clientX: x, clientY: y, pointerId: 1, target: app.surface.canvas, ...extra }); }
+function clickAt(app, x, y, extra = {}) { pointerDown(app.surface, x, y, extra); pointerUp(app, x, y, extra); }
+
+test('VC-STAR-1 entry fills the P4 slot in all three navigation positions; ui.star-map off keeps it visible but disabled with a reason', async () => {
+  const app = await boot({ homeView: homeView({ nav: true, starMap: true }) });
+  let tree = app.tree; const dict = app.env.dicts.get('engram');
+  assert.equal(Object.keys(dict.en).sort().join('|'), Object.keys(dict.zh).sort().join('|'), 'en/zh key sets stay paired');
+  const slots = attr(tree, 'data-engram-star-slot'); assert.equal(slots.length, 1); assert.equal(slots[0].props['data-engram-star-slot'], 'entry');
+  const entry = starEntry(tree); assert.ok(entry); assert.equal(entry.type, 'button'); assert.equal(entry.props.role, undefined, 'entry is not a tab');
+  assert.equal(entry.props['aria-label'], dict.en['star.entry']); assert.equal(entry.props.title, dict.en['star.entry']); assert.equal(dict.zh['star.entry'], '星图');
+  assert.equal(entry.props['aria-haspopup'], 'dialog'); assert.equal(entry.props['aria-controls'], 'engram-star-overlay');
+  assert.equal(entry.props['aria-expanded'], 'false'); assert.equal(entry.props['aria-pressed'], 'false'); assert.equal(entry.props['data-engram-star-entry-state'], 'closed');
+  assert.equal(walk(entry).some((n) => n.type === 'svg' && n.props['aria-hidden'] === 'true'), true, 'entry icon is aria-hidden');
+  const tablist = tree.find((n) => n.props && n.props.role === 'tablist');
+  assert.equal(walk(tablist).some((n) => n.props && n.props['data-engram-star-entry'] !== undefined), false, 'entry stays outside the tablist');
+  for (const position of ['top', 'left', 'right']) {
+    app.pageHook(13).value = { loaded: true, position, expanded: false, notice: null };
+    tree = app.renderPage();
+    const root = one(tree, 'data-engram-client', 'bound'); assert.equal(root.props['data-engram-nav-position'], position);
+    const slot = one(tree, 'data-engram-star-slot', 'entry'); assert.ok(slot, position + ' keeps the entry slot');
+    const topline = tree.find((n) => n.props && n.props.className === 'engram-topline'); assert.ok(topline);
+    assert.equal(topline.children[0], slot, 'slot is the first topline child in ' + position);
+    assert.equal(slot.children[0].props['data-engram-star-entry'] !== undefined, true, 'slot holds the entry button');
+    assert.equal(one(tree, 'data-engram-star-slot', 'reserved'), undefined, 'no reserved placeholder remains');
+    assert.equal(attr(tree, 'role', 'tab').length, 6, 'entry is not counted as a tab');
+  }
+  const css = tree.find((n) => n.type === 'style').children.join('');
+  assert.ok(css.includes('.engram-star-slot { flex: 0 0 auto; width: 36px; height: 36px; border-radius: var(--eng-r-md); }'), '36x36 slot preserved');
+  assert.ok(css.includes('.engram-star-entry { display: inline-flex;') && css.includes('[data-engram-client] :focus-visible { outline: 2px solid var(--eng-accent); outline-offset: 2px; }'), 'entry focus style exists');
+  const off = await boot({ homeView: homeView({ starMap: false }) });
+  const offTree = off.tree; const offEntry = starEntry(offTree);
+  assert.ok(offEntry, 'disabled entry remains visible'); assert.equal(offEntry.props['aria-disabled'], 'true'); assert.equal(offEntry.props['data-engram-star-entry-state'], 'disabled');
+  assert.equal(offEntry.props.title, dict.en['star.entry.disabled']); assert.equal(offEntry.props['aria-describedby'], 'engram-star-entry-reason');
+  const reason = offTree.find((n) => n.props && n.props.id === 'engram-star-entry-reason'); assert.ok(reason); assert.equal(textOf(reason), dict.en['star.entry.disabled']);
+  const beforeCalls = off.calls.length; offEntry.props.onClick();
+  assert.equal(off.star.getStarState().open, false, 'disabled entry never opens the overlay');
+  assert.equal(off.calls.length, beforeCalls);
+  off.commit(); await off.settle(); assert.equal(off.calls.some((c) => c.url.includes('star-map')), false);
+});
+
+test('VC-STAR-2 tab strip is 6 tabs in order; no star-map tab; stale active state falls back safely', async () => {
+  const app = await boot({}); let tree = app.tree; const dict = app.env.dicts.get('engram');
+  const tabs = () => tree.filter((n) => n.props && n.props.role === 'tab');
+  assert.equal(tabs().length, 6);
+  assert.deepEqual(tabs().map((t) => t.props['data-engram-tab']), ['home', 'knowledge-tree', 'inbox', 'skill-manager', 'runtime-trace', 'controls']);
+  assert.deepEqual(tabs().map(textOf), ['Overview', 'Knowledge map', 'Inbox', 'Skills', 'Runtime trace', 'Controls']);
+  for (const key of ['workbench.home', 'workbench.knowledge-tree', 'workbench.inbox', 'workbench.skill-manager', 'workbench.runtime-trace', 'workbench.controls']) assert.ok(dict.zh[key]);
+  assert.ok(dict.zh['workbench.star-map'] && dict.en['workbench.star-map'], 'HUD title key stays available');
+  assert.equal(tabs().some((t) => t.props.id === 'engram-tab-star-map' || t.props['data-engram-tab'] === 'star-map'), false, 'no star-map tab node');
+  assert.equal(app.pageHook(0).value, 'home');
+  assert.equal(tabs()[0].props['aria-selected'], 'true');
+  tabs().find((t) => t.props['data-engram-tab'] === 'knowledge-tree').props.onClick();
+  tree = app.renderPage(); assert.equal(app.pageHook(0).value, 'knowledge-tree');
+  app.pageHook(0).value = 'star-map';
+  assert.doesNotThrow(() => { tree = app.renderPage(); });
+  const unknown = one(tree, 'data-engram-unknown-view', 'star-map'); assert.ok(unknown, 'stale active falls back to a graceful page');
+  assert.ok(textOf(unknown).includes(dict.en['workbench.home']), 'stale title uses the home fallback');
+  assert.equal(tabs().length, 6); assert.equal(tabs().filter((t) => t.props['aria-selected'] === 'true').length, 0);
+  assert.ok(starEntry(tree), 'entry still renders with a stale active tab');
+});
+
+test('VC-STAR-3 host shell.overlay port: open fetches only view?name=star-map, preserves the page, and renders loading/ready/error/disabled/empty', async () => {
+  const app = await boot({ starView: activeStar() });
+  const homePayloadRef = app.pageHook(1).value;
+  assert.equal(app.star.getStarState().open, false);
+  assert.equal(walk(app.renderOverlay()).length, 0, 'closed overlay renders no DOM');
+  assert.deepEqual(app.calls.map((c) => c.url), ['engram-api/view?name=home']);
+  const overlayReg = app.env.regs.find((r) => r.owner === 'shell.overlay'); assert.ok(overlayReg);
+  assert.deepEqual(plain(overlayReg.value.opts), { name: 'shell.overlay', id: 'engram.star-overlay', order: 40 });
+  assert.equal(app.env.regs.length, 3); assert.deepEqual(app.env.regs.map((r) => r.owner).sort(), ['main', 'shell.overlay', 'sidebar.panellist']);
+  let tree = app.renderPage(); starEntry(tree).props.onClick();
+  tree = app.renderPage(); assert.equal(starEntry(tree).props['aria-expanded'], 'true'); assert.equal(starEntry(tree).props['data-engram-star-entry-state'], 'open');
+  await app.settle(); tree = app.renderPage(); assert.equal(app.pageHook(0).value, 'home', 'active tab is unchanged'); assert.equal(app.pageHook(1).value, homePayloadRef, 'page payload keeps its reference');
+  assert.deepEqual(app.calls.map((c) => c.url), ['engram-api/view?name=home', 'engram-api/view?name=star-map'], 'only the star-map view is requested');
+  const ovTree = app.renderOverlay(); const root = one(ovTree, 'data-engram-star-overlay'); assert.ok(root);
+  assert.equal(root.props.role, 'dialog'); assert.equal(root.props['aria-modal'], 'true'); assert.equal(root.props.id, 'engram-star-overlay');
+  assert.equal(root.props['aria-label'], app.env.dicts.get('engram').en['star.overlay.label']); assert.equal(root.props['data-engram-star-phase'], 'opening');
+  let releaseGate; const gate = new Promise((resolve) => { releaseGate = resolve; }); const slow = await boot({ starView: activeStar(), gate });
+  let slowTree = slow.renderPage(); starEntry(slowTree).props.onClick(); await tick(); await tick();
+  let slowOverlay = slow.renderOverlay(); assert.ok(one(slowOverlay, 'data-engram-star-loading'), 'loading notice is rendered');
+  releaseGate(); slow.setGate(null); await slow.settle(); slowOverlay = slow.renderOverlay(); assert.equal(one(slowOverlay, 'data-engram-star-loading'), undefined);
+  const bad = await boot({ starView: 'error' }); await openOverlay(bad);
+  let errorTree = bad.overlayTree; const errorBox = one(errorTree, 'data-engram-star-error'); assert.ok(errorBox); assert.equal(errorBox.props.role, 'alert');
+  assert.ok(textOf(errorBox).includes('star view down')); const retry = one(errorTree, 'data-engram-star-retry'); assert.ok(retry);
+  const beforeRetry = bad.calls.filter((c) => c.url.includes('name=star-map')).length; bad.setStarView(activeStar());
+  retry.props.onClick(); await bad.settle(); errorTree = bad.renderOverlay();
+  assert.equal(one(errorTree, 'data-engram-star-error'), undefined, 'retry recovers');
+  assert.equal(bad.calls.filter((c) => c.url.includes('name=star-map')).length, beforeRetry + 1); assert.equal(bad.star.getStarState().payload.status, 'ready');
+  const disabled = await boot({ starView: starFixture({ enabled: false, reason: 'disabled by feature switch' }) }); await openOverlay(disabled);
+  const disabledBox = one(disabled.overlayTree, 'data-engram-star-disabled'); assert.ok(disabledBox); assert.ok(textOf(disabledBox).includes('disabled by feature switch'));
+  const goto = one(disabled.overlayTree, 'data-engram-star-open-controls'); assert.ok(goto);
+  goto.props.onClick(); assert.equal(disabled.star.getStarState().open, false);
+  disabled.tree = disabled.renderPage(); assert.equal(disabled.pageHook(0).value, 'controls', 'open-controls switches the underlying page to controls');
+  const empty = await boot({ starView: activeStar({ data: { root: { id: 'engram-root', title: 'Engram', shape: 'icosahedron' }, themes: [], nodes: [], edges: [] } }) });
+  const emptyOpen = await openOverlay(empty);
+  assert.ok(emptyOpen.stageTree.some((n) => n.type && n.type.name === 'EmptyState'), 'empty star map shows the deep-space EmptyState');
+  assert.ok(JSON.stringify(emptyOpen.stageTree).includes(app.env.dicts.get('engram').en['star.empty']));
+});
+
+test('VC-STAR-4 spread animation: pure reducer/matrix, 240ms opening, immediate-open toggle, rAF cancellation and geometry-matched close toggle', async () => {
+  const app0 = await boot({}); const star = app0.star;
+  assert.equal(star.starPhaseReduce('closed', 'OPEN'), 'opening'); assert.equal(star.starPhaseReduce('opening', 'OPENED'), 'open');
+  assert.equal(star.starPhaseReduce('open', 'CLOSE'), 'closing'); assert.equal(star.starPhaseReduce('closing', 'CLOSED'), 'closed');
+  assert.equal(star.starPhaseReduce('opening', 'CLOSE'), 'closed', 'closing during opening skips the closing animation');
+  assert.equal(star.starPhaseReduce('opening', 'SETTLE'), 'open'); assert.equal(star.starPhaseReduce('closing', 'SETTLE'), 'closed');
+  assert.equal(star.starPhaseReduce('closed', 'OPEN_INSTANT'), 'open'); assert.equal(star.STAR_OPEN_MS, 240); assert.equal(star.STAR_CLOSE_MS, 180);
+  const start = star.starSpreadStart({ left: 24, top: 18, width: 36, height: 36 }, { left: 0, top: 0, width: 1280, height: 800 });
+  assert.deepEqual({ ...start }, { tx: 24, ty: 18, sx: 36 / 1280, sy: 36 / 800, width: 1280, height: 800 });
+  assert.deepEqual({ ...star.starSpreadTransform(start, 0) }, { tx: 24, ty: 18, sx: 36 / 1280, sy: 36 / 800 });
+  assert.deepEqual({ ...star.starSpreadTransform(start, 1) }, { tx: 0, ty: 0, sx: 1, sy: 1 });
+  const half = star.starSpreadTransform(start, 0.5); assert.equal(half.tx, 12); assert.equal(half.ty, 9);
+  const app = await boot({ clockStart: 5000, starView: activeStar() });
+  let tree = app.renderPage(); starEntry(tree).props.onClick(); tree = app.renderPage(); await app.settle();
+  let ovTree = app.renderOverlay(); let rootNode = one(ovTree, 'data-engram-star-overlay'); assert.equal(rootNode.props['data-engram-star-phase'], 'opening');
+  let stageNode = ovTree.find((n) => n.props && n.props.className === 'engram-star-stage');
+  assert.equal(stageNode.props.style.transform, 'translate(24px, 18px) scale(0.028125, 0.045)', 't=0 starts at the entry geometry');
+  const fakeOverlay = makeOverlayElement(); rootNode.props.ref.current = fakeOverlay; const fakeStage = { style: {} }; stageNode.props.ref.current = fakeStage; app.commit();
+  app.env.raf.pump(120);
+  const expectedMid = star.starSpreadTransform(start, 1 - Math.pow(1 - 0.5, 3));
+  const expectedMidCss = 'translate(' + expectedMid.tx + 'px, ' + expectedMid.ty + 'px) scale(' + expectedMid.sx + ', ' + expectedMid.sy + ')';
+  assert.equal(fakeStage.style.transform, expectedMidCss, 'half time uses ease-out cubic progress');
+  app.pump(1, 130); assert.equal(app.star.getStarState().phase, 'open', '240ms finish opens the phase');
+  assert.equal(fakeStage.style.transform, 'translate(0px, 0px) scale(1, 1)');
+  ovTree = app.renderOverlay(); rootNode = one(ovTree, 'data-engram-star-overlay'); assert.equal(rootNode.props['data-engram-star-phase'], 'open');
+  assert.equal(rootNode.props['data-engram-star-motion'], 'animated'); app.commit();
+  const app2 = await boot({ clockStart: 6000, starView: activeStar() });
+  tree = app2.renderPage(); starEntry(tree).props.onClick(); tree = app2.renderPage(); await app2.settle();
+  assert.equal(app2.star.getStarState().phase, 'opening');
+  tree = app2.renderPage(); starEntry(tree).props.onClick();
+  assert.equal(app2.star.getStarState().phase, 'open', 'entry click during opening completes to open immediately');
+  ovTree = app2.renderOverlay(); assert.equal(one(ovTree, 'data-engram-star-overlay').props['data-engram-star-phase'], 'open');
+  const app3 = await boot({ clockStart: 7000, starView: activeStar() });
+  tree = app3.renderPage(); starEntry(tree).props.onClick(); tree = app3.renderPage(); await app3.settle();
+  ovTree = app3.renderOverlay(); rootNode = one(ovTree, 'data-engram-star-overlay'); rootNode.props.ref.current = makeOverlayElement();
+  stageNode = ovTree.find((n) => n.props && n.props.className === 'engram-star-stage'); stageNode.props.ref.current = { style: {} }; app3.commit();
+  const pendingFrames = app3.env.raf.size; assert.ok(pendingFrames >= 1, 'opening schedules animation frames');
+  app3.mini.unmount('overlay');
+  assert.equal(app3.env.raf.size, pendingFrames - 1, 'unmount cancels the pending opening frame');
+  assert.ok(app3.env.raf.stats.cancelled >= 1, 'cancelAnimationFrame is called during cleanup');
+  const appSkip = await boot({ clockStart: 8000, starView: activeStar(), homeView: homeView({ enterMotion: false }) });
+  tree = appSkip.renderPage(); starEntry(tree).props.onClick(); tree = appSkip.renderPage();
+  assert.equal(appSkip.star.getStarState().phase, 'open'); assert.equal(appSkip.star.getStarState().motion, 'off');
+  ovTree = appSkip.renderOverlay(); rootNode = one(ovTree, 'data-engram-star-overlay'); assert.equal(rootNode.props['data-engram-star-motion'], 'off');
+  assert.equal(rootNode.props['data-engram-star-reveal'], 'skipped');
+  rootNode.props.ref.current = makeOverlayElement(); stageNode = ovTree.find((n) => n.props && n.props.className === 'engram-star-stage'); stageNode.props.ref.current = { style: {} };
+  appSkip.commit(); assert.equal(appSkip.env.raf.size, 0, 'no animation frames are scheduled when motion is off');
+  const closeApp = await boot({ starView: activeStar() });
+  const opened = await openOverlay(closeApp, { frames: 36 });
+  const closeToggle = one(opened.overlayTree, 'data-engram-star-close'); assert.ok(closeToggle); assert.equal(closeToggle.type, 'button');
+  assert.equal(closeToggle.props['aria-label'], closeApp.env.dicts.get('engram').en['star.entry']); assert.equal(closeToggle.props['aria-expanded'], 'true'); assert.equal(closeToggle.props['aria-pressed'], 'true');
+  assert.equal(closeToggle.props.style.left, '24px'); assert.equal(closeToggle.props.style.top, '18px'); assert.equal(closeToggle.props.style.width, '36px'); assert.equal(closeToggle.props.style.height, '36px');
+});
+
+test('VC-STAR-5 closing returns to the original page: ESC capture, 180ms unload, state/scroll/focus restore, inert toggle, opening ESC immediate', async () => {
+  const app = await boot({ scrollTop: 200, starView: activeStar() });
+  const homePayloadRef = app.pageHook(1).value;
+  app.pageHook(3).value = 'alice'; app.pageHook(5).value = 'auto-1'; app.pageHook(7).value = { tab: 'controls', switchId: 'memory.pack' }; app.pageHook(6).value = { kind: 'tab', id: 'inbox' };
+  let tree = app.renderPage(); assert.equal(app.fakeScroll.scrollTop, 200);
+  await openOverlay(app);
+  assert.equal(app.fakeScroll.scrollTop, 0, 'entering the overlay pins the underlying scroller to the top');
+  assert.equal(app.star.getStarState().scrollTop, 200, 'the original scroll position is saved');
+  tree = app.renderPage(); let root = one(tree, 'data-engram-client', 'bound');
+  assert.equal(root.props.inert, 'inert'); assert.equal(root.props['aria-hidden'], 'true');
+  assert.equal(app.pageHook(0).value, 'home'); assert.equal(app.pageHook(1).value, homePayloadRef);
+  assert.equal(app.pageHook(3).value, 'alice'); assert.equal(app.pageHook(5).value, 'auto-1'); assert.deepEqual(plain(app.pageHook(7).value), { tab: 'controls', switchId: 'memory.pack' }); assert.deepEqual(plain(app.pageHook(6).value), { kind: 'tab', id: 'inbox' });
+  let prevented = 0; let stopped = 0;
+  app.document.fire('keydown', { key: 'Escape', preventDefault() { prevented += 1; }, stopPropagation() { stopped += 1; } });
+  assert.equal(prevented, 1); assert.equal(stopped, 1); assert.equal(app.star.getStarState().phase, 'closing');
+  let ovTree = app.renderOverlay(); assert.equal(one(ovTree, 'data-engram-star-overlay').props['data-engram-star-phase'], 'closing'); app.commit();
+  app.pump(6, 16); assert.equal(app.star.getStarState().open, true, 'still closing before 180ms'); assert.equal(app.star.getStarState().phase, 'closing');
+  app.pump(8, 16); assert.equal(app.star.getStarState().open, false, 'closing finishes after 180ms'); assert.equal(app.star.getStarState().phase, 'closed');
+  assert.equal(app.fakeScroll.scrollTop, 200, 'scroll position restored'); assert.equal(app.fakeEntry.focused, 0, 'focus waits until the inert page root is removed');
+  assert.equal(walk(app.renderOverlay()).length, 0, 'overlay unmounts after closing');
+  tree = app.renderPage(); root = one(tree, 'data-engram-client', 'bound'); assert.equal(root.props.inert, undefined); assert.equal(root.props['aria-hidden'], undefined);
+  app.commit(); assert.equal(app.fakeEntry.focused, 1, 'focus returns to the entry after the inert root is removed');
+  assert.equal(app.pageHook(0).value, 'home'); assert.equal(app.pageHook(1).value, homePayloadRef);
+  assert.equal(app.fakeScroll.scrollTop, 200);
+  const app2 = await boot({ scrollTop: 90, starView: activeStar() }); const opened2 = await openOverlay(app2);
+  const closeButton = one(opened2.overlayTree, 'data-engram-star-close'); closeButton.props.onClick();
+  assert.equal(app2.star.getStarState().phase, 'closing'); app2.renderOverlay(); app2.commit(); app2.pump(14, 16);
+  assert.equal(app2.star.getStarState().open, false); assert.equal(app2.fakeScroll.scrollTop, 90); app2.renderPage(); app2.commit(); assert.equal(app2.fakeEntry.focused, 1);
+  const app3 = await boot({ scrollTop: 55, starView: activeStar() });
+  tree = app3.renderPage(); starEntry(tree).props.onClick(); tree = app3.renderPage(); app3.commit(); await app3.settle();
+  assert.equal(app3.star.getStarState().phase, 'opening'); assert.equal(app3.env.raf.size, 0);
+  app3.document.fire('keydown', { key: 'Escape', preventDefault() {}, stopPropagation() {} });
+  assert.equal(app3.star.getStarState().phase, 'closed'); assert.equal(app3.star.getStarState().open, false);
+  assert.equal(app3.fakeScroll.scrollTop, 55); app3.renderPage(); app3.commit(); assert.equal(app3.fakeEntry.focused, 1); assert.equal(app3.env.raf.size, 0, 'no closing animation frames');
+});
+
+test('VC-STAR-5/P1-1 inert-aware focus: closing never focuses inside the inert page root; focus lands on the entry exactly once after inert is removed', async () => {
+  const makeProbe = (app) => {
+    const probe = { inert: false, ignored: 0, effective: 0 };
+    app.fakeEntry.focus = () => { if (probe.inert) probe.ignored += 1; else probe.effective += 1; };
+    probe.sync = (tree) => { probe.inert = !!one(tree, 'data-engram-client', 'bound').props.inert; return probe.inert; };
+    return probe;
+  };
+  const animated = await boot({ scrollTop: 120, starView: activeStar() }); const p1 = makeProbe(animated);
+  let tree = animated.renderPage(); p1.sync(tree);
+  await openOverlay(animated, { frames: 36 });
+  tree = animated.renderPage(); assert.equal(p1.sync(tree), true, 'page root is inert while open');
+  animated.document.fire('keydown', { key: 'Escape', preventDefault() {}, stopPropagation() {} });
+  animated.renderOverlay(); animated.commit(); animated.pump(14, 16);
+  assert.equal(animated.star.getStarState().open, false);
+  assert.equal(p1.effective, 0, 'no focus lands before inert is removed'); assert.equal(p1.ignored, 0, 'no focus is even attempted against an inert subtree');
+  tree = animated.renderPage(); assert.equal(p1.sync(tree), false, 'inert is removed with the closed re-render');
+  animated.commit();
+  assert.equal(p1.effective, 1, 'focus lands on the entry after inert removal'); assert.equal(p1.ignored, 0);
+  animated.commit(); tree = animated.renderPage(); animated.commit();
+  assert.equal(p1.effective, 1, 'focus lands exactly once across later re-renders');
+  const viaButton = await boot({ scrollTop: 90, starView: activeStar() }); const p2 = makeProbe(viaButton);
+  await openOverlay(viaButton, { frames: 36 });
+  let tree2 = viaButton.renderPage(); p2.sync(tree2);
+  one(viaButton.renderOverlay(), 'data-engram-star-close').props.onClick();
+  viaButton.renderOverlay(); viaButton.commit(); viaButton.pump(14, 16);
+  assert.equal(viaButton.star.getStarState().open, false); assert.equal(p2.effective, 0); assert.equal(p2.ignored, 0);
+  tree2 = viaButton.renderPage(); assert.equal(p2.sync(tree2), false); viaButton.commit();
+  assert.equal(p2.effective, 1); assert.equal(p2.ignored, 0);
+  const media = { matches: true, addEventListener() {}, removeEventListener() {} };
+  const reduced = await boot({ scrollTop: 30, starView: activeStar(), matchMedia: () => media }); const p3 = makeProbe(reduced);
+  await openOverlay(reduced, { frames: 4 });
+  let tree3 = reduced.renderPage(); assert.equal(p3.sync(tree3), true);
+  reduced.document.fire('keydown', { key: 'Escape', preventDefault() {}, stopPropagation() {} });
+  reduced.renderOverlay(); reduced.commit();
+  assert.equal(reduced.star.getStarState().open, false); assert.equal(p3.effective, 0); assert.equal(p3.ignored, 0);
+  tree3 = reduced.renderPage(); assert.equal(p3.sync(tree3), false); reduced.commit();
+  assert.equal(p3.effective, 1); assert.equal(p3.ignored, 0);
+  const opening = await boot({ scrollTop: 55, starView: activeStar() }); const p4 = makeProbe(opening);
+  tree = opening.renderPage(); p4.sync(tree);
+  starEntry(tree).props.onClick(); tree = opening.renderPage(); opening.commit(); await opening.settle();
+  assert.equal(p4.sync(tree), true);
+  opening.document.fire('keydown', { key: 'Escape', preventDefault() {}, stopPropagation() {} });
+  assert.equal(opening.star.getStarState().open, false); assert.equal(p4.effective, 0); assert.equal(p4.ignored, 0);
+  tree = opening.renderPage(); assert.equal(p4.sync(tree), false); opening.commit();
+  assert.equal(p4.effective, 1); assert.equal(p4.ignored, 0);
+});
+
+test('VC-STAR-6 full-viewport canvas: rect/dpr sizing, resize refit or ratio preserve, no page scroll, passive:false wheel, cleanup', async () => {
+  const app = await boot({ starView: activeStar({ nodeCount: 80, themeCount: 10 }), dpr: 3 });
+  const opened = await openOverlay(app, { canvasRect: { left: 0, top: 0, width: 1440, height: 900 } });
+  const surface = opened.surface; const cam = app.star.getStarCamera();
+  assert.equal(surface.canvas.width, 2880, 'canvas backing width follows the viewport at dpr cap 2'); assert.equal(surface.canvas.height, 1800);
+  assert.ok(surface.state.transforms.some((t) => t[0] === 2 && t[3] === 2), 'dpr transform applied (capped at 2, not 3)');
+  assert.deepEqual(plain(surface.state.listenerOptions.wheel), { passive: false }, 'wheel listener is non-passive');
+  assert.equal(surface.state.listenerOptions.touchstart.passive, false);
+  const css = app.tree.find((n) => n.type === 'style').children.join('');
+  assert.ok(css.includes('.engram-star-overlay { position: absolute; inset: 0; overflow: hidden;'), 'overlay root CSS');
+  assert.ok(css.includes('.engram-star-stage { position: absolute; inset: 0; overflow: hidden;'), 'stage CSS');
+  assert.ok(css.includes('.engram-star-canvas-wrap { position: absolute; inset: 0; overflow: hidden; }'), 'canvas wrap CSS');
+  assert.ok(css.includes('.engram-star-overlay .engram-star-canvas-wrap canvas { display: block; width: 100%; height: 100%; touch-action: none; user-select: none; }'), 'canvas is full-bleed with no touch scrolling');
+  assert.ok(app.renderOverlay().some((n) => n.type === 'style' && n.children.join('').includes('.engram-star-overlay {')), 'overlay carries the stylesheet');
+  assert.equal(app.tree.some((n) => n.props && n.props['data-engram-star-map'] !== undefined), false, 'canvas is not inside the page tree or its scroller');
+  assert.equal(walk(one(app.tree, 'data-engram-scroll')).some((n) => n.props && n.props['data-engram-star-overlay'] !== undefined), false);
+  assert.equal(one(opened.overlayTree, 'data-engram-scroll'), undefined, 'overlay has no inner page scroller');
+  assert.equal(app.fakeScroll.scrollTop, 0, 'underlying scroller stays at top while open');
+  const beforeFit = cam.defaultDist; surface.setRect({ width: 1000, height: 700 });
+  app.window.fire('resize', {});
+  assert.equal(surface.canvas.width, 2000); assert.equal(surface.canvas.height, 1400);
+  assert.notEqual(cam.defaultDist, beforeFit, 'resize recomputes the fit when the user has not zoomed');
+  assert.equal(cam.dist, cam.defaultDist); assert.equal(cam.panX, 0);
+  app.pump(1); assert.equal(app.fakeScroll.scrollTop, 0);
+  surface.dispatch('wheel', { deltaY: 200, clientX: 500, clientY: 350, preventDefault() {} });
+  app.pump(30); const zoomed = { dist: cam.dist, target: cam.targetDist, panX: cam.panX, panY: cam.panY };
+  assert.ok(zoomed.dist > 520);
+  surface.setRect({ width: 1200, height: 840 }); app.window.fire('resize', {});
+  assert.ok(Math.abs(cam.dist - Math.max(520, Math.min(3200, zoomed.dist / 1.2))) < 1, 'manual zoom scales with the new viewport');
+  const listenerCountBefore = app.window.listenerCount('resize'); assert.ok(listenerCountBefore >= 1);
+  app.mini.unmount('stage');
+  assert.equal(app.window.listenerCount('resize'), listenerCountBefore - 1, 'renderer removes its resize listener');
+  app.mini.unmount('overlay'); assert.equal(app.env.raf.size, 0, 'no animation frames survive unmount');
+  assert.ok(app.env.raf.stats.cancelled >= 1);
+});
+
+test('VC-STAR-7 wheel zoom: normalized delta, clamped target, pointer anchor held across damped frames, HUD/keyboard zoom and reset', async () => {
+  const app0 = await boot({}); const star = app0.star;
+  assert.equal(star.normalizeStarWheelDelta({ deltaY: -100 }), -100); assert.equal(star.normalizeStarWheelDelta({ deltaY: -100, deltaMode: 1 }), -480);
+  assert.equal(star.normalizeStarWheelDelta({ deltaY: 2, deltaMode: 2 }), 480); assert.ok(star.starWheelFactor(-100) < 1 && star.starWheelFactor(-100) > 0); assert.ok(star.starWheelFactor(100) > 1);
+  const inv = star.applyStarZoomAnchor(10, -20, 120, -80, 0.8);
+  assert.ok(Math.abs((120 + 10) / 0.8 - inv.panX - 120) < 1e-9, 'anchored point keeps its screen x');
+  assert.ok(Math.abs((-80 - 20) / 0.8 - inv.panY - (-80)) < 1e-9, 'anchored point keeps its screen y');
+  const app = await boot({ starView: activeStar() }); const opened = await openOverlay(app, { frames: 36 }); const surface = opened.surface; const cam = app.star.getStarCamera();
+  const D = cam.defaultDist; const W = 1280; const H = 800;
+  let prevented = false; surface.dispatch('wheel', { deltaY: -100, clientX: 900, clientY: 300, deltaMode: 0, preventDefault() { prevented = true; } });
+  assert.equal(prevented, true); assert.equal(cam.zoomAnchor.dx, 900 - W / 2); assert.equal(cam.zoomAnchor.dy, 300 - H / 2);
+  assert.ok(cam.targetDist < D); assert.ok(cam.targetDist >= star.STAR_ZOOM_MIN); assert.equal(cam.dist, D, 'zoom target is applied through damping, not instantly');
+  const dx = 260; const dy = -100; let damped = false;
+  for (let i = 0; i < 12; i += 1) {
+    const prevDist = cam.dist; const prevPanX = cam.panX; const prevPanY = cam.panY; app.pump(1);
+    const ratio = cam.dist / prevDist; if (ratio < 1 - 1e-9) damped = true;
+    if (Math.abs(ratio - 1) > 1e-9) {
+      assert.ok(Math.abs((dx + prevPanX) / ratio - cam.panX - dx) < 1e-5, 'anchor x invariant under damped zoom frame ' + i);
+      assert.ok(Math.abs((dy + prevPanY) / ratio - cam.panY - dy) < 1e-5, 'anchor y invariant under damped zoom frame ' + i);
+    }
+  }
+  assert.ok(damped, 'dist changes progressively across frames');
+  app.pump(40); assert.ok(Math.abs(cam.dist - cam.targetDist) <= 0.5 + 1e-9, 'damping converges on the target');
+  for (let i = 0; i < 30; i += 1) surface.dispatch('wheel', { deltaY: -480, clientX: 640, clientY: 400, preventDefault() {} });
+  assert.equal(cam.targetDist, star.STAR_ZOOM_MIN);
+  for (let i = 0; i < 60; i += 1) surface.dispatch('wheel', { deltaY: 480, clientX: 640, clientY: 400, preventDefault() {} });
+  assert.equal(cam.targetDist, star.STAR_ZOOM_MAX);
+  const beforePinch = cam.targetDist; surface.dispatch('wheel', { deltaY: -40, ctrlKey: true, clientX: 640, clientY: 400, preventDefault() {} });
+  assert.ok(cam.targetDist < beforePinch, 'ctrlKey wheel pinch zooms');
+  let ovTree = app.renderOverlay(); const resetBtn = () => one(ovTree, 'data-engram-star-zoom', 'reset');
+  resetBtn().props.onClick(); assert.equal(cam.dist, cam.defaultDist); assert.equal(cam.panX, 0); assert.equal(cam.panY, 0); assert.equal(app.star.getStarState().zoomPercent, 100);
+  one(ovTree, 'data-engram-star-zoom', 'in').props.onClick(); assert.ok(Math.abs(cam.targetDist - Math.max(star.STAR_ZOOM_MIN, cam.defaultDist * 0.92)) < 0.01);
+  app.pump(40); ovTree = app.renderOverlay(); assert.ok(parseInt(resetBtn().children.join(''), 10) > 100, 'HUD zoom percent updates after damping');
+  one(ovTree, 'data-engram-star-zoom', 'out').props.onClick(); assert.ok(cam.targetDist > 520);
+  const canvasNode = app.canvasNode; let kp = 0;
+  canvasNode.props.onKeyDown({ key: '+', preventDefault() { kp += 1; } }); assert.equal(kp, 1); assert.ok(cam.targetDist < cam.defaultDist);
+  canvasNode.props.onKeyDown({ key: '0', preventDefault() {} }); assert.equal(cam.dist, cam.defaultDist); assert.equal(cam.panX, 0); assert.equal(cam.yaw, -0.42); assert.equal(cam.pitch, 0.26);
+});
+
+test('VC-STAR-8 drag pans by default, click is suppressed beyond the threshold, Shift+drag rotates, layers pan/pinch work', async () => {
+  const app = await boot({ starView: activeStar() }); const opened = await openOverlay(app, { frames: 36 }); const surface = opened.surface; const cam = app.star.getStarCamera();
+  assert.equal(surface.canvas.style.cursor, 'grab');
+  pointerDown(surface, 600, 400); assert.equal(surface.canvas.style.cursor, 'grabbing');
+  pointerMove(app, 640, 420);
+  assert.equal(cam.panX, -40); assert.equal(cam.panY, -20); assert.equal(cam.yaw, -0.42); assert.equal(cam.pitch, 0.26, 'plain drag does not rotate');
+  assert.equal(app.star.getStarState().selectedId, null);
+  pointerUp(app, 640, 420); assert.equal(app.star.getStarState().selectedId, null, 'drag release does not click-select');
+  assert.equal(app.star.getStarState().hover, null); assert.equal(surface.canvas.style.cursor, 'grab');
+  const spot = findNodeSpot(app); assert.ok(spot, 'hovering a projected node publishes its id'); assert.equal(surface.canvas.style.cursor, 'pointer');
+  pointerDown(surface, spot.x, spot.y); pointerMove(app, spot.x + 2, spot.y + 1); pointerUp(app, spot.x + 2, spot.y + 1);
+  assert.equal(app.star.getStarState().selectedId, spot.id, 'sub-threshold movement is still a click');
+  clickAt(app, 6, 6); assert.equal(app.star.getStarState().selectedId, null, 'clicking empty space clears the selection');
+  const before = { yaw: cam.yaw, pitch: cam.pitch, panX: cam.panX, panY: cam.panY };
+  pointerDown(surface, 300, 300, { shiftKey: true }); pointerMove(app, 350, 310, { shiftKey: true }); pointerUp(app, 350, 310);
+  assert.ok(Math.abs(cam.yaw - (before.yaw + 50 * 0.006)) < 1e-9); assert.ok(Math.abs(cam.pitch - (before.pitch + 10 * 0.006)) < 1e-9);
+  assert.equal(cam.panX, before.panX); assert.equal(cam.panY, before.panY);
+  app.star.getStarStore().setLayout('layers'); let ovTree = app.renderOverlay(); app.commit();
+  let stageTree = app.renderStage(ovTree); const layerCanvas = canvasOf(stageTree); assert.equal(layerCanvas.props['data-engram-star-renderer'], 'star-sea-layers');
+  const surface2 = fakeCanvas(); layerCanvas.props.ref.current = surface2.canvas; app.commit(); app.pump(30, 16);
+  app.surface = surface2; const panBefore = { panX: cam.panX, panY: cam.panY, yaw: cam.yaw };
+  pointerDown(surface2, 600, 400); pointerMove(app, 650, 410); pointerUp(app, 650, 410);
+  assert.equal(cam.panX, panBefore.panX - 50); assert.equal(cam.panY, panBefore.panY - 10); assert.equal(cam.yaw, panBefore.yaw, 'layers plain drag pans');
+  const rotBefore = { yaw: cam.yaw, pitch: cam.pitch, panX: cam.panX };
+  pointerDown(surface2, 300, 300, { shiftKey: true }); pointerMove(app, 320, 305, { shiftKey: true }); pointerUp(app, 320, 305);
+  assert.ok(Math.abs(cam.yaw - (rotBefore.yaw + 20 * 0.006)) < 1e-9); assert.equal(cam.panX, rotBefore.panX);
+  let pinchPrevented = 0; const touch = (touches) => ({ touches, preventDefault() { pinchPrevented += 1; } });
+  surface2.dispatch('touchstart', touch([{ clientX: 100, clientY: 100 }, { clientX: 200, clientY: 100 }]));
+  const pinchTargetBefore = cam.targetDist;
+  surface2.dispatch('touchmove', touch([{ clientX: 120, clientY: 100 }, { clientX: 180, clientY: 100 }]));
+  assert.ok(cam.targetDist > pinchTargetBefore, 'pinch out increases the target distance'); assert.ok(pinchPrevented >= 2);
+  surface2.dispatch('touchend', { touches: [] });
+});
+
+test('VC-STAR-9 double-click focuses a node, empty double-click resets, drag-then-click does not focus, keyboard F/0, aggregate expand', async () => {
+  const app = await boot({ starView: activeStar() }); const opened = await openOverlay(app, { frames: 36 }); const surface = opened.surface; const cam = app.star.getStarCamera();
+  let spot = findNodeSpot(app); assert.ok(spot, 'a node spot is available'); const state0 = app.star.getStarState(); const focusSeq0 = state0.focusSeq;
+  clickAt(app, spot.x, spot.y); const selected = app.star.getStarState().selectedId; assert.ok(selected);
+  assert.equal(app.star.getStarState().focusSeq, focusSeq0, 'single click selects without focusing');
+  clickAt(app, spot.x, spot.y);
+  const state1 = app.star.getStarState(); assert.equal(state1.focusSeq, focusSeq0 + 1, 'second click within 300ms focuses'); assert.equal(state1.focusId, selected);
+  const D = cam.defaultDist; const expectedDist = Math.max(520, Math.min(3200, D * 0.55));
+  app.pump(1); assert.ok(Math.abs(cam.targetDist - expectedDist) < 1e-6, 'focus tightens the zoom target');
+  app.pump(60); assert.ok(Math.abs(cam.dist - cam.targetDist) < 1);
+  const after = surface.state.ops.length; app.pump(1); const afterSpots = frameSpots(surface, after);
+  assert.ok(afterSpots.some((s) => Math.hypot(s.x - 640, s.y - 400) < 70), 'the focused node moves toward the canvas centre');
+  surface.dispatch('wheel', { deltaY: -160, clientX: 640, clientY: 400, preventDefault() {} }); app.pump(20);
+  pointerDown(surface, 600, 400); pointerMove(app, 660, 430); pointerUp(app, 660, 430);
+  assert.ok(cam.panX !== 0, 'camera is panned before reset');
+  clickAt(app, 5, 5); clickAt(app, 5, 5);
+  assert.equal(cam.dist, cam.defaultDist); assert.equal(cam.panX, 0); assert.equal(cam.panY, 0); assert.equal(cam.yaw, -0.42); assert.equal(cam.pitch, 0.26);
+  const seqBefore = app.star.getStarState().focusSeq;
+  pointerDown(surface, 600, 400); pointerMove(app, 650, 430); pointerUp(app, 650, 430);
+  clickAt(app, 5, 5);
+  assert.equal(app.star.getStarState().focusSeq, seqBefore, 'a drag resets the click idiom; one click is not a double click');
+  const spot2 = findNodeSpot(app); assert.ok(spot2); clickAt(app, spot2.x, spot2.y); const sel = app.star.getStarState().selectedId; assert.ok(sel);
+  const seq2 = app.star.getStarState().focusSeq; let prevented = 0;
+  app.canvasNode.props.onKeyDown({ key: 'f', preventDefault() { prevented += 1; } });
+  assert.equal(prevented, 1); assert.equal(app.star.getStarState().focusSeq, seq2 + 1); assert.equal(app.star.getStarState().focusId, sel);
+  app.canvasNode.props.onKeyDown({ key: '0', preventDefault() {} }); assert.equal(cam.dist, cam.defaultDist); assert.equal(cam.panX, 0);
+  const dormant = await boot({ starView: starFixture({ stateFor: 'superseded', nodeCount: 6, themeCount: 2 }) });
+  const dOpen = await openOverlay(dormant, { frames: 40 }); const dCam = dormant.star.getStarCamera();
+  dCam.zoomAnchor = null; dCam.panTargetX = null; dCam.panTargetY = null; dCam.targetDist = Math.min(3200, dCam.defaultDist * 2); dCam.dist = dCam.targetDist;
+  dormant.pump(3);
+  const hits = dormant.star.getStarStore().render.aggregateHits; assert.ok(hits.length > 0, 'far zoom creates aggregate hits');
+  const hit = hits.find((h) => h.unit.count >= 2) || hits[0]; const preTarget = dCam.targetDist;
+  clickAt(dormant, hit.x, hit.y); clickAt(dormant, hit.x, hit.y);
+  assert.ok(dormant.star.getStarState().expandedAggregates.includes(hit.unit.id), 'double-click expands the aggregate');
+  const expectedAggDist = Math.max(520, Math.min(3200, dCam.defaultDist * 0.6));
+  assert.ok(preTarget !== expectedAggDist); assert.ok(Math.abs(dCam.targetDist - expectedAggDist) < 1e-6, 'double-click focuses the expanded group');
+});
+
+test('VC-STAR-10 hover tooltip and detail panel: fields, aria-hidden, clamping, clearing, keyboard selection, labels off draws no text', async () => {
+  const app = await boot({ starView: activeStar({ switches: { labels: false } }) });
+  const opened = await openOverlay(app, { frames: 36 }); const surface = opened.surface; const dict = app.env.dicts.get('engram');
+  assert.equal(app.star.getStarState().flags.labels, false);
+  assert.equal(surface.state.texts.length, 0, 'labels off draws no text at the default mid level for all-active nodes');
+  const spot = findNodeSpot(app); assert.ok(spot); const hover = app.star.getStarState().hover; assert.ok(hover && hover.id);
+  let ovTree = app.renderOverlay(); const tip = one(ovTree, 'data-engram-star-hover', hover.id); assert.ok(tip);
+  assert.equal(tip.props['aria-hidden'], 'true'); assert.equal(tip.props.tabIndex, undefined);
+  const tipText = JSON.stringify(tip); const tipNode = activeStar().data.nodes.find((n) => n.id === hover.id); assert.ok(tipNode); assert.ok(tipText.includes(tipNode.title), 'hover shows the node title');
+  const tipTypeKey = { 'memory.fact': 'ui.type.memory', 'experience.lesson': 'ui.type.experience', 'skill.entry': 'ui.type.skill', 'rule.directive': 'ui.type.rule' }[tipNode.typeId] || 'ui.type.other';
+  assert.ok(tipText.includes(dict.en[tipTypeKey]) && tipText.includes(tipNode.state) && tipText.includes(tipNode.theme), 'hover shows type, state and theme');
+  const left = parseInt(tip.props.style.left, 10); const top = parseInt(tip.props.style.top, 10);
+  assert.ok(left >= 8 && left <= 1280 - 248, 'tooltip is clamped horizontally'); assert.ok(top >= 8 && top <= 800 - 130, 'tooltip is clamped vertically');
+  const css = app.tree.find((n) => n.type === 'style').children.join('');
+  assert.ok(/\.engram-star-tooltip\s*\{[^}]*pointer-events:\s*none/.test(css), 'tooltip never captures pointer events');
+  pointerMove(app, 5, 5); app.pump(1); assert.equal(app.star.getStarState().hover, null, 'leaving the node clears the hover');
+  ovTree = app.renderOverlay(); assert.equal(one(ovTree, 'data-engram-star-hover'), undefined);
+  pointerMove(app, spot.x, spot.y); app.pump(1); assert.ok(app.star.getStarState().hover);
+  pointerDown(surface, spot.x, spot.y); pointerMove(app, spot.x + 30, spot.y + 10);
+  assert.equal(app.star.getStarState().hover, null, 'dragging hides the hover tooltip'); pointerUp(app, spot.x + 30, spot.y + 10);
+  app.canvasNode.props.onKeyDown({ key: 'ArrowRight', preventDefault() {} });
+  const selected = app.star.getStarState().selectedId; assert.ok(selected);
+  ovTree = app.renderOverlay(); const detail = one(ovTree, 'data-engram-star-detail', selected); assert.ok(detail);
+  const detailNode = activeStar().data.nodes.find((n) => n.id === selected); assert.ok(detailNode);
+  const detailText = JSON.stringify(detail); const detailTypeKey = { 'memory.fact': 'ui.type.memory', 'experience.lesson': 'ui.type.experience', 'skill.entry': 'ui.type.skill', 'rule.directive': 'ui.type.rule' }[detailNode.typeId] || 'ui.type.other';
+  assert.ok(detailText.includes(detailNode.title) && detailText.includes(dict.en[detailTypeKey]) && detailText.includes('typeId'));
+  assert.ok(detailText.includes('trace.revision') || detailText.includes('Revision'));
+  assert.equal(one(opened.stageTree, 'data-engram-star-detail'), undefined, 'detail is a HUD panel outside the canvas');
+  const detailSvgs = walk(detail).filter((n) => n.type === 'svg'); assert.ok(detailSvgs.every((n) => n.props['aria-hidden'] === 'true'), 'detail svgs stay aria-hidden');
+  assert.ok(walk(detail).some((n) => n.props && n.props.typeId === detailNode.typeId), 'detail renders the level shape glyph');
+  one(ovTree, 'data-engram-star-detail-close').props.onClick();
+  ovTree = app.renderOverlay(); const emptyDetail = one(ovTree, 'data-engram-star-detail', ''); assert.ok(emptyDetail);
+  assert.ok(textOf(emptyDetail).includes(dict.en['star.selectHint']));
+});
+
+test('VC-STAR-11 HUD controls and six switches: layout/zoom/flags/legends/counts, POST setEnabled then refetch, busy disable, failure keeps state, layers switch', async () => {
+  const switches = { labels: false, relations: true };
+  const app = await boot({
+    starView: () => activeStar({ switches: { ...switches } }),
+    commandImpl: async (call) => { const body = JSON.parse(call.body); if (body && body.input && body.input.id && body.input.id.startsWith('ui.star-map.')) switches[body.input.id.slice('ui.star-map.'.length)] = body.input.enabled === true; return { ok: true, status: 200, json: async () => ({ ok: true, result: {} }) }; },
+  });
+  const opened = await openOverlay(app, { frames: 36 }); const surface = opened.surface; const dict = app.env.dicts.get('engram'); const overlayTree = opened.overlayTree;
+  const layoutButtons = attr(overlayTree, 'data-engram-star-layout'); assert.equal(layoutButtons.length, 2); assert.deepEqual(layoutButtons.map((b) => b.props['data-engram-star-layout']), ['orbit', 'layers']);
+  assert.equal(layoutButtons[0].props['aria-pressed'], 'true');
+  const zoomButtons = attr(overlayTree, 'data-engram-star-zoom'); assert.deepEqual(zoomButtons.map((b) => b.props['data-engram-star-zoom']), ['out', 'reset', 'in']);
+  for (const button of zoomButtons) assert.equal(typeof button.props['aria-label'], 'string');
+  assert.equal(zoomButtons[1].children.join(''), '100%');
+  const flags = attr(overlayTree, 'data-engram-star-switch'); assert.equal(flags.length, 6);
+  assert.deepEqual(flags.map((b) => b.props['data-engram-star-switch']), ['ui.star-map.labels', 'ui.star-map.layers', 'ui.star-map.relations', 'ui.star-map.motion', 'ui.star-map.breathing', 'ui.star-map.stardust']);
+  assert.deepEqual(flags.map((b) => b.props['aria-pressed']), ['false', 'true', 'true', 'false', 'false', 'false']);
+  const countNode = one(overlayTree, 'data-engram-star-counts'); assert.ok(countNode); const countsText = textOf(countNode);
+  assert.ok(countsText.includes('5') && countsText.includes('2') && countsText.includes('1'), 'HUD counts nodes/themes/relations: ' + countsText);
+  const legend = one(overlayTree, 'data-engram-star-themes'); assert.ok(legend); const legendText = textOf(legend); assert.ok(legendText.includes('Theme 0 · 3') && legendText.includes('Theme 1 · 2'), 'theme legend keeps real counts');
+  const types = one(overlayTree, 'data-engram-star-types'); assert.ok(types); const typesText = JSON.stringify(types);
+  for (const typeId of ['memory.fact', 'experience.lesson', 'skill.entry', 'rule.directive']) assert.ok(typesText.includes('"typeId":"' + typeId + '"'), 'type legend includes ' + typeId);
+  for (const glyph of ['◆', '▣', '⬢', '⚖', '✦']) assert.equal(typesText.includes(glyph), false, 'legend uses the shape registry, not unicode glyphs');
+  const dismiss = one(overlayTree, 'data-engram-star-dismiss'); assert.ok(dismiss); assert.equal(dismiss.props['aria-label'], dict.en['star.close']);
+  // clicking a flag posts setEnabled then refetches only the star-map view
+  const beforeCalls = app.calls.length;
+  one(overlayTree, 'data-engram-star-switch', 'ui.star-map.labels').props.onClick();
+  await app.settle();
+  assert.equal(app.calls[beforeCalls].url, 'engram-api/command'); assert.equal(app.calls[beforeCalls].method, 'POST');
+  assert.deepEqual(JSON.parse(app.calls[beforeCalls].body), { action: 'controls.setEnabled', input: { id: 'ui.star-map.labels', enabled: true } });
+  assert.ok(app.calls.slice(beforeCalls + 1).some((c) => c.url === 'engram-api/view?name=star-map'), 'the star-map view is refetched after the command');
+  assert.equal(app.calls.slice(beforeCalls).some((c) => c.url.includes('name=home')), false, 'the underlying page view is not refetched');
+  let ov = app.renderOverlay(); assert.equal(one(ov, 'data-engram-star-switch', 'ui.star-map.labels').props['aria-pressed'], 'true'); assert.equal(app.star.getStarState().flags.labels, true);
+  // busy: the refresh is gated so the switch buttons stay disabled and ignore clicks
+  let releaseGate; const gate = new Promise((resolve) => { releaseGate = resolve; }); app.setGate(gate);
+  one(ov, 'data-engram-star-switch', 'ui.star-map.relations').props.onClick();
+  ov = app.renderOverlay(); assert.ok(attr(ov, 'data-engram-star-switch').every((b) => b.props.disabled === true), 'busy disables the six switch buttons');
+  const cmdCount = app.calls.filter((c) => c.url === 'engram-api/command').length;
+  one(ov, 'data-engram-star-switch', 'ui.star-map.motion').props.onClick();
+  assert.equal(app.calls.filter((c) => c.url === 'engram-api/command').length, cmdCount, 'busy ignores extra switches');
+  await app.settle(); ov = app.renderOverlay(); assert.ok(attr(ov, 'data-engram-star-switch').every((b) => b.props.disabled === true), 'still busy while the refresh is pending');
+  releaseGate(); app.setGate(null); await app.settle(); await app.settle();
+  ov = app.renderOverlay(); assert.ok(attr(ov, 'data-engram-star-switch').every((b) => b.props.disabled === false));
+  assert.equal(app.star.getStarState().switchBusy, null); assert.equal(app.star.getStarState().flags.relations, false);
+  assert.equal(one(ov, 'data-engram-star-switch', 'ui.star-map.relations').props['aria-pressed'], 'false');
+  // layout switch renders the layered renderer without touching page state
+  const activeBefore = app.pageHook(0).value; const fetchBefore = app.calls.length;
+  ov.find((n) => n.props && n.props['data-engram-star-layout'] === 'layers').props.onClick();
+  assert.equal(app.star.getStarState().layout, 'layers'); app.commit(); ov = app.renderOverlay();
+  const stageTree = app.renderStage(ov); const layerCanvas = canvasOf(stageTree); assert.equal(layerCanvas.props['data-engram-star-renderer'], 'star-sea-layers');
+  assert.equal(app.pageHook(0).value, activeBefore); assert.equal(app.calls.length, fetchBefore, 'layout switch never fetches');
+  // failure keeps the old state, reports the error and never optimistically flips
+  const failing = await boot({ starView: activeStar(), commandImpl: async () => ({ ok: true, status: 200, json: async () => ({ ok: false, error: 'denied by host' }) }) });
+  const fOpen = await openOverlay(failing, { frames: 36 });
+  one(fOpen.overlayTree, 'data-engram-star-switch', 'ui.star-map.relations').props.onClick(); await failing.settle();
+  let fOv = failing.renderOverlay(); const errBox = one(fOv, 'data-engram-star-switch-error'); assert.ok(errBox); assert.equal(errBox.props.role, 'alert'); assert.ok(textOf(errBox).includes('denied by host'));
+  assert.equal(one(fOv, 'data-engram-star-switch', 'ui.star-map.relations').props['aria-pressed'], 'true', 'failure does not flip the switch');
+  assert.equal(failing.star.getStarState().flags.relations, true); assert.equal(failing.star.getStarState().switchBusy, null);
+});
+
+test('VC-STAR-12 planStarLod: near/mid/far levels, exact conservation, forced nodes, expanded aggregates, lod=false and 1200 far reduction', () => {
+  const app = createApp({}); const star = app.star;
+  const view = {
+    themes: [{ id: 'a', theme: 'a', label: 'A', count: 4 }, { id: 'b', theme: 'b', label: 'B', count: 6 }],
+    nodes: [
+      { id: 'm-act', typeId: 'memory.fact', state: 'active', themeId: 'a' },
+      { id: 'm-d1', typeId: 'memory.fact', state: 'retired', themeId: 'a' },
+      { id: 'm-d2', typeId: 'memory.fact', state: 'superseded', themeId: 'a' },
+      { id: 'e-pend', typeId: 'experience.lesson', state: 'verified', themeId: 'a' },
+      { id: 's-d1', typeId: 'skill.entry', state: 'retired', themeId: 'b' },
+      { id: 'r-pend', typeId: 'rule.directive', state: 'draft', themeId: 'b' },
+      { id: 's-d2', typeId: 'skill.entry', state: 'rejected', themeId: 'b' },
+      { id: 'e-d', typeId: 'experience.lesson', state: 'stale', themeId: 'b' },
+      { id: 'm-d3', typeId: 'memory.fact', state: 'expired', themeId: 'b' },
+      { id: 'r-d', typeId: 'rule.directive', state: 'superseded', themeId: 'b' },
+    ],
+  };
+  const before = JSON.stringify(view);
+  const allIds = view.nodes.map((n) => n.id).sort();
+  const check = (plan) => {
+    const seen = []; let total = 0;
+    for (const unit of plan.units) {
+      assert.ok(unit.kind === 'node' || unit.kind === 'aggregate'); total += unit.count;
+      if (unit.kind === 'node') { assert.equal(unit.count, 1); assert.deepEqual(plain(unit.memberIds), [unit.id]); seen.push(unit.id); }
+      else { assert.equal(unit.count, unit.memberIds.length, 'aggregate count equals member count'); for (const id of unit.memberIds) seen.push(id); }
+    }
+    assert.equal(total, view.nodes.length, 'sum of unit counts equals the DTO node count');
+    assert.deepEqual(seen.slice().sort(), allIds, 'every node appears exactly once');
+    for (const themeUnit of plan.themes) { const source = view.themes.find((t) => t.id === themeUnit.themeId); assert.ok(source); assert.equal(themeUnit.count, source.count, 'theme counts are the real DTO counts'); }
+  };
+  const near = star.planStarLod(view, null, { ratio: 0.9 }, { width: 1280, height: 800 }, { enabled: true });
+  assert.equal(near.lodLevel, 'near'); assert.equal(near.aggregates.length, 0); assert.equal(near.units.every((u) => u.kind === 'node'), true); assert.equal(near.units.length, view.nodes.length); check(near);
+  const mid = star.planStarLod(view, null, { ratio: 1.1 }, { width: 1280, height: 800 }, { enabled: true });
+  assert.equal(mid.lodLevel, 'mid'); assert.ok(mid.aggregates.length > 0); assert.ok(mid.units.length < view.nodes.length); check(mid);
+  for (const unit of mid.aggregates) assert.ok(unit.memberIds.every((id) => ['retired', 'superseded', 'rejected', 'stale', 'expired'].includes(view.nodes.find((n) => n.id === id).state)), 'mid only aggregates dormant nodes');
+  const individualIds = mid.units.filter((u) => u.kind === 'node').map((u) => u.id).sort();
+  assert.deepEqual(plain(individualIds), ['e-pend', 'm-act', 'r-pend'], 'mid keeps active and pending nodes as individuals');
+  const forced = star.planStarLod(view, null, { ratio: 1.1 }, { width: 1280, height: 800 }, { enabled: true, forcedIds: ['m-d1'] });
+  check(forced); assert.ok(forced.units.some((u) => u.kind === 'node' && u.id === 'm-d1'), 'forced nodes are never swallowed');
+  const far = star.planStarLod(view, null, { ratio: 2 }, { width: 1280, height: 800 }, { enabled: true });
+  assert.equal(far.lodLevel, 'far'); check(far); assert.ok(far.units.length < mid.units.length, 'far aggregates more than mid');
+  const farForced = star.planStarLod(view, null, { ratio: 2 }, { width: 1280, height: 800 }, { enabled: true, forcedIds: ['m-act', 'e-d'] });
+  check(farForced); assert.ok(farForced.units.some((u) => u.kind === 'node' && u.id === 'm-act')); assert.ok(farForced.units.some((u) => u.kind === 'node' && u.id === 'e-d'));
+  const target = far.aggregates[0]; const expanded = star.planStarLod(view, null, { ratio: 2 }, { width: 1280, height: 800 }, { enabled: true, expandedAggregates: [target.id] });
+  check(expanded); assert.equal(expanded.aggregates.some((u) => u.id === target.id), false, 'expanded aggregates scatter into individuals');
+  for (const id of target.memberIds) assert.ok(expanded.units.some((u) => u.kind === 'node' && u.id === id));
+  const disabled = star.planStarLod(view, null, { ratio: 2 }, { width: 1280, height: 800 }, { enabled: false });
+  assert.equal(disabled.lodLevel, 'near'); assert.equal(disabled.aggregates.length, 0); assert.equal(disabled.units.length, view.nodes.length); check(disabled);
+  // spatial grid in mid: explicit positions aggregate neighbouring dormant nodes only
+  const positioned = view.nodes.map((n) => ({ id: n.id, node: n, x: n.id.startsWith('m-d') ? 10 : 600, y: n.id.startsWith('m-d') ? 10 : 600 }));
+  const midGrid = star.planStarLod(view, positioned, { ratio: 1.1 }, { width: 1280, height: 800 }, { enabled: true }); check(midGrid);
+  const gridAgg = midGrid.units.find((u) => u.kind === 'aggregate' && u.memberIds.includes('m-d1')); assert.ok(gridAgg); assert.ok(gridAgg.memberIds.includes('m-d2'), 'nearby dormant nodes share a grid aggregate');
+  // 1200 nodes far zoom collapses into a much smaller unit set with exact conservation
+  const big = activeStar({ nodeCount: 1200, themeCount: 60 }); const bigBefore = JSON.stringify(big.data);
+  const bigFar = star.planStarLod(big.data, null, { ratio: 2 }, { width: 1280, height: 800 }, { enabled: true });
+  assert.equal(bigFar.lodLevel, 'far'); const units = bigFar.units; const sum = units.reduce((acc, u) => acc + u.count, 0);
+  assert.equal(sum, 1200); assert.ok(units.length < 1200 / 2, 'far aggregation sharply reduces the unit count');
+  for (const unit of units) if (unit.kind === 'aggregate') assert.equal(unit.count, unit.memberIds.length);
+  assert.equal(JSON.stringify(view), before, 'the view object is not mutated'); assert.equal(JSON.stringify(big.data), bigBefore, '1200-node view is not mutated');
+});
+
+test('VC-STAR-13 orbit expands one theme at a time (deterministic default, theme click, selection follows theme), layers shows all themes and layout keeps state', async () => {
+  const app = await boot({ starView: activeStar() }); const star = app.star; const dict = app.env.dicts.get('engram');
+  const fixture = activeStar();
+  assert.equal(star.defaultExpandedThemeId(fixture.data), 'theme-0'); assert.equal(star.defaultExpandedThemeId(fixture.data), star.defaultExpandedThemeId(fixture.data), 'default expanded theme is deterministic');
+  const skewed = { themes: [{ id: 'a', theme: 'a', label: 'A', count: 3 }, { id: 'b', theme: 'b', label: 'B', count: 1 }], nodes: [{ id: '1', typeId: 'memory.fact', state: 'active', themeId: 'a' }, { id: '2', typeId: 'memory.fact', state: 'candidate', themeId: 'a' }, { id: '3', typeId: 'memory.fact', state: 'retired', themeId: 'a' }, { id: '4', typeId: 'memory.fact', state: 'active', themeId: 'b' }] };
+  assert.equal(star.defaultExpandedThemeId(skewed), 'a', 'active+pending counts decide the default theme');
+  const tie = { themes: [{ id: 'z', theme: 'z', label: 'Z', count: 1 }, { id: 'a', theme: 'a', label: 'A', count: 1 }], nodes: [{ id: '1', typeId: 'memory.fact', state: 'active', themeId: 'z' }, { id: '2', typeId: 'memory.fact', state: 'active', themeId: 'a' }] };
+  assert.equal(star.defaultExpandedThemeId(tie), 'a', 'ties break by label then key');
+  const opened = await openOverlay(app, { frames: 36 }); const surface = opened.surface; const store = star.getStarStore();
+  assert.equal(star.getStarState().expandedThemeId, 'theme-0');
+  const nodeUnits = () => store.keyboardOrder.filter((u) => u.kind === 'node');
+  assert.deepEqual(plain(nodeUnits().map((u) => u.id).sort()), ['n0', 'n2', 'n4'], 'orbit only shows atoms of the expanded theme');
+  assert.ok(store.keyboardOrder.filter((u) => u.kind === 'theme').map((u) => u.id).sort().join(',') === 'theme:theme-0,theme:theme-1');
+  const themeColor = app.env.dicts.get('engram');
+  // clicking another theme star expands it and selects the theme
+  const off = surface.state.ops.length; app.pump(1); const spots = frameSpots(surface, off); let switched = false;
+  for (const spot of spots) {
+    clickAt(app, spot.x, spot.y); const state = star.getStarState();
+    if (state.selectedThemeId === 'theme-1') { switched = true; break; }
+    store.selectStar(null); store.setExpandedTheme('theme-0');
+  }
+  assert.equal(switched, true, 'clicking a collapsed theme star expands it'); assert.equal(star.getStarState().expandedThemeId, 'theme-1');
+  store.selectStar(null); store.setExpandedTheme('theme-0'); app.pump(1);
+  assert.deepEqual(plain(nodeUnits().map((u) => u.id).sort()), ['n0', 'n2', 'n4']);
+  // selecting a node in another theme automatically switches the expanded theme
+  store.selectStar('n1'); assert.equal(star.getStarState().expandedThemeId, 'theme-1'); assert.equal(star.getStarState().selectedId, 'n1');
+  app.pump(1); assert.deepEqual(plain(nodeUnits().map((u) => u.id).sort()), ['n1', 'n3'], 'the new theme expands after selecting its node');
+  // layers layout shows all themes and layers, preserving selection and expanded theme
+  store.selectStar('n2'); assert.equal(star.getStarState().expandedThemeId, 'theme-0');
+  store.setLayout('layers'); let ov = app.renderOverlay(); app.commit(); let stageTree = app.renderStage(ov); const layerCanvas = canvasOf(stageTree);
+  const surface2 = fakeCanvas(); layerCanvas.props.ref.current = surface2.canvas; app.commit(); app.pump(30, 16);
+  assert.equal(layerCanvas.props['data-engram-star-renderer'], 'star-sea-layers');
+  assert.deepEqual(plain(nodeUnits().map((u) => u.id).sort()), ['n0', 'n1', 'n2', 'n3', 'n4'], 'layers shows every theme and node');
+  assert.ok(store.keyboardOrder.filter((u) => u.kind === 'theme').map((u) => u.id).sort().join(',') === 'theme:theme-0,theme:theme-1');
+  assert.equal(star.getStarState().selectedId, 'n2'); assert.equal(star.getStarState().expandedThemeId, 'theme-0');
+  // setExpandedTheme does not reset the camera
+  const cam = star.getStarCamera(); const snapshot = { dist: cam.dist, panX: cam.panX, panY: cam.panY, yaw: cam.yaw, pitch: cam.pitch, defaultDist: cam.defaultDist };
+  store.setExpandedTheme('theme-1'); app.pump(1);
+  assert.equal(cam.dist, snapshot.dist); assert.equal(cam.panX, snapshot.panX); assert.equal(cam.panY, snapshot.panY); assert.equal(cam.yaw, snapshot.yaw); assert.equal(cam.pitch, snapshot.pitch); assert.equal(cam.defaultDist, snapshot.defaultDist);
+  assert.ok(themeColor.en['star.layered']); void dict;
+});
+
+test('VC-STAR-14 default fit covers visible units with padding; reset restores it; resize refits; focus-view planner stays unregistered', async () => {
+  const app = await boot({ starView: activeStar({ nodeCount: 80, themeCount: 10 }) }); const opened = await openOverlay(app, { frames: 36 }); const surface = opened.surface; const cam = app.star.getStarCamera(); const star = app.star;
+  const off = surface.state.ops.length; app.pump(1); const spots = frameSpots(surface, off);
+  assert.ok(spots.length >= 4, 'root, themes and expanded atoms are all drawn');
+  for (const spot of spots) assert.ok(spot.x > 90 && spot.x < 1280 - 90 && spot.y > 70 && spot.y < 800 - 70, 'visible units fit inside the padded viewport: ' + JSON.stringify(spot));
+  const defaultDist = cam.defaultDist;
+  surface.dispatch('wheel', { deltaY: -120, clientX: 700, clientY: 300, preventDefault() {} }); app.pump(20);
+  pointerDown(surface, 600, 400); pointerMove(app, 660, 430); pointerUp(app, 660, 430);
+  assert.ok(cam.dist !== defaultDist && cam.panX !== 0);
+  let ov = app.renderOverlay(); one(ov, 'data-engram-star-zoom', 'reset').props.onClick();
+  assert.equal(cam.dist, cam.defaultDist); assert.equal(cam.panX, 0); assert.equal(cam.panY, 0); assert.equal(cam.zoomAnchor, null);
+  assert.equal(star.getStarState().zoomPercent, 100);
+  // resize without manual zoom refits to the same mechanical rule
+  surface.setRect({ width: 1024, height: 640 }); app.window.fire('resize', {});
+  assert.equal(cam.dist, cam.defaultDist); assert.notEqual(cam.defaultDist, defaultDist, 'fit distance tracks the viewport');
+  // focus viewer is only a planner: no switch and no default filtering
+  assert.equal(UI_SWITCHES.some((sw) => /focus/i.test(sw.id)), false, 'focus-view is not registered');
+  const fixture = starFixture(); const before = JSON.stringify(fixture.data);
+  const plan = star.planStarFocusView(fixture.data);
+  assert.equal(plan.registered, false); assert.equal(plan.total, 5); assert.equal(plan.groups.active.length + plan.groups.pending.length + plan.groups.dormant.length, 5);
+  assert.deepEqual(plain(plan.groups.active.slice().sort()), ['n1', 'n2', 'n4']); assert.deepEqual(plain(plan.groups.pending), ['n3']); assert.deepEqual(plain(plan.groups.dormant), ['n0']);
+  assert.equal(JSON.stringify(fixture.data), before, 'the focus planner never filters or mutates data');
+});
+
+test('VC-STAR-15 reveal: root/theme/atom order, adaptive batch budget, 600ms degradation, 1200-node multi-frame reveal with events still live', async () => {
+  const probe = createApp({}); const star = probe.star;
+  const small = starFixture(); const plan = star.planStarReveal(small.data);
+  assert.equal(plan[0].id, 'root'); assert.equal(plan[0].order, 0);
+  assert.equal(plan[1].kind, 'theme'); assert.equal(plan[2].kind, 'theme'); assert.equal(plan[3].kind, 'node');
+  const atomItems = plan.filter((item) => item.kind === 'node'); assert.equal(atomItems.length, 5);
+  for (let i = 1; i < atomItems.length; i += 1) assert.ok(atomItems[i].layer >= atomItems[i - 1].layer, 'atoms reveal layer by layer');
+  assert.deepEqual(plain(plan.map((item) => item.order)), plain(plan.map((_, i) => i)));
+  assert.deepEqual(plain(atomItems.map((item) => item.id).sort()), ['n0', 'n1', 'n2', 'n3', 'n4']);
+  assert.ok(plan.every((item) => item.batchIndex === Math.floor(item.order / star.STAR_REVEAL_INITIAL_BATCH)));
+  assert.equal(star.nextRevealBatch(20, 96), 48); assert.equal(star.nextRevealBatch(40, 48), 24); assert.equal(star.nextRevealBatch(17, 200), 100);
+  assert.equal(star.nextRevealBatch(4, 160), 240); assert.equal(star.nextRevealBatch(4, 200), 240); assert.equal(star.nextRevealBatch(12, 96), 96); assert.equal(star.nextRevealBatch(undefined, 96), 96);
+  assert.equal(star.shouldDegradeStarReveal({ slowFrames: 2, elapsedMs: 10 }), true); assert.equal(star.shouldDegradeStarReveal({ slowFrames: 0, elapsedMs: 601 }), true); assert.equal(star.shouldDegradeStarReveal({ slowFrames: 1, elapsedMs: 100 }), false);
+  const big = activeStar({ nodeCount: 1200, themeCount: 60, switches: { stardust: true } });
+  const bigPlan = star.planStarReveal(big.data); assert.equal(bigPlan.length, 1 + 60 + 1200);
+  assert.equal(bigPlan[0].id, 'root'); assert.equal(bigPlan[1].kind, 'theme'); assert.equal(bigPlan[1].batchIndex, 0); assert.ok(bigPlan[bigPlan.length - 1].batchIndex > 1);
+  // 1200 nodes through the overlay: first frame is not fully lit, multi-batch, then fully revealed
+  const app = await boot({ starView: big }); await openOverlay(app, { frames: 0, pump: false });
+  // openOverlay committed the renderer; the first draw happens on the next frame
+  const surface = app.surface; app.pump(1, 16);
+  let st = app.star.getStarState(); const stats1 = { ...st.revealStats };
+  assert.equal(st.reveal, 'running'); assert.equal(stats1.total, 1261); assert.equal(stats1.revealed, star.STAR_REVEAL_INITIAL_BATCH, 'first frame only lights the initial batch');
+  const firstFrameOps = surface.state.arcs.length; assert.ok(firstFrameOps > 0);
+  app.pump(1, 16); st = app.star.getStarState(); assert.ok(st.revealStats.revealed > stats1.revealed, 'later frames reveal more batches');
+  let guard = 0; while (app.star.getStarState().reveal === 'running' && guard < 60) { app.pump(1, 16); guard += 1; }
+  st = app.star.getStarState(); assert.equal(st.reveal, 'done'); assert.equal(st.revealStats.revealed, 1261);
+  const doneOps = surface.state.arcs.length; assert.ok(doneOps > firstFrameOps, 'more stars paint after the reveal completes than on the first frame');
+  let ov = app.renderOverlay(); assert.equal(one(ov, 'data-engram-star-overlay').props['data-engram-star-reveal'], 'done');
+  // interaction during reveal still responds (wheel, drag, ESC)
+  const app2 = await boot({ starView: big }); await openOverlay(app2, { frames: 0, pump: false });
+  app2.pump(1, 16); assert.equal(app2.star.getStarState().reveal, 'running');
+  let prevented = false; app2.surface.dispatch('wheel', { deltaY: -100, clientX: 640, clientY: 400, preventDefault() { prevented = true; } });
+  assert.equal(prevented, true, 'wheel still works during reveal'); assert.ok(app2.star.getStarCamera().targetDist < app2.star.getStarCamera().defaultDist);
+  const panBefore = app2.star.getStarCamera().panX; pointerDown(app2.surface, 600, 400); pointerMove(app2, 650, 420); pointerUp(app2, 650, 420);
+  assert.equal(app2.star.getStarCamera().panX, panBefore - 50, 'drag still pans during reveal');
+  app2.document.fire('keydown', { key: 'Escape', preventDefault() {}, stopPropagation() {} });
+  assert.ok(['closing', 'closed'].includes(app2.star.getStarState().phase), 'ESC responds during reveal');
+  app2.renderOverlay(); app2.commit(); app2.pump(14, 16); assert.equal(app2.star.getStarState().open, false);
+  // 600ms budget degrades straight to all-lit
+  const app3 = await boot({ starView: big }); await openOverlay(app3, { frames: 0, pump: false });
+  app3.pump(1, 16); assert.equal(app3.star.getStarState().reveal, 'running');
+  app3.pump(1, 700);
+  st = app3.star.getStarState(); assert.equal(st.reveal, 'degraded', 'over-600ms reveal degrades to fully lit'); assert.equal(st.revealStats.mode, 'degraded');
+});
+
+test('VC-STAR-16 reduced-motion and ui.star-map.enter-motion=false skip spread/reveal/closing; quiet matchMedia changes settle; switches still work', async () => {
+  const makeMedia = (initial) => { const state = { matches: initial }; const listeners = new Set(); return { state, query: { get matches() { return state.matches; }, addEventListener(t, fn) { listeners.add(fn); }, removeEventListener(t, fn) { listeners.delete(fn); } }, set(v) { state.matches = v; for (const fn of [...listeners]) fn({ matches: v }); } }; };
+  const media = makeMedia(true);
+  const app = await boot({ starView: activeStar(), matchMedia: () => media.query });
+  let tree = app.renderPage(); starEntry(tree).props.onClick(); tree = app.renderPage();
+  assert.equal(app.star.getStarState().phase, 'open', 'reduced motion opens without spread animation'); assert.equal(app.star.getStarState().motion, 'reduced');
+  assert.equal(app.star.getStarState().reveal, 'skipped');
+  await app.settle();
+  let ov = app.renderOverlay(); const rootNode = one(ov, 'data-engram-star-overlay'); assert.equal(rootNode.props['data-engram-star-motion'], 'reduced'); assert.equal(rootNode.props['data-engram-star-reveal'], 'skipped');
+  const fakeOverlay = makeOverlayElement(); rootNode.props.ref.current = fakeOverlay; app.fakeOverlay = fakeOverlay;
+  const stageEl = ov.find((n) => n.props && n.props.className === 'engram-star-stage'); stageEl.props.ref.current = { style: {} };
+  app.commit(); ov = app.renderOverlay(); const stageTree = app.renderStage(ov);
+  const surface = fakeCanvas(); const canvasNode = canvasOf(stageTree); canvasNode.props.ref.current = surface.canvas; app.canvasNode = canvasNode; app.surface = surface;
+  app.commit(); await app.settle(); app.pump(4, 16);
+  assert.equal(app.star.getStarState().revealStats.mode, 'skipped'); assert.equal(app.star.getStarState().revealStats.revealed, app.star.getStarState().revealStats.total, 'reduced motion reveals everything at once');
+  app.canvasNode.props.onKeyDown({ key: 'ArrowRight', preventDefault() {} });
+  assert.ok(app.star.getStarState().selectedId, 'selection still works with reduced motion');
+  app.star.getStarStore().setLayout('layers'); ov = app.renderOverlay(); app.commit(); const layerStage = app.renderStage(ov); const layerCanvas = canvasOf(layerStage);
+  const surface2 = fakeCanvas(); layerCanvas.props.ref.current = surface2.canvas; app.commit(); app.pump(2); assert.equal(app.star.getStarState().layout, 'layers');
+  assert.equal(layerCanvas.props['data-engram-star-renderer'], 'star-sea-layers', 'layout switch still works with reduced motion');
+  app.document.fire('keydown', { key: 'Escape', preventDefault() {}, stopPropagation() {} }); assert.equal(app.star.getStarState().phase, 'closing');
+  app.renderOverlay(); app.commit(); assert.equal(app.star.getStarState().open, false, 'reduced motion closes immediately');
+  // enter-motion=false is distinct from reduced motion (motion=off) and skips the same animations
+  const skip = await boot({ starView: activeStar({ enterMotion: false }), homeView: homeView({ enterMotion: false }) });
+  tree = skip.renderPage(); starEntry(tree).props.onClick(); tree = skip.renderPage();
+  assert.equal(skip.star.getStarState().phase, 'open'); assert.equal(skip.star.getStarState().motion, 'off'); assert.equal(skip.star.getStarState().reveal, 'skipped');
+  ov = skip.renderOverlay(); assert.equal(one(ov, 'data-engram-star-overlay').props['data-engram-star-motion'], 'off');
+  // a live media change settles an in-flight opening and skips the reveal
+  const live = makeMedia(false); const moving = await boot({ starView: activeStar(), matchMedia: () => live.query });
+  tree = moving.renderPage(); starEntry(tree).props.onClick(); tree = moving.renderPage(); await moving.settle();
+  assert.equal(moving.star.getStarState().phase, 'opening'); assert.equal(moving.star.getStarState().reveal, 'running');
+  live.set(true); assert.equal(moving.star.getStarState().motion, 'reduced'); assert.equal(moving.star.getStarState().phase, 'open'); assert.equal(moving.star.getStarState().reveal, 'skipped');
+  // the six display switches remain independent of reduced motion
+  const switches = { labels: false };
+  const swApp = await boot({ starView: () => activeStar({ switches: { ...switches } }), matchMedia: () => makeMedia(true).query, commandImpl: async (call) => { const body = JSON.parse(call.body); switches[body.input.id.slice('ui.star-map.'.length)] = body.input.enabled === true; return { ok: true, status: 200, json: async () => ({ ok: true, result: {} }) }; } });
+  const swOpen = await openOverlay(swApp, { frames: 4 });
+  one(swOpen.overlayTree, 'data-engram-star-switch', 'ui.star-map.labels').props.onClick(); await swApp.settle();
+  assert.equal(swApp.star.getStarState().flags.labels, true, 'labels switch still works with reduced motion');
+  const css = app.tree.find((n) => n.type === 'style').children.join('');
+  assert.ok(css.includes('@media (prefers-reduced-motion: reduce) { .engram-star-overlay *'), 'overlay CSS still disables transitions under reduced motion');
+  assert.ok(css.includes('transition: none;') && css.includes('transition: none !important; animation: none !important;'), 'baseline reduced-motion rules stay');
+});
+
+test('VC-STAR-17 1200-node overlay smoke: renders, labels-off zero text, interactions respond, LOD far conserves real counts', async () => {
+  const big = activeStar({ nodeCount: 1200, themeCount: 60, switches: { motion: true, breathing: true, stardust: true, relations: true, layers: true } });
+  const app = await boot({ starView: big }); const opened = await openOverlay(app, { frames: 46 }); const surface = opened.surface;
+  assert.equal(app.star.getStarState().reveal, 'done'); assert.equal(app.star.getStarState().flags.labels, false);
+  assert.equal(surface.state.texts.length, 0, 'labels off draws no text when no node is aggregated');
+  assert.ok(surface.state.arcs.length > 500, 'the star sea paints many halos/stars'); assert.ok(surface.state.ops.length > 1000);
+  // LOD far: real counts conserved, aggregate units reduce the unit set
+  const cam = app.star.getStarCamera(); cam.zoomAnchor = null; cam.panTargetX = null; cam.panTargetY = null; cam.targetDist = Math.min(3200, cam.defaultDist * 1.6); cam.dist = cam.targetDist;
+  app.pump(3, 16); const snapshot = app.star.getStarStore().lodSnapshot; assert.ok(snapshot); assert.equal(snapshot.lodLevel, 'far');
+  const expandedKey = app.star.getStarState().expandedThemeId; const expandedNodes = big.data.nodes.filter((n) => n.themeId === expandedKey).length;
+  const total = snapshot.units.reduce((acc, unit) => acc + unit.count, 0); assert.equal(total, expandedNodes, 'LOD never loses nodes of the expanded theme');
+  assert.ok(snapshot.units.length < expandedNodes, 'far zoom uses aggregate units'); assert.ok(snapshot.aggregates.length > 0);
+  for (const unit of snapshot.aggregates) assert.equal(unit.count, unit.memberIds.length);
+  // double-click focus and ESC close still respond
+  const off = surface.state.ops.length; app.pump(1, 16); const spots = frameSpots(surface, off); assert.ok(spots.length > 0);
+  const seq = app.star.getStarState().focusSeq; clickAt(app, spots[0].x, spots[0].y); clickAt(app, spots[0].x, spots[0].y);
+  assert.ok(app.star.getStarState().focusSeq >= seq, 'double click handled without throwing');
+  clickAt(app, 5, 5); clickAt(app, 5, 5);
+  app.document.fire('keydown', { key: 'Escape', preventDefault() {}, stopPropagation() {} });
+  assert.equal(app.star.getStarState().phase, 'closing'); app.renderOverlay(); app.commit(); app.pump(14, 16);
+  assert.equal(app.star.getStarState().open, false, 'ESC closes the 1200-node overlay');
+  const second = await boot({ starView: activeStar({ nodeCount: 1200, themeCount: 60 }) }); await openOverlay(second, { frames: 0, pump: false });
+  second.pump(1, 16); assert.equal(second.star.getStarState().reveal, 'running');
+  let prevented = false; second.surface.dispatch('wheel', { deltaY: -100, clientX: 640, clientY: 400, preventDefault() { prevented = true; } });
+  assert.equal(prevented, true); pointerDown(second.surface, 600, 400); pointerMove(second, 650, 420); pointerUp(second, 650, 420);
+  assert.equal(second.star.getStarCamera().panX, -50, 'pan responds during the reveal');
+});
+
+test('VC-STAR-18 switches and metadata: 17 UI switches with the two new star-map switches, no focus-view, lod=false disables aggregation', async () => {
+  assert.equal(UI_SWITCHES.length, 17); assert.equal(UI_WORKBENCHES.length, 7);
+  assert.deepEqual(UI_SWITCHES.slice(0, 15).map((sw) => sw.id), ['ui.shell', 'ui.nav.mode', 'ui.home', 'ui.star-map', 'ui.knowledge-tree', 'ui.inbox', 'ui.skill-manager', 'ui.runtime-trace', 'ui.controls', 'ui.star-map.labels', 'ui.star-map.layers', 'ui.star-map.relations', 'ui.star-map.motion', 'ui.star-map.breathing', 'ui.star-map.stardust']);
+  const enterMotion = UI_SWITCHES.find((sw) => sw.id === 'ui.star-map.enter-motion'); const lod = UI_SWITCHES.find((sw) => sw.id === 'ui.star-map.lod');
+  assert.ok(enterMotion && lod); assert.equal(UI_SWITCHES[15].id, 'ui.star-map.enter-motion'); assert.equal(UI_SWITCHES[16].id, 'ui.star-map.lod');
+  for (const [sw, title, group] of [[enterMotion, '星图铺开动效', '界面与星图/星图动效'], [lod, '星图聚合层级', '界面与星图/星图显示']]) {
+    assert.equal(sw.title, title); assert.equal(sw.group, group); assert.equal(sw.owner, 'ui-shell'); assert.equal(sw.default, true);
+    assert.deepEqual([...sw.dependsOn], ['ui.star-map']);
+    assert.deepEqual({ ...sw.effect }, { frontend: 'controls.' + sw.id, backend: sw.id + '.enabled' });
+    assert.equal(Object.isFrozen(sw) && Object.isFrozen(sw.effect), true);
+  }
+  assert.equal(UI_SWITCHES.some((sw) => /focus/i.test(sw.id)), false, 'focus-view switch is not registered');
+  assert.ok(UI_WORKBENCHES.some((wb) => wb.id === 'star-map'), 'UI_WORKBENCHES keeps its 7 contributions');
+  assert.equal(UI_WORKBENCHES.length, 7); assert.equal(UI_SWITCHES.find((sw) => sw.id === 'ui.star-map.labels').default, false, 'existing labels default stays off');
+  const fixture = activeStar(); assert.equal(fixture.starSwitches.length, 8); assert.ok(fixture.starSwitches.some((sw) => sw.id === 'ui.star-map.enter-motion')); assert.ok(fixture.starSwitches.some((sw) => sw.id === 'ui.star-map.lod'));
+  // ui.star-map.lod=false disables aggregation even far away
+  const noLod = await boot({ starView: activeStar({ switches: { lod: false }, stateFor: 'superseded' }) }); const opened = await openOverlay(noLod, { frames: 36 });
+  const cam = noLod.star.getStarCamera(); cam.zoomAnchor = null; cam.panTargetX = null; cam.panTargetY = null; cam.targetDist = Math.min(3200, cam.defaultDist * 2); cam.dist = cam.targetDist;
+  noLod.pump(3); const snap = noLod.star.getStarStore().lodSnapshot; assert.ok(snap); assert.equal(noLod.star.getStarState().flags.lod, false);
+  assert.equal(snap.lodLevel, 'near'); assert.equal(snap.aggregates.length, 0, 'lod=false never aggregates');
+  assert.equal(snap.units.length, 3); assert.equal(snap.units.every((u) => u.kind === 'node'), true);
+  void opened;
+});
+
+test('VC-STAR-19 skin wiring (sky/sun colors, host polarity observer, deferred light), a11y dialog/focus trap, and CSS redlines', async () => {
+  const app = await boot({ starView: activeStar() }); const opened = await openOverlay(app, { frames: 36 }); const surface = opened.surface; const star = app.star;
+  const base = app.plugin.__visual.resolveStarSkin();
+  assert.equal(base.applied, false); assert.deepEqual(plain(base.sky), { top: '#1a1438', mid: '#0d0b26', bottom: '#050418' });
+  const hasSkyGradient = (skin) => surface.state.gradients.some((g) => g.stops.length === 3 && g.stops[0][0] === 0 && g.stops[1][0] === 0.52 && g.stops[2][0] === 1 && g.stops[0][1] === skin.sky.top && g.stops[1][1] === skin.sky.mid && g.stops[2][1] === skin.sky.bottom);
+  assert.ok(hasSkyGradient(base), 'canvas sky gradient stops match the resolved star skin');
+  const rootNode = one(opened.overlayTree, 'data-engram-star-overlay'); assert.equal(rootNode.props.style.background, base.sky.bottom);
+  const stageTree = app.renderStage(opened.overlayTree); assert.equal(canvasOf(stageTree).props.style.background, base.sky.bottom);
+  // custom skin colors are consumed live (applied stays false; only colours are consumed)
+  const custom = app.plugin.__visual.resolveStarSkin({ overrides: { sun: { hot: '#ffe9a8' }, sky: { top: '#221144', mid: '#110a22', bottom: '#080510' } } });
+  assert.equal(custom.applied, false); assert.equal(custom.sun.hot, '#ffe9a8');
+  star.getStarStore().setSkin(custom);
+  const before = surface.state.gradients.length; app.pump(1, 16); const fresh = surface.state.gradients.slice(before);
+  assert.ok(fresh.some((g) => g.stops.length === 3 && g.stops[0][1] === '#221144' && g.stops[1][1] === '#110a22' && g.stops[2][1] === '#080510'), 'sky stops follow the skin');
+  assert.ok(fresh.some((g) => g.stops.some(([, color]) => /255[,\s]+233[,\s]+168/.test(String(color)))), 'the root corona consumes the skin sun colours');
+  let ov = app.renderOverlay(); assert.equal(one(ov, 'data-engram-star-overlay').props.style.background, '#080510');
+  star.getStarStore().setSkin(base);
+  // host polarity observer refreshes the skin; light stays deferred with its warning
+  const observers = app.env.observers; assert.ok(observers.length >= 1, 'the stage observes host theme changes');
+  const observer = observers[observers.length - 1]; assert.ok(observer.observed.some((entry) => entry.target === app.document.documentElement && entry.opts.attributeFilter.includes('data-theme')));
+  app.env.setHostTheme('light'); observer.cb();
+  let skin = star.getStarState().skin; assert.equal(skin.hostPolarity, 'dark'); assert.equal(skin.applied, false); assert.ok(skin.warnings.some((w) => w.code === 'light-polarity-deferred'));
+  assert.deepEqual(plain(skin.sky), plain(base.sky));
+  app.env.setHostTheme('dark'); observer.cb(); skin = star.getStarState().skin; assert.equal(skin.warnings.length, 0);
+  // invalid overrides fall back with explicit warnings and never flip applied
+  const invalid = app.plugin.__visual.resolveStarSkin({ overrides: { sun: { hot: 'red' }, sky: { top: '#12' } } });
+  assert.equal(invalid.sun.hot, '#ffffff'); assert.equal(invalid.sky.top, '#1a1438'); assert.equal(invalid.applied, false);
+  assert.ok(invalid.warnings.some((w) => w.code === 'invalid-color' && w.key === 'sun.hot')); assert.ok(invalid.warnings.some((w) => w.code === 'invalid-color' && w.key === 'sky.top'));
+  // dialog a11y: focus moves into the overlay, Tab wraps inside it, every icon is aria-hidden and every button is named
+  assert.equal(opened.fakeOverlay.focused >= 1, true, 'opening focuses the dialog');
+  const focusables = [0, 1, 2].map((i) => ({ i, focused: false, getAttribute() { return null; }, focus() { this.focused = true; } }));
+  app.fakeOverlay.focusables = focusables; app.document.activeElement = focusables[2];
+  const root2 = one(app.renderOverlay(), 'data-engram-star-overlay'); let tabPrevented = 0;
+  root2.props.onKeyDown({ key: 'Tab', shiftKey: false, preventDefault() { tabPrevented += 1; } });
+  assert.equal(focusables[0].focused, true); assert.equal(tabPrevented, 1, 'Tab from the last focusable wraps to the first');
+  app.document.activeElement = focusables[0];
+  root2.props.onKeyDown({ key: 'Tab', shiftKey: true, preventDefault() {} }); assert.equal(focusables[2].focused, true, 'Shift+Tab from the first wraps to the last');
+  const latestOverlay = app.renderOverlay(); const allSvg = [...latestOverlay.filter((n) => n.type === 'svg'), ...opened.stageTree.filter((n) => n.type === 'svg')];
+  assert.ok(allSvg.length > 0); for (const svg of allSvg) assert.equal(svg.props['aria-hidden'], 'true', 'every inline svg is aria-hidden');
+  const buttons = latestOverlay.filter((n) => n.type === 'button'); assert.ok(buttons.length > 10);
+  for (const button of buttons) { const named = typeof button.props['aria-label'] === 'string' && button.props['aria-label'].length > 0; const visible = textOf(button).trim().length > 0; assert.ok(named || visible, 'every HUD button has an accessible name'); }
+  root2.props.onKeyDown({ key: 'Escape', preventDefault() {}, stopPropagation() {} });
+  assert.equal(star.getStarState().phase, 'closing', 'Escape on the dialog closes it');
+  // CSS redlines across the page + overlay stylesheet
+  const css = app.tree.find((n) => n.type === 'style').children.join(''); const lines = css.split('\n');
+  const rootLine = lines.find((line) => line.includes('--eng-bg: var(--dsw-alias-bg-base)')); assert.ok(rootLine);
+  assert.equal((css.match(/backdrop-filter/g) || []).length, 1, 'still exactly one neutral blur');
+  assert.ok((css.match(/var\(--eng-accent\)/g) || []).length <= 10, 'accent references stay within the P3 budget');
+  for (const line of lines.filter((l) => l.includes('var(--eng-accent)'))) assert.ok(line.includes('--eng-accent-soft') || line.includes('.engram-tab[aria-selected') || line.includes('.engram-segmented button[aria-pressed') || line.includes('.ew-btn-primary {') || line.includes(':focus-visible { outline') || line.includes('::before') || line.includes('.wb-home-number {'), 'accent whitelist: ' + line.slice(0, 120));
+  const allowedBorder = new Set(['0', '0 !important', '1px solid var(--eng-line)', '2px solid var(--eng-accent)']);
+  for (const line of lines) { if (line === rootLine) continue; for (const match of line.matchAll(/(?:^|[;{]\s*)border(?:-(?:top|bottom|left|right))?:\s*([^;}]+)/g)) assert.ok(allowedBorder.has(match[1].trim()), 'unexpected border ' + match[1]); }
+  for (const line of lines) { if (line === rootLine) continue;
+    assert.equal(/border-radius:\s*[1-9]\d*px|border-radius:\s*\d+\.\d+px/.test(line), false, 'no raw px radius: ' + line.slice(0, 120));
+    assert.equal(/font-size:\s*[\d.]+px/.test(line), false, 'no raw px font-size: ' + line.slice(0, 120));
+    assert.equal(/(?:^|[;{]\s*)(?:padding|margin|gap|row-gap|column-gap|padding-top|padding-right|padding-bottom|padding-left|margin-top|margin-right|margin-bottom|margin-left):[^;}]*\d+(?:\.\d+)?px/.test(line), false, 'no raw px spacing: ' + line.slice(0, 120)); }
+  assert.equal(css.includes('box-shadow'), false); assert.equal(css.includes('linear-gradient') || css.includes('radial-gradient'), false);
+  assert.equal(css.includes('uppercase') || css.includes('saturate('), false); assert.equal(/#[0-9a-f]{3,8}\b|rgba?\(/i.test(css), false, 'no literal colours in the stylesheet');
+  assert.ok(css.includes('.engram-star-hud-row { display: flex; flex-wrap: wrap;'), 'HUD rows wrap');
+  assert.ok(css.includes('@media (max-width: 760px) { .engram-star-hud {') && css.includes('.engram-star-hud-panel { max-width: 100%;'), 'narrow viewports let the HUD panels take the full width without overflow');
+  assert.ok(css.includes('.engram-star-hud { position: absolute; inset: 0;') && css.includes('min-width: 0;'), 'HUD containers may shrink (no horizontal overflow at 390px)');
+  const overlayStyle = app.renderOverlay().find((n) => n.type === 'style'); assert.ok(overlayStyle && overlayStyle.children.join('').includes('.engram-star-hud-row {'));
+});

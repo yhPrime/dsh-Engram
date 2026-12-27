@@ -33,20 +33,20 @@ async function boot(t) {
 }
 function uErr(code) { return (error) => error instanceof UiShellError && error.code === code; }
 
-test('ui-shell registers 15 UI switches with dependencies/defaults and is idempotent', async (t) => {
+test('ui-shell registers 17 UI switches with dependencies/defaults and is idempotent', async (t) => {
   const { switches } = await boot(t);
-  assert.equal(UI_SWITCHES.length, 15);
+  assert.equal(UI_SWITCHES.length, 17);
   assert.equal(UI_WORKBENCHES.length, 7);
   for (const sw of UI_SWITCHES) assert.ok(switches.get(sw.id), sw.id);
   assert.equal(switches.isEnabled('ui.shell'), true);
   assert.equal(switches.isEnabled('ui.star-map.labels'), false, 'labels default off');
-  for (const id of ['ui.star-map.layers', 'ui.star-map.relations', 'ui.star-map.motion', 'ui.star-map.breathing', 'ui.star-map.stardust']) assert.equal(switches.isEnabled(id), true);
+  for (const id of ['ui.star-map.layers', 'ui.star-map.relations', 'ui.star-map.motion', 'ui.star-map.breathing', 'ui.star-map.stardust', 'ui.star-map.enter-motion', 'ui.star-map.lod']) assert.equal(switches.isEnabled(id), true);
   switches.setEnabled('ui.shell', false);
   assert.equal(switches.isEnabled('ui.inbox'), false, 'master cascade');
   assert.equal(switches.isEnabled('ui.star-map.labels'), false);
   switches.setEnabled('ui.shell', true);
   assert.doesNotThrow(() => registerUiDefinition(switches));
-  assert.equal(UI_SWITCHES.length, 15);
+  assert.equal(UI_SWITCHES.length, 17);
 });
 
 test('bootstrap exposes seven workbenches and the full switch manifest; contributions are switch-gated and frozen', async (t) => {
@@ -78,8 +78,8 @@ test('ui.home gates the home workbench: off returns the disabled DTO without cal
   assert.equal(homeSwitch.owner, 'ui-shell'); assert.equal(homeSwitch.title, '概览');
   assert.equal(homeSwitch.group, '界面与星图/工作台'); assert.equal(homeSwitch.default, true);
   assert.deepEqual(homeSwitch.dependsOn, ['ui.shell']);
-  assert.equal(UI_SWITCHES.length, 15);
-  assert.equal(UI_SWITCHES.filter((sw) => sw.group.startsWith('界面与星图')).length, 15);
+  assert.equal(UI_SWITCHES.length, 17);
+  assert.equal(UI_SWITCHES.filter((sw) => sw.group.startsWith('界面与星图')).length, 17);
   const before = switches.snapshot().filter((sw) => sw.id !== 'ui.home').map((sw) => JSON.stringify({ ...sw }));
   let calls = 0; const original = views.getView.bind(views); views.getView = (...args) => { calls += 1; return original(...args); };
   switches.setEnabled('ui.home', false);
@@ -89,7 +89,7 @@ test('ui.home gates the home workbench: off returns the disabled DTO without cal
   const allowed = ui.getView('home');
   assert.equal(allowed.enabled, true); assert.equal(allowed.view, 'home'); assert.ok(Array.isArray(allowed.data.todos.items)); assert.equal(calls, 1);
   const after = switches.snapshot().filter((sw) => sw.id !== 'ui.home').map((sw) => JSON.stringify({ ...sw }));
-  assert.deepEqual(after, before, 'the other 14 switches stay field-for-field unchanged');
+  assert.deepEqual(after, before, 'the other 16 switches stay field-for-field unchanged');
   switches.setEnabled('ui.shell', false);
   assert.equal(switches.isEnabled('ui.home'), false, 'ui.shell=false cascades to ui.home');
   assert.equal(ui.getView('home').enabled, false);

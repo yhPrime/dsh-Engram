@@ -37,15 +37,16 @@ function text(node) { if (node === null || node === undefined || node === false 
 test('client factory registers sidebar entry and same-id main panel through slots', () => {
   const react = { createElement(type, props, ...children) { return { type, props: props ?? {}, children }; }, useState(v) { return [v, () => {}]; } };
   const { definition, plugin } = loadModule(react); assert.equal(definition.id, 'dsh-engram'); assert.deepEqual([...plugin.inject], ['slots', 'locale']); const { ctx, regs } = fakeCtx(); plugin.apply(ctx);
-  assert.equal(regs.length, 2); const byOwner = Object.fromEntries(regs.map((r) => [r.owner, r.value]));
-  assert.deepEqual(Object.keys(byOwner).sort(), ['main', 'sidebar.panellist']);
+  assert.equal(regs.length, 3); const byOwner = Object.fromEntries(regs.map((r) => [r.owner, r.value]));
+  assert.deepEqual(Object.keys(byOwner).sort(), ['main', 'shell.overlay', 'sidebar.panellist']);
   assert.equal(byOwner.main.opts.name, 'main'); assert.equal(byOwner.main.opts.key, 'engram'); assert.equal(typeof byOwner.main.component, 'function');
   assert.equal(byOwner['sidebar.panellist'].opts.name, 'sidebar.panellist'); assert.equal(byOwner['sidebar.panellist'].opts.id, 'engram'); assert.equal(byOwner['sidebar.panellist'].opts.order, 90); assert.equal(byOwner['sidebar.panellist'].opts.label, 'Engram'); assert.equal(typeof byOwner['sidebar.panellist'].component, 'function');
+  assert.equal(byOwner['shell.overlay'].opts.name, 'shell.overlay'); assert.equal(byOwner['shell.overlay'].opts.id, 'engram.star-overlay'); assert.equal(byOwner['shell.overlay'].opts.order, 40); assert.equal(typeof byOwner['shell.overlay'].component, 'function');
   const icon = byOwner['sidebar.panellist'].component(); assert.equal(icon.type, 'svg'); assert.equal(icon.props.viewBox, '0 0 16 16');
   assert.deepEqual(icon.children.map((child) => child.type), ['path', 'path', 'circle'], 'sidebar uses the legacy Engram spiral mark instead of a text E');
   assert.equal(icon.children[0].props.d, 'M8 2.6A5.4 5.4 0 1 1 3.07 10.7'); assert.equal(icon.children[1].props.d, 'M8 5.2A2.8 2.8 0 1 1 5.44 9.4');
   assert.equal(icon.children[2].props.fill, 'currentColor');
-  const page = byOwner.main.component(); const tree = walk(page); const tabs = tree.filter((n) => n.props && n.props.role === 'tab'); assert.equal(tabs.length, 7); assert.deepEqual(tabs.map((t) => text(t)), ['Overview','Star map','Knowledge map','Inbox','Skills','Runtime trace','Controls']); assert.ok(tree.some((n) => n.props && n.props.role === 'tabpanel'));
+  const page = byOwner.main.component(); const tree = walk(page); const tabs = tree.filter((n) => n.props && n.props.role === 'tab'); assert.equal(tabs.length, 6); assert.deepEqual(tabs.map((t) => text(t)), ['Overview','Knowledge map','Inbox','Skills','Runtime trace','Controls']); assert.ok(tree.some((n) => n.props && n.props.role === 'tabpanel'));
 });
 
 
@@ -223,28 +224,28 @@ test('client registers bilingual copy through the Client locale service, updates
   const byOwner = Object.fromEntries(regs.map((r) => [r.owner, r.value])); const page = byOwner.main.component;
   const labels = (tree) => tree.filter((n) => n.props && n.props.role === 'tab').map((t) => text(t));
   let tree = walk(page());
-  assert.deepEqual(labels(tree), ['Overview', 'Star map', 'Knowledge map', 'Inbox', 'Skills', 'Runtime trace', 'Controls']);
+  assert.deepEqual(labels(tree), ['Overview', 'Knowledge map', 'Inbox', 'Skills', 'Runtime trace', 'Controls']);
   assert.equal(tree.find((n) => n.type === 'p').children.join(''), 'Host-connected workbench shell.');
-  assert.equal(subscribed, 1); assert.equal(unsubscribed, 1);
+  assert.equal(subscribed, 2, 'page subscribes to the locale and the star overlay store'); assert.equal(unsubscribed, 2);
   locale.setLocale('zh');
   tree = walk(page());
-  assert.deepEqual(labels(tree), ['概览', '星图', '知识地图', '沉淀台', '技能管理', '运行轨迹', '控制台']);
+  assert.deepEqual(labels(tree), ['概览', '知识地图', '沉淀台', '技能管理', '运行轨迹', '控制台']);
   assert.equal(tree.find((n) => n.type === 'p').children.join(''), '已连接宿主的 Engram 工作台。');
   assert.equal(locale.getSnapshot().active, 'zh'); assert.equal(locale.getSnapshot().revision, 2);
   assert.equal(locale.bind('engram')('command.failed', { error: 'boom' }), '命令失败：boom');
   locale.setLocale('ja');
   tree = walk(page());
-  assert.deepEqual(labels(tree), ['Overview', 'Star map', 'Knowledge map', 'Inbox', 'Skills', 'Runtime trace', 'Controls']);
+  assert.deepEqual(labels(tree), ['Overview', 'Knowledge map', 'Inbox', 'Skills', 'Runtime trace', 'Controls']);
   effects[0]();
   locale.setLocale('zh');
   tree = walk(page());
-  assert.deepEqual(labels(tree), ['Overview', 'Star map', 'Knowledge map', 'Inbox', 'Skills', 'Runtime trace', 'Controls']);
+  assert.deepEqual(labels(tree), ['Overview', 'Knowledge map', 'Inbox', 'Skills', 'Runtime trace', 'Controls']);
   assert.equal(tree.find((n) => n.type === 'p').children.join(''), 'Host-connected workbench shell.');
   const beforeReapply = locale.getSnapshot().revision;
   plugin.apply(ctx);
   assert.equal(locale.getSnapshot().revision, beforeReapply + 1);
   tree = walk(page());
-  assert.deepEqual(labels(tree), ['概览', '星图', '知识地图', '沉淀台', '技能管理', '运行轨迹', '控制台']);
+  assert.deepEqual(labels(tree), ['概览', '知识地图', '沉淀台', '技能管理', '运行轨迹', '控制台']);
   effects[1](); effects[1]();
 });
 
@@ -318,7 +319,7 @@ test('client shell uses DSH alias theme classes and token stylesheet across ligh
   assert.ok(css.includes('@media (max-width: 760px)') && css.includes('min-width: 88px'),'narrow screens keep the navigation usable');
   assert.ok(/.engram-shell\s*\{[^}]*height:\s*100%[^}]*overflow:\s*hidden/.test(css),'root fills the host pane and contains layout');
   assert.ok(/\.engram-scroll\s*\{[^}]*flex:\s*1 1 auto[^}]*overflow-y:\s*auto/.test(css),'workbench gets an explicit internal vertical scroller');
-  const tabs=tree.filter(n=>n.props && n.props.role==='tab'); assert.equal(tabs.length,7);
+  const tabs=tree.filter(n=>n.props && n.props.role==='tab'); assert.equal(tabs.length,6);
   assert.ok(tabs.every(tab=>tab.props.className==='engram-tab')); assert.equal(tabs[0].props['aria-selected'],'true'); assert.equal(tabs[3].props['aria-selected'],'false');
   assert.equal(tree.find(n=>n.type==='h1' && n.props.className==='engram-title').children.join(''),'Engram');
   const subtitle=tree.find(n=>n.type==='p' && n.props.className==='engram-subtitle'); assert.equal(subtitle.props.className,'engram-subtitle'); assert.ok(subtitle.children.join('').length>0);
@@ -366,82 +367,142 @@ function starView() {
   }, starSwitches: [
     { id: 'ui.star-map.labels', enabled: false }, { id: 'ui.star-map.layers', enabled: true }, { id: 'ui.star-map.relations', enabled: true },
     { id: 'ui.star-map.motion', enabled: false }, { id: 'ui.star-map.breathing', enabled: false }, { id: 'ui.star-map.stardust', enabled: false },
-  ] };
+    { id: 'ui.star-map.enter-motion', enabled: true }, { id: 'ui.star-map.lod', enabled: true },
+  ], uiSwitches: [{ id: 'ui.star-map', enabled: true }, { id: 'ui.star-map.enter-motion', enabled: true }, { id: 'ui.star-map.lod', enabled: true }] };
 }
 
-test('star map opens on the ported legacy v0.61.1 star-sea renderer, labels off, flags and layers stay available', () => {
-  let clock = Date.now() + 1000; const frames = []; let cancelled = 0; const raf = { requestAnimationFrame(fn) { frames.push(fn); return frames.length; }, cancelAnimationFrame() { cancelled += 1; } };
-  const harness = uiHarness('star-map', starView(), raf); const tree = harness.renderPage();
-  assert.equal(tree.some((n) => n.type === 'pre'), false, 'the raw JSON debug shell is gone');
-  const host = tree.find((n) => n.type && n.type.name === 'StarMapPanel'); assert.ok(host); assert.equal(host.props.data.nodes.length, 3); assert.equal(host.props.switchMap['ui.star-map.labels'], false);
-  const first = fakeCanvas(); const starTree = harness.renderChild(host); const canvasNode = starTree.find((n) => n.type === 'canvas'); assert.ok(canvasNode);
+function starShellHarness(starmapView, options = {}) {
+  let clock = Date.now() + 1000; const frames = new Map(); let nextId = 1;
+  const raf = { requestAnimationFrame(fn) { const id = nextId++; frames.set(id, fn); return id; }, cancelAnimationFrame(id) { frames.delete(id); } };
+  const calls = []; let starViewNow = starmapView;
+  const pageView = options.pageView || { enabled: true, view: 'inbox', data: { total: 0, items: [], experience: { total: 0, items: [], sources: [] } }, uiSwitches: [{ id: 'ui.shell', enabled: true }, { id: 'ui.star-map', enabled: true }, { id: 'ui.star-map.enter-motion', enabled: true }, { id: 'ui.star-map.lod', enabled: true }] };
+  const fetch = async (url, opts = {}) => {
+    const target = String(url); calls.push({ url: target, method: opts.method || 'GET', body: opts.body });
+    if (target === 'engram-api/command') { if (options.onCommand) options.onCommand(JSON.parse(opts.body)); return { ok: true, status: 200, json: async () => ({ ok: true, result: {} }) }; }
+    if (target.includes('name=star-map')) { const view = typeof starViewNow === 'function' ? starViewNow() : starViewNow; return { ok: true, status: 200, json: async () => ({ ok: true, view }) }; }
+    return { ok: true, status: 200, json: async () => ({ ok: true, view: pageView }) };
+  };
+  const instances = new Map(); let current = null; const pending = [];
+  const nextHook = (kind, init) => { if (!current.hooks[current.index]) current.hooks[current.index] = { kind, value: init() }; const h = current.hooks[current.index]; current.index += 1; return h; };
+  const react = {
+    createElement(type, props, ...children) { return { type, props: props ?? {}, children }; },
+    useState(initial) { const h = nextHook('state', () => typeof initial === 'function' ? initial() : initial); return [h.value, (v) => { h.value = typeof v === 'function' ? v(h.value) : v; }]; },
+    useRef(initial) { return nextHook('ref', () => ({ current: initial })).value; },
+    useEffect(fn, deps) { const h = nextHook('effect', () => ({ fn: null, deps: undefined, cleanup: null, queued: false })); const changed = !h.deps || !deps || deps.length !== h.deps.length || deps.some((d, i) => !Object.is(d, h.deps[i])); h.fn = fn; h.deps = deps; if (changed && !h.queued) { h.queued = true; pending.push(h); } },
+  };
+  const render = (name, Component, props) => { if (!instances.has(name)) instances.set(name, { hooks: [], index: 0 }); current = instances.get(name); current.index = 0; return Component(props); };
+  const commit = () => { while (pending.length) { const h = pending.shift(); h.queued = false; if (typeof h.cleanup === 'function') h.cleanup(); const c = h.fn(); h.cleanup = typeof c === 'function' ? c : null; } };
+  const { plugin, window: mockWindow, document: mockDocument } = loadModule(react, { fetch, requestAnimationFrame: raf.requestAnimationFrame, cancelAnimationFrame: raf.cancelAnimationFrame, performance: { now: () => clock } });
+  const { ctx, regs, locale, dicts } = fakeCtx(options.locale || 'en'); plugin.apply(ctx);
+  const page = regs.find((r) => r.owner === 'main').value.component;
+  const overlay = regs.find((r) => r.owner === 'shell.overlay').value.component;
+  const store = plugin.__star.getStarStore();
+  const step = (count = 1, ms = 16) => { for (let i = 0; i < count; i += 1) { clock += ms; const cbs = [...frames.values()]; frames.clear(); for (const fn of cbs) fn(clock); } };
+  const api = { plugin, store, locale, dicts, calls, raf, frames, page, overlay, render, commit, step, mockWindow,
+    renderPage() { return walk(render('page', page, {})); },
+    renderOverlay() { return walk(render('overlay', overlay, {})); },
+    renderStage(ovTree) { const host = ovTree.find((n) => n.type && n.type.name === 'StarMapPanel'); return host ? walk(render('stage', host.type, host.props)) : null; },
+    setStarView(next) { starViewNow = next; },
+    async open() {
+      let tree = api.renderPage(); api.commit(); await new Promise((r) => setTimeout(r, 0)); await new Promise((r) => setTimeout(r, 0)); tree = api.renderPage();
+      const scrollNode = tree.find((n) => n.props && n.props['data-engram-scroll']); if (scrollNode && scrollNode.props.ref) scrollNode.props.ref.current = { scrollTop: 0 };
+      const entry = tree.find((n) => n.props && n.props['data-engram-star-entry'] !== undefined); assert.ok(entry, 'star entry');
+      const fakeEntry = { focused: 0, focus() { fakeEntry.focused += 1; }, getBoundingClientRect() { return { left: 24, top: 18, width: 36, height: 36 }; } };
+      entry.props.ref.current = fakeEntry; api.fakeEntry = fakeEntry;
+      entry.props.onClick(); tree = api.renderPage(); await new Promise((r) => setTimeout(r, 0)); await new Promise((r) => setTimeout(r, 0));
+      let ovTree = api.renderOverlay(); const rootNode = ovTree.find((n) => n.props && n.props['data-engram-star-overlay'] !== undefined); assert.ok(rootNode);
+      const fakeOverlay = { focused: 0, focusables: [], focus() { fakeOverlay.focused += 1; }, getBoundingClientRect() { return { left: 0, top: 0, width: 1280, height: 800 }; }, querySelectorAll() { return fakeOverlay.focusables; } };
+      rootNode.props.ref.current = fakeOverlay; api.fakeOverlay = fakeOverlay;
+      const stageEl = ovTree.find((n) => n.props && n.props.className === 'engram-star-stage'); stageEl.props.ref.current = { style: {} };
+      api.commit(); ovTree = api.renderOverlay(); const stageTree = api.renderStage(ovTree); const canvasNode = stageTree.find((n) => n.type === 'canvas');
+      const surface = fakeCanvas(); canvasNode.props.ref.current = surface.canvas; api.commit(); await new Promise((r) => setTimeout(r, 0)); await new Promise((r) => setTimeout(r, 0));
+      api.step(options.frames ?? 30, 16); tree = api.renderPage(); ovTree = api.renderOverlay(); api.commit(); const finalStage = api.renderStage(ovTree);
+      api.tree = tree; api.ovTree = ovTree; api.stageTree = finalStage; api.surface = surface; api.canvasNode = canvasNode;
+      return api;
+    } };
+  return api;
+}
+
+test('star map opens on the ported legacy v0.61.1 star-sea renderer, labels off, flags and layers stay available', async () => {
+  const h = await starShellHarness(starView()).open();
+  const surface = h.surface; const stageTree = h.stageTree; const ovTree = h.ovTree;
+  assert.equal(h.tree.some((n) => n.type === 'pre'), false, 'the raw JSON debug shell is gone');
+  assert.ok(h.tree.some((n) => n.props && n.props['data-engram-star-entry'] !== undefined), 'the entry opens the overlay');
+  const canvasNode = stageTree.find((n) => n.type === 'canvas'); assert.ok(canvasNode);
   assert.equal(canvasNode.props['data-engram-star-layout-selected'], 'orbit'); assert.equal(canvasNode.props['data-engram-star-projection'], 'perspective-3d'); assert.equal(canvasNode.props['data-engram-star-renderer'], 'legacy-v0.61.1-port', 'orbit uses the ported legacy renderer');
-  canvasNode.props.ref.current = first.canvas; harness.commit();
-  const tick = () => { assert.ok(frames.length, 'legacy renderer schedules a frame'); const fn = frames.pop(); frames.length = 0; fn(clock); clock += 16; }; tick();
-  assert.equal(first.texts.length, 0, 'labels off draws no text');
-  assert.ok(first.ops.filter((o) => o[0] === 'fillRect').length >= 1, 'legacy vignette is painted');
-  assert.ok(first.gradients.length >= 1, 'legacy halos use radial gradients');
-  assert.ok(first.arcs.length >= 10, 'the legacy starfield/node halos are painted');
-  assert.equal(first.ops.filter((o) => o[0] === 'ellipse').length, 0, 'no flat screen-space ellipses');
-  assert.equal(typeof first.listeners.pointerdown, 'function'); assert.equal(typeof first.listeners.wheel, 'function');
-  const flags = starTree.filter((n) => n.props && n.props['data-engram-star-switch']); assert.equal(flags.length, 6); assert.deepEqual(flags.map((n) => n.props['aria-pressed']), ['false', 'true', 'true', 'false', 'false', 'false']);
-  harness.commit(); assert.ok(cancelled >= 1, 'effect cleanup cancels the pending animation frame');
+  assert.equal(surface.texts.length, 0, 'labels off draws no text');
+  assert.ok(surface.ops.filter((o) => o[0] === 'fillRect').length >= 1, 'legacy sky and vignette are painted');
+  assert.ok(surface.gradients.length >= 1, 'legacy halos use radial gradients');
+  assert.ok(surface.arcs.length >= 10, 'the legacy starfield/node halos are painted');
+  assert.equal(surface.ops.filter((o) => o[0] === 'ellipse').length, 0, 'no flat screen-space ellipses');
+  assert.equal(typeof surface.listeners.pointerdown, 'function'); assert.equal(typeof surface.listeners.wheel, 'function');
+  const flags = ovTree.filter((n) => n.props && n.props['data-engram-star-switch']); assert.equal(flags.length, 6); assert.deepEqual(flags.map((n) => n.props['aria-pressed']), ['false', 'true', 'true', 'false', 'false', 'false']);
+  h.commit(); assert.equal(h.plugin.__star.getStarState().phase, 'open');
 });
 
-test('ported star-sea keeps labels off until enabled, exposes label text, and still hands over to the layered renderer', () => {
-  let clock = Date.now() + 2000; const frames = []; const raf = { requestAnimationFrame(fn) { frames.push(fn); return frames.length; }, cancelAnimationFrame() {} };
-  const harness = uiHarness('star-map', starView(), raf); const tree = harness.renderPage(); const host = tree.find((n) => n.type && n.type.name === 'StarMapPanel'); assert.ok(host);
-  const labelledHost = { ...host, props: { ...host.props, switchMap: { ...host.props.switchMap, 'ui.app.labels': true, 'ui.star-map.labels': true } } };
-  const offTree = harness.renderChild(host); const off = fakeCanvas(); offTree.find((n) => n.type === 'canvas').props.ref.current = off.canvas; harness.commit(); assert.ok(frames.length); frames.pop()(clock); frames.length = 0;
-  assert.equal(off.texts.length, 0, 'labels remain off by default');
-  const onTree = harness.renderChild(labelledHost); const on = fakeCanvas(); onTree.find((n) => n.type === 'canvas').props.ref.current = on.canvas; harness.commit(); frames.pop()(clock += 16); frames.length = 0;
-  assert.ok(on.texts.length > 0, 'enabling labels paints text through the ported label pass'); assert.ok(on.texts.some((t) => ['Work', 'Life', 'Engram', 'Release checklist', 'Verify backups', 'Release handbook'].some((label) => String(t[0]).includes(label))), 'real theme, root or atom labels are drawn');
-  onTree.find((n) => n.props && n.props['data-engram-star-layout'] === 'layers').props.onClick(); const layerTree = harness.renderChild(labelledHost); const layerCanvas = layerTree.find((n) => n.type === 'canvas'); assert.equal(layerCanvas.props['data-engram-star-renderer'], 'star-sea-layers'); assert.equal(layerCanvas.props['data-engram-star-layout-selected'], 'layers');
-  const layer = fakeCanvas(); layerCanvas.props.ref.current = layer.canvas; harness.commit(); if (frames.length) frames.pop()(clock += 16); frames.length = 0; assert.ok(layer.arcs.length > 0, 'layered mode still renders nodes'); assert.ok(layer.texts.length > 0, 'labels are still honoured in layered mode');
-  const toggles = []; const controlled = { ...host, props: { ...host.props, onToggle: (id, enabled) => toggles.push([id, enabled]) } }; const ctree = harness.renderChild(controlled); ctree.find((n) => n.props && n.props['data-engram-star-switch'] === 'ui.star-map.labels').props.onClick(); ctree.find((n) => n.props && n.props['data-engram-star-switch'] === 'ui.star-map.relations').props.onClick(); assert.deepEqual(toggles, [['ui.star-map.labels', true], ['ui.star-map.relations', false]]);
+test('ported star-sea keeps labels off until enabled, exposes label text, and still hands over to the layered renderer', async () => {
+  const app = await starShellHarness(starView()).open();
+  assert.equal(app.surface.texts.length, 0, 'labels remain off by default');
+  const labelledView = starView(); labelledView.starSwitches = labelledView.starSwitches.map((sw) => sw.id === 'ui.star-map.labels' ? { ...sw, enabled: true } : sw);
+  const onApp = await starShellHarness(labelledView).open();
+  assert.ok(onApp.surface.texts.length > 0, 'enabling labels paints text through the ported label pass');
+  assert.ok(onApp.surface.texts.some((t) => ['Work', 'Life', 'Engram', 'Release checklist', 'Verify backups', 'Release handbook'].some((label) => String(t[0]).includes(label))), 'real theme, root or atom labels are drawn');
+  onApp.ovTree.find((n) => n.props && n.props['data-engram-star-layout'] === 'layers').props.onClick();
+  onApp.commit(); const ov2 = onApp.renderOverlay(); const stage2 = onApp.renderStage(ov2); const layerCanvas = stage2.find((n) => n.type === 'canvas'); assert.ok(layerCanvas);
+  assert.equal(layerCanvas.props['data-engram-star-renderer'], 'star-sea-layers'); assert.equal(layerCanvas.props['data-engram-star-layout-selected'], 'layers');
+  const layer = fakeCanvas(); layerCanvas.props.ref.current = layer.canvas; onApp.commit(); onApp.step(30, 16);
+  assert.ok(layer.arcs.length > 0, 'layered mode still renders nodes'); assert.ok(layer.texts.length > 0, 'labels are still honoured in layered mode');
+  const before = onApp.calls.length; onApp.ovTree = onApp.renderOverlay();
+  const flagBtn = onApp.ovTree.find((n) => n.props && n.props['data-engram-star-switch'] === 'ui.star-map.labels'); assert.ok(flagBtn);
+  flagBtn.props.onClick(); await new Promise((r) => setTimeout(r, 0)); await new Promise((r) => setTimeout(r, 0));
+  const command = onApp.calls.slice(before).find((c) => c.url === 'engram-api/command'); assert.ok(command);
+  assert.deepEqual(JSON.parse(command.body), { action: 'controls.setEnabled', input: { id: 'ui.star-map.labels', enabled: false } });
 });
-test('inbox landing stays lazy; ported star map mounts on demand with legacy orbit drag, wheel zoom, reset, hover and node selection', () => {
-  let rafCalls = 0; const frames = []; let clock = Date.now() + 1000; const raf = { requestAnimationFrame(fn) { rafCalls += 1; frames.push(fn); return rafCalls; }, cancelAnimationFrame() {} };
-  const harness = uiHarness('inbox', { enabled: true, view: 'inbox', data: { total: 0, items: [], experience: { total: 0, items: [], sources: [] } } }, raf);
-  const home = harness.renderPage(); assert.equal(home.some((n) => n.type && n.type.name === 'StarMapPanel'), false); assert.equal(home.some((n) => n.type === 'canvas'), false); assert.equal(rafCalls, 0, 'no animation frame is scheduled by the landing workbench');
-  const tab = home.find((n) => n.props && n.props.role === 'tab' && text(n) === 'Star map'); assert.ok(tab); tab.props.onClick();
-  assert.equal(harness.states[0], 'star-map'); harness.states[1] = { status: 'ready', view: starView(), error: null };
-  const tree = harness.renderPage(); const host = tree.find((n) => n.type && n.type.name === 'StarMapPanel'); assert.ok(host);
-  const richHost = { ...host, props: { ...host.props, switchMap: { ...host.props.switchMap, 'ui.star-map.stardust': true, 'ui.star-map.relations': true, 'ui.star-map.motion': true, 'ui.star-map.breathing': true } } };
-  const richTree = harness.renderChild(richHost); const canvas = richTree.find((n) => n.type === 'canvas'); const rich = fakeCanvas(); canvas.props.ref.current = rich.canvas; frames.length = 0; harness.commit();
-  const pump = (count = 1) => { for (let i = 0; i < count; i += 1) { assert.ok(frames.length, 'renderer has a pending frame'); const fn = frames.pop(); frames.length = 0; fn(clock); clock += 16; } };
-  pump(24);
-  assert.equal(canvas.props['data-engram-star-render-style'], 'legacy-star-sea'); assert.equal(canvas.props['data-engram-star-renderer'], 'legacy-v0.61.1-port'); assert.equal(rich.texts.length, 0, 'labels off draws no text');
-  assert.ok(rich.gradients.length >= 20, 'legacy star cores and halos use radial gradients');
-  assert.ok(rich.ops.filter(o=>o[0]==='fillRect').length >= 24, 'vignette is drawn per legacy frame');
-  assert.ok(rich.arcs.length > 100, 'star dust and hot cores are painted');
-  assert.ok(rich.ops.some(o=>o[0]==='lineTo'), 'star rays and relation edges are strokes');
-  const zoomIn = richTree.find((n) => n.props && n.props['data-engram-star-zoom'] === 'in'); assert.ok(zoomIn); zoomIn.props.onClick();
-  let zoomTree = harness.renderChild(richHost); let reset = zoomTree.find((n) => n.props && n.props['data-engram-star-zoom'] === 'reset'); const zoomText = reset.children.join(''); assert.notEqual(zoomText, '100%', 'orbit zoom button drives the legacy camera'); assert.ok(Number.parseInt(zoomText, 10) > 100);
-  pump(3);
-  const beforeTurn = rich.arcs.slice(-120).map((a) => [a[0], a[1], a[2]]);
-  rich.listeners.pointerdown({ button: 0, clientX: 480, clientY: 280, pointerId: 1 });
-  const winListeners = harness.window.__listeners; const fireWin = (type, event) => { for (const fn of [...(winListeners.get(type) || [])]) fn(event); };
-  fireWin('pointermove', { clientX: 548, clientY: 304, pointerId: 1, target: rich.canvas }); fireWin('pointerup', { clientX: 548, clientY: 304, pointerId: 1, target: rich.canvas });
-  pump(4); assert.notDeepEqual(rich.arcs.slice(-120).map((a) => [a[0], a[1], a[2]]), beforeTurn, 'dragging rotates the legacy camera');
-  assert.equal(typeof rich.listeners.wheel, 'function'); const beforeWheel = Number.parseInt(reset.children.join(''), 10); let prevented = false; rich.listeners.wheel({ deltaY: -100, clientX: 480, clientY: 280, preventDefault() { prevented = true; } }); assert.ok(prevented, 'wheel zoom keeps the page from scrolling');
-  zoomTree = harness.renderChild(richHost); reset = zoomTree.find((n) => n.props && n.props['data-engram-star-zoom'] === 'reset'); const afterWheel = Number.parseInt(reset.children.join(''), 10); assert.ok(afterWheel > beforeWheel, 'wheel zoom updates the legacy camera zoom label');
-  reset.props.onClick(); pump(30); const resetTree = harness.renderChild(richHost); assert.equal(resetTree.find((n) => n.props && n.props['data-engram-star-zoom'] === 'reset').children.join(''), '100%', 'reset fits the legacy camera at 100%');
-  const offset = rich.ops.length; pump(1); const frameOps = rich.ops.slice(offset); const points = frameOps.filter((o) => o[0] === 'translate').map((o) => [o[1], o[2]]).filter(([x, y]) => x > 0 && y > 0 && x < 960 && y < 560); let hovered = false; for (const [x, y] of points) { fireWin('pointermove', { target: rich.canvas, clientX: x, clientY: y }); if (rich.canvas.style.cursor === 'pointer') { hovered = true; break; } } assert.ok(hovered, 'hovering a projected legacy node changes the cursor');
-  let selectedTree = null; let detail = null; let hx = null;
-  for (const [x, y] of points) {
-    fireWin('pointermove', { target: rich.canvas, clientX: x, clientY: y });
-    if (rich.canvas.style.cursor !== 'pointer') continue;
-    rich.listeners.pointerdown({ button: 0, clientX: x, clientY: y, pointerId: 2 });
-    fireWin('pointerup', { clientX: x, clientY: y, pointerId: 2, target: rich.canvas });
-    selectedTree = harness.renderChild(richHost);
-    detail = selectedTree.find((n) => n.props && Object.prototype.hasOwnProperty.call(n.props, 'data-engram-star-detail'));
-    if (detail && detail.props['data-engram-star-detail']) { hx = [x, y]; break; }
+
+test('inbox landing stays lazy; star map mounts on demand with pan drag, wheel zoom, reset, hover and node selection', async () => {
+  const richView = starView(); richView.starSwitches = richView.starSwitches.map((sw) => ['ui.star-map.stardust', 'ui.star-map.relations', 'ui.star-map.motion', 'ui.star-map.breathing'].includes(sw.id) ? { ...sw, enabled: true } : sw);
+  const lazy = starShellHarness(richView); const landing = lazy.renderPage(); lazy.commit();
+  assert.equal(landing.some((n) => n.type && n.type.name === 'StarMapPanel'), false); assert.equal(landing.some((n) => n.type === 'canvas'), false);
+  assert.equal(lazy.frames.size, 0, 'no animation frame is scheduled by the landing workbench');
+  const app = await starShellHarness(richView).open(); const surface = app.surface; const canvasNode = app.canvasNode; const cam = app.plugin.__star.getStarCamera();
+  assert.equal(canvasNode.props['data-engram-star-render-style'], 'legacy-star-sea'); assert.equal(canvasNode.props['data-engram-star-renderer'], 'legacy-v0.61.1-port');
+  assert.equal(surface.texts.length, 0, 'labels off draws no text');
+  assert.ok(surface.gradients.length >= 20, 'legacy star cores and halos use radial gradients');
+  assert.ok(surface.ops.filter((o) => o[0] === 'fillRect').length >= 24, 'sky and vignette are drawn per legacy frame');
+  assert.ok(surface.arcs.length > 100, 'star dust and hot cores are painted');
+  assert.ok(surface.ops.some((o) => o[0] === 'lineTo'), 'star rays and relation edges are strokes');
+  const zoomOutBtn = () => app.renderOverlay().find((n) => n.props && n.props['data-engram-star-zoom'] === 'out');
+  const resetText = () => app.renderOverlay().find((n) => n.props && n.props['data-engram-star-zoom'] === 'reset').children.join('');
+  zoomOutBtn().props.onClick(); app.step(20, 16); const beforeWheel = Number.parseInt(resetText(), 10); assert.ok(beforeWheel < 100, 'zoom out drives the legacy camera');
+  assert.equal(typeof surface.listeners.wheel, 'function'); let prevented = false; surface.listeners.wheel({ deltaY: -100, clientX: 480, clientY: 280, preventDefault() { prevented = true; } });
+  assert.ok(prevented, 'wheel zoom keeps the page from scrolling'); app.step(30, 16);
+  const afterWheel = Number.parseInt(resetText(), 10); assert.ok(afterWheel > beforeWheel, 'wheel zoom updates the HUD zoom label');
+  app.renderOverlay().find((n) => n.props && n.props['data-engram-star-zoom'] === 'reset').props.onClick(); app.step(4, 16);
+  assert.equal(resetText(), '100%', 'reset fits the legacy camera at 100%');
+  // drag pans the legacy camera by default
+  const winListeners = app.mockWindow.__listeners; const fireWin = (type, event) => { for (const fn of [...(winListeners.get(type) || [])]) fn(event); };
+  surface.listeners.pointerdown({ button: 0, clientX: 480, clientY: 280, pointerId: 1 });
+  fireWin('pointermove', { clientX: 548, clientY: 304, pointerId: 1, target: surface.canvas }); fireWin('pointerup', { clientX: 548, clientY: 304, pointerId: 1, target: surface.canvas });
+  assert.equal(cam.panX, -68); assert.equal(cam.panY, -24);
+  app.step(4, 16);
+  // hover a projected node, then click it to open the detail panel
+  const offset = surface.ops.length; app.step(1, 16);
+  const points = surface.ops.slice(offset).filter((o) => o[0] === 'translate').map((o) => [o[1], o[2]]).filter(([x, y]) => x > 0 && y > 0 && x < 960 && y < 560);
+  const titles = ['Release checklist', 'Verify backups', 'Release handbook'];
+  const candidates = [];
+  for (const [x, y] of points) { fireWin('pointermove', { target: surface.canvas, clientX: x, clientY: y }); if (surface.canvas.style.cursor === 'pointer') candidates.push([x, y]); }
+  assert.ok(candidates.length > 0, 'hovering a projected legacy node changes the cursor');
+  let detail = null; let clicked = false;
+  for (const [x, y] of candidates) {
+    fireWin('pointermove', { target: surface.canvas, clientX: x, clientY: y });
+    surface.listeners.pointerdown({ button: 0, clientX: x, clientY: y, pointerId: 2 });
+    fireWin('pointerup', { clientX: x, clientY: y, pointerId: 2, target: surface.canvas });
+    const ov = app.renderOverlay(); const found = ov.find((n) => n.props && n.props['data-engram-star-detail']);
+    if (found && titles.some((title) => JSON.stringify(found).includes(title))) { detail = found; clicked = true; break; }
   }
-  assert.ok(hx, 'a projected legacy atom is clickable');
-  assert.ok(detail && detail.props['data-engram-star-detail'], 'clicking a legacy-picked node opens the detail');
-  assert.ok(['Release checklist', 'Verify backups', 'Release handbook'].some((title) => walk(detail).some((n) => n.children.join('').includes(title))));
-  assert.ok(selectedTree.find((n) => n.type === 'canvas').props.onKeyDown, 'keyboard exploration remains attached to the canvas');
+  assert.ok(clicked, 'clicking a legacy-picked node opens the detail');
+  assert.ok(titles.some((title) => JSON.stringify(detail).includes(title)));
+  assert.ok(app.renderOverlay().find((n) => n.type === 'canvas') === undefined); assert.ok(app.stageTree.find((n) => n.type === 'canvas').props.onKeyDown, 'keyboard exploration remains attached to the canvas');
 });
 
 function knowledgeUiFixture() {
@@ -537,12 +598,12 @@ test('runtime trace run filters by status, kind, range and query, with a clearab
   tree.find(n=>n.props&&n.props['data-engram-run-clear']!==undefined).props.onClick(); tree=harness.renderChild(host); assert.deepEqual(ids(),['run-fail','run-ok','run-old']);
 });
 
-test('disabled, loading and error workbench states are page-shaped guidance, not JSON or a bare EmptyState', () => {
+test('disabled, loading and error workbench states are page-shaped guidance, not JSON or a bare EmptyState', async () => {
   const disabled=uiHarness('inbox',{enabled:false,view:'inbox',data:null,reason:'disabled by feature switch'}); const dt=disabled.renderPage();
   assert.ok(dt.some(n=>n.props&&n.props['data-engram-view-disabled']==='inbox')); const dtext=JSON.stringify(dt); assert.ok(dtext.includes('disabled by a feature switch')); assert.ok(dtext.includes('This workbench is disabled')); assert.equal(dt.some(n=>n.type==='pre'),false);
   const loading=uiHarness('inbox',{enabled:true,view:'inbox',data:{}}); loading.states[1]={status:'loading',view:null,error:null,tab:'inbox'}; const lt=loading.renderPage(); assert.ok(lt.some(n=>n.props&&n.props['data-engram-loading']==='inbox')); assert.equal(lt.some(n=>n.type==='pre'),false);
   const failing=uiHarness('inbox',null); failing.states[1]={status:'error',view:null,error:'network down',tab:'inbox'}; const ft=failing.renderPage(); assert.ok(ft.some(n=>n.props&&n.props['data-engram-view-error']!==undefined)); assert.ok(JSON.stringify(ft).includes('network down')); assert.ok(ft.some(n=>n.type==='button'&&walk(n).some(c=>String(c.children?.join('')||'').includes('Try again')))); assert.equal(ft.some(n=>n.type==='pre'),false);
-  const emptyStar=uiHarness('star-map',{enabled:true,view:'star-map',data:{root:{id:'engram-root',title:'Engram'},themes:[],nodes:[],edges:[]},starSwitches:[]}); const et=emptyStar.renderPage(); const starHost=et.find(n=>n.type&&n.type.name==='StarMapPanel'); assert.ok(starHost); const es=emptyStar.renderChild(starHost); assert.ok(es.some(n=>n.type&&n.type.name==='EmptyState'));
+  const emptyStarH = await starShellHarness({ enabled: true, view: 'star-map', data: { root: { id: 'engram-root', title: 'Engram' }, themes: [], nodes: [], edges: [] }, starSwitches: [], uiSwitches: [{ id: 'ui.star-map', enabled: true }] }).open(); assert.ok(emptyStarH.stageTree.some(n => n.type && n.type.name === 'EmptyState'));
   for (const [name,view,hostName] of [['knowledge-tree',{enabled:true,view:'knowledge-tree',data:{generatedAt:'x',themes:[],edges:[]}},'KnowledgeTreePanel'],['inbox',{enabled:true,view:'inbox',data:{generatedAt:'x',total:0,items:[],experience:{total:0,items:[],sources:[]}}},'InboxPanel'],['runtime-trace',{enabled:true,view:'runtime-trace',data:{generatedAt:'x',runs:[],outbox:[]}},'TracePanel'],['controls',{enabled:true,view:'controls',data:{generatedAt:'x',enabled:0,disabled:0,switches:[]}},'ControlsPanel']]) {
     const h=uiHarness(name,view); const host=h.renderPage().find(n=>n.type&&n.type.name===hostName); assert.ok(host,name+' empty host'); const t=h.renderChild(host); const et2=JSON.stringify(t); assert.ok(et2.includes('No ')||et2.includes('Your review queue is clear')||et2.includes('还没有'),name+' empty message');
   }
@@ -851,7 +912,7 @@ test('skill dirty guard holds top tab switches and header refresh; busy disables
   let root=harness.renderPage(); let controlsTab=root.find(n=>n.props&&n.props.role==='tab'&&text(n)==='Controls'); assert.ok(controlsTab); controlsTab.props.onClick();
   assert.equal(harness.states[0],'skill-manager','dirty skill editor blocks top-tab switch'); assert.equal(harness.states[6].kind,'tab'); assert.equal(harness.states[6].id,'controls');
   root=harness.renderPage(); assert.ok(root.some(n=>n.props&&n.props['data-engram-nav-guard']==='tab'));
-  const guardTabs=root.filter(n=>n.props&&n.props.role==='tab'); const activeGuardTab=guardTabs.find(n=>text(n)==='Skills'); assert.ok(activeGuardTab); assert.equal(activeGuardTab.props['aria-selected'],'true'); assert.equal(activeGuardTab.props.disabled,false,'the current tab stays legible during the guard'); assert.equal(guardTabs.filter(n=>n!==activeGuardTab).length,6); assert.ok(guardTabs.filter(n=>n!==activeGuardTab).every(n=>n.props.disabled===true));
+  const guardTabs=root.filter(n=>n.props&&n.props.role==='tab'); const activeGuardTab=guardTabs.find(n=>text(n)==='Skills'); assert.ok(activeGuardTab); assert.equal(activeGuardTab.props['aria-selected'],'true'); assert.equal(activeGuardTab.props.disabled,false,'the current tab stays legible during the guard'); assert.equal(guardTabs.filter(n=>n!==activeGuardTab).length,5); assert.ok(guardTabs.filter(n=>n!==activeGuardTab).every(n=>n.props.disabled===true));
   const guardDiscard=root.find(n=>n.props&&n.props['data-engram-nav-discard-yes']!==undefined); assert.ok(guardDiscard); assert.equal(guardDiscard.props.className.split(' ').includes('ew-btn-primary'),false); assert.ok(guardDiscard.props.className.split(' ').includes('ew-btn-danger'));
   const guardKeep=root.find(n=>n.props&&n.props['data-engram-nav-discard-no']!==undefined); assert.ok(guardKeep); assert.equal(guardKeep.props.autoFocus,true,'the safe cancel action receives initial focus'); assert.ok(guardKeep.props.className.split(' ').includes('ew-btn-primary')); guardKeep.props.onClick();
   assert.equal(harness.states[6],null); assert.equal(harness.states[0],'skill-manager');
@@ -861,7 +922,7 @@ test('skill dirty guard holds top tab switches and header refresh; busy disables
   assert.equal(harness.states[6],null); assert.equal(harness.states[4],refreshKeyBefore+1,'confirmed refresh proceeds'); t=harness.renderChild(host); assert.equal(t.some(n=>n.props&&n.props['data-engram-skill-editor']!==undefined),false,'confirmed refresh drops the discarded editor');
   const view={enabled:true,view:'controls',data:{generatedAt:'x',enabled:1,disabled:0,switches:[{id:'memory.pack',title:'Memory pack',owner:'memory-pack',default:true,enabled:true,override:null,dependsOn:[],effect:{frontend:'controls.memory.pack',backend:'memory-pack.enabled'}}]}};
   const busy=uiHarness('controls',view); let busyRoot=busy.renderPage(); busy.states[2]={status:'running',message:'working'}; busyRoot=busy.renderPage();
-  const tabs=busyRoot.filter(n=>n.props&&n.props.role==='tab'); assert.equal(tabs.length,7); assert.ok(tabs.every(n=>n.props.disabled===true)); tabs.find(n=>text(n)==='Inbox').props.onClick(); assert.equal(busy.states[0],'controls','busy blocks top-tab switch even via stale click handler');
+  const tabs=busyRoot.filter(n=>n.props&&n.props.role==='tab'); assert.equal(tabs.length,6); assert.ok(tabs.every(n=>n.props.disabled===true)); tabs.find(n=>text(n)==='Inbox').props.onClick(); assert.equal(busy.states[0],'controls','busy blocks top-tab switch even via stale click handler');
   const refresh=busyRoot.find(n=>n.props&&n.props['data-engram-refresh']!==undefined); assert.equal(refresh.props.disabled,true); refresh.props.onClick(); assert.equal(busy.states[4],0);
 });
 
@@ -1075,7 +1136,7 @@ test("a ready workbench marked refreshing blocks top navigation, refresh retry a
   const harness = uiHarness("controls", view, { fetch }); let root = harness.renderPage(); root.find((n) => hasTestAttr(n, "data-engram-refresh")).props.onClick(); assert.equal(harness.states[4], 1);
   harness.states[1] = { ...harness.states[1], refreshing: true, refreshError: null }; root = harness.renderPage(); assert.equal(harness.states[1].refreshing, true); assert.ok(root.some((n) => hasTestAttr(n, "data-engram-refreshing")));
   assert.equal(root.find((n) => hasTestAttr(n, "data-engram-client")).props["aria-busy"], "true");
-  const tabs = root.filter((n) => n.props && n.props.role === "tab"); assert.equal(tabs.length, 7); assert.ok(tabs.every((n) => n.props.disabled === true)); const inboxTab = tabs.find((n) => text(n) === "Inbox"); inboxTab.props.onClick(); assert.equal(harness.states[0], "controls", "tabs are locked while the current view refreshes");
+  const tabs = root.filter((n) => n.props && n.props.role === "tab"); assert.equal(tabs.length, 6); assert.ok(tabs.every((n) => n.props.disabled === true)); const inboxTab = tabs.find((n) => text(n) === "Inbox"); inboxTab.props.onClick(); assert.equal(harness.states[0], "controls", "tabs are locked while the current view refreshes");
   const refresh = root.find((n) => hasTestAttr(n, "data-engram-refresh")); assert.equal(refresh.props.disabled, true); refresh.props.onClick(); assert.equal(harness.states[4], 1, "refresh cannot stack another load while refreshing");
   const host = root.find((n) => n.type && n.type.name === "ControlsPanel"); let tree = harness.renderChild(host); const sw = tree.find((n) => n.props && n.props["data-engram-command"] === "controls.setEnabled:memory.pack"); assert.ok(sw); assert.equal(sw.props.disabled, true); await sw.props.onClick(); await new Promise((r) => setTimeout(r, 0)); assert.equal(posts, 0, "a stale child click cannot post while refreshing"); assert.equal(harness.states[2].status, "idle");
   harness.states[1] = { ...harness.states[1], refreshing: false }; root = harness.renderPage(); const readyHost = root.find((n) => n.type && n.type.name === "ControlsPanel"); tree = harness.renderChild(readyHost); assert.equal(tree.find((n) => n.props && n.props["data-engram-command"] === "controls.setEnabled:memory.pack").props.disabled, false);
@@ -1570,14 +1631,11 @@ test('M7 knowledge detail shows the rule label and conditional/validity metadata
   assert.equal(data.kind, undefined);
 });
 
-test('M7 star legend lists the rule label with its linear type icon alongside the other types and no unicode glyphs', () => {
+test('M7 star legend lists the rule label with its linear type icon alongside the other types and no unicode glyphs', async () => {
   const view = starView();
   view.data.nodes.push({ id: 'rule-1', typeId: 'rule.directive', schemaVersion: 1, state: 'active', revision: 1, title: '规则节点', theme: 'work', themeId: 'theme-work', shape: 'tetrahedron', updatedAt: '2026-12-26T00:00:00.000Z' });
-  const raf = { requestAnimationFrame() { return 1; }, cancelAnimationFrame() {} };
-  const harness = uiHarness('star-map', view, raf, 'zh');
-  const host = harness.renderPage().find((node) => node.type && node.type.name === 'StarMapPanel'); assert.ok(host);
-  const tree = harness.renderChild(host);
-  const legend = tree.find((node) => node.props && node.props['data-engram-star-types'] !== undefined); assert.ok(legend);
+  const h = starShellHarness(view, { locale: 'zh' }); await h.open();
+  const legend = h.ovTree.find((node) => node.props && node.props['data-engram-star-types'] !== undefined); assert.ok(legend);
   const text = JSON.stringify(legend);
   for (const expected of ['记忆', '经验', '技能', '规则']) assert.ok(text.includes(expected), 'star legend includes ' + expected);
   for (const [typeId, label] of [['memory.fact', '记忆'], ['experience.lesson', '经验'], ['skill.entry', '技能'], ['rule.directive', '规则']]) { assert.ok(text.includes('"typeId":"' + typeId + '"'), label + ' legend renders a ShapeGlyph for its type'); assert.ok(text.includes(label), 'legend label ' + label); }

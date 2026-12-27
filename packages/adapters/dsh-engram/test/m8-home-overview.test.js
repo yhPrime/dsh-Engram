@@ -152,19 +152,22 @@ test('VC-HOME-1 default landing is the Overview tab and only requests view?name=
   assert.equal(harness.states[1].status, 'ready');
   assert.ok(tree.some((n) => n.type && n.type.name === 'HomePanel'));
   const tabs = () => tree.filter((n) => n.props && n.props.role === 'tab');
-  assert.equal(tabs().length, 7);
-  assert.deepEqual(tabs().map((tab) => text(tab)), ['Overview', 'Star map', 'Knowledge map', 'Inbox', 'Skills', 'Runtime trace', 'Controls']);
+  assert.equal(tabs().length, 6);
+  assert.deepEqual(tabs().map((tab) => text(tab)), ['Overview', 'Knowledge map', 'Inbox', 'Skills', 'Runtime trace', 'Controls']);
   assert.equal(tabs()[0].props['aria-selected'], 'true');
   assert.ok(tabs().slice(1).every((tab) => tab.props['aria-selected'] === 'false'));
   harness.locale.setLocale('zh'); tree = harness.renderPage();
-  assert.deepEqual(tabs().map((tab) => text(tab)), ['概览', '星图', '知识地图', '沉淀台', '技能管理', '运行轨迹', '控制台']);
+  assert.deepEqual(tabs().map((tab) => text(tab)), ['概览', '知识地图', '沉淀台', '技能管理', '运行轨迹', '控制台']);
   assert.equal(tabs()[0].props['aria-selected'], 'true');
   harness.locale.setLocale('en'); tree = harness.renderPage();
-  const star = tabs().find((tab) => text(tab) === 'Star map'); assert.ok(star);
-  star.props.onClick();
+  const starTab = tabs().find((tab) => text(tab) === 'Star map'); assert.equal(starTab, undefined, 'the star map is no longer a page tab');
+  const starEntry = tree.find((n) => n.props && n.props['data-engram-star-entry'] !== undefined); assert.ok(starEntry, 'the standalone star entry is present instead');
+  assert.equal(starEntry.props['aria-label'], 'Star map');
+  const knowledge = tabs().find((tab) => text(tab) === 'Knowledge map'); assert.ok(knowledge);
+  knowledge.props.onClick();
   tree = harness.renderPage(); harness.commit(); await harness.settle(); tree = harness.renderPage();
-  assert.equal(harness.states[0], 'star-map', 'old tabs keep their selection behavior');
-  assert.deepEqual(calls, ['engram-api/view?name=home', 'engram-api/view?name=star-map']);
+  assert.equal(harness.states[0], 'knowledge-tree', 'old tabs keep their selection behavior');
+  assert.deepEqual(calls, ['engram-api/view?name=home', 'engram-api/view?name=knowledge-tree']);
   assert.equal(calls.some((url) => url.includes('inbox')), false);
 });
 
@@ -522,7 +525,7 @@ test('VC-HOME-8 disabled home redirects to controls and fetches it, controls-off
   assert.ok(walk(bothTree).some((n) => n.type === 'p' && text(n).includes(label(both, 'wb.disabled.self'))), 'controls shows the self-disabled message');
   // Manual click on Overview while home is disabled redirects to controls as well.
   const manual = viewRouter({ home: disabledHome, controls: controlsView() });
-  const manualHarness = uiHarness({ fetch: manual.fetch }, 'en', { 0: 'star-map', 1: ready('star-map', { enabled: true, view: 'star-map', data: { root: { id: 'engram-root', title: 'Engram', shape: 'icosahedron' }, themes: [], nodes: [], edges: [] }, starSwitches: [] }) });
+  const manualHarness = uiHarness({ fetch: manual.fetch }, 'en', { 0: 'knowledge-tree', 1: ready('knowledge-tree', { enabled: true, view: 'knowledge-tree', data: { generatedAt: 'x', themes: [], edges: [] } }) });
   tree = manualHarness.renderPage();
   const overview = tree.find((n) => n.props && n.props.role === 'tab' && text(n) === 'Overview'); assert.ok(overview);
   overview.props.onClick();
@@ -533,7 +536,7 @@ test('VC-HOME-8 disabled home redirects to controls and fetches it, controls-off
   assert.deepEqual(viewCalls(manual.calls), ['engram-api/view?name=home', 'engram-api/view?name=controls']);
   assert.ok(tree.some((n) => n.type && n.type.name === 'ControlsPanel'));
   // Other old tabs keep the original disabled empty state with a go-to-controls button.
-  for (const tab of ['star-map', 'knowledge-tree', 'inbox', 'skill-manager', 'runtime-trace']) {
+  for (const tab of ['knowledge-tree', 'inbox', 'skill-manager', 'runtime-trace']) {
     const old = uiHarness({}, 'en', { 0: tab, 1: ready(tab, { enabled: false, view: tab, data: null, reason: 'disabled by feature switch' }) });
     const oldTree = old.renderPage();
     assert.ok(one(oldTree, 'data-engram-view-disabled', tab), tab + ' disabled view');

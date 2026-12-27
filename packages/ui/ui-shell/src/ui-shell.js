@@ -33,6 +33,9 @@ export const UI_SWITCHES = Object.freeze([
   switchEntry('ui.star-map.motion', '星图动态效果', ['ui.star-map'], { group: '界面与星图/星图显示' }),
   switchEntry('ui.star-map.breathing', '星图呼吸', ['ui.star-map'], { group: '界面与星图/星图显示' }),
   switchEntry('ui.star-map.stardust', '星图星尘', ['ui.star-map'], { group: '界面与星图/星图显示' }),
+  // m8-P5: star-map overlay animation and aggregation LOD switches (focus-view is intentionally not registered yet).
+  switchEntry('ui.star-map.enter-motion', '星图铺开动效', ['ui.star-map'], { group: '界面与星图/星图动效' }),
+  switchEntry('ui.star-map.lod', '星图聚合层级', ['ui.star-map'], { group: '界面与星图/星图显示' }),
 ]);
 
 function isPlainObject(value) {

@@ -297,7 +297,7 @@ test('public K7a export surfaces resolve by package name, match by-path imports,
   assert.equal(uiError.message, 'msg');
   assert.deepEqual(uiError.details, { a: 1 });
   assert.equal(new uiShell.UiShellError('UI_UNKNOWN_VIEW').details, undefined);
-  assert.equal(uiShell.UI_SWITCHES.length, 15);
+  assert.equal(uiShell.UI_SWITCHES.length, 17);
   assert.equal(uiShell.UI_WORKBENCHES.length, 7);
   assert.ok(Object.isFrozen(uiShell.UI_SWITCHES) && Object.isFrozen(uiShell.UI_WORKBENCHES));
   for (const entry of [...uiShell.UI_SWITCHES, ...uiShell.UI_WORKBENCHES]) assert.ok(Object.isFrozen(entry));

@@ -89,7 +89,7 @@ function homeData() {
     switches: { total: 0, enabled: 0, disabled: 0, overridden: 0, criticalOff: [] },
     anomalies: { total: 0, jobs: { status: 'ready', failed: [] }, items: [] } };
 }
-const BENCH_IDS = ['home', 'star-map', 'knowledge-tree', 'inbox', 'skill-manager', 'runtime-trace', 'controls'];
+const BENCH_IDS = ['home', 'knowledge-tree', 'inbox', 'skill-manager', 'runtime-trace', 'controls'];
 function baseViews(navEnabled = true) {
   const sw = navSwitches(navEnabled); const views = {};
   for (const name of BENCH_IDS) views[name] = name === 'home'
@@ -140,8 +140,8 @@ test('VC-NAV-1 switch gate: missing/off uiSwitches renders the baseline top bar 
     assert.equal(root.props['data-engram-nav-position'], 'top');
     assert.equal(root.props['data-engram-nav-expanded'], 'false');
     assert.equal(tablist(tree).props['aria-orientation'], 'horizontal');
-    assert.equal(tabs(tree).length, 7);
-    assert.deepEqual(tabs(tree).map((t) => text(t)), ['Overview', 'Star map', 'Knowledge map', 'Inbox', 'Skills', 'Runtime trace', 'Controls']);
+    assert.equal(tabs(tree).length, 6);
+    assert.deepEqual(tabs(tree).map((t) => text(t)), ['Overview', 'Knowledge map', 'Inbox', 'Skills', 'Runtime trace', 'Controls']);
     assert.equal(tree.some((n) => n.props && n.props['data-engram-nav-option'] !== undefined), false, 'no position control while off');
     assert.equal(tree.some((n) => n.props && n.props['data-engram-nav-expand'] !== undefined), false, 'no expand button while off');
     assert.equal(one(tree, 'data-engram-nav-notice'), undefined, 'no navigation notice while off');
@@ -172,7 +172,7 @@ test('VC-NAV-1 switch on: default top bar, position group appears with Top press
   const options = byAttr(tree, 'data-engram-nav-option');
   assert.deepEqual(options.map((b) => b.props['data-engram-nav-option']), ['top', 'left', 'right']);
   assert.deepEqual(options.map((b) => b.props['aria-pressed']), ['true', 'false', 'false']);
-  assert.equal(tabs(tree).length, 7);
+  assert.equal(tabs(tree).length, 6);
   const expand = one(tree, 'data-engram-nav-expand'); assert.ok(expand, 'the expand button is rendered for the top bar (hidden by CSS)');
   assert.equal(expand.props['aria-expanded'], 'false');
   assert.deepEqual(router.calls.map((call) => call.url), ['engram-api/view?name=home'], 'no extra request is added for the switch list');
@@ -206,8 +206,8 @@ test('VC-NAV-1 regression P2-1: a ready view that omits uiSwitches clears the ca
   assert.equal(byAttr(tree, 'data-engram-nav-option').length, 0, 'no position controls while off');
   assert.equal(one(tree, 'data-engram-nav-expand'), undefined, 'no expand button while off');
   assert.equal(one(tree, 'data-engram-nav-notice'), undefined, 'no navigation notice while off');
-  assert.equal(tabs(tree).length, 7);
-  assert.deepEqual(tabs(tree).map((t) => text(t)), ['Overview', 'Star map', 'Knowledge map', 'Inbox', 'Skills', 'Runtime trace', 'Controls']);
+  assert.equal(tabs(tree).length, 6);
+  assert.deepEqual(tabs(tree).map((t) => text(t)), ['Overview', 'Knowledge map', 'Inbox', 'Skills', 'Runtime trace', 'Controls']);
   // Also an explicit malformed uiSwitches value (not an array) is treated as off.
   harness.states[1] = ready('home', { ...noSwitches, uiSwitches: 'nope' });
   tree = harness.renderPage();
@@ -248,7 +248,7 @@ test('VC-NAV-2 positions share one nav list: root position and orientation switc
     assert.equal(root.props['data-engram-nav-mode'], 'on');
     assert.equal(tablist(tree).props['aria-orientation'], position === 'top' ? 'horizontal' : 'vertical');
     assert.equal(tablist(tree).props.className, 'engram-tabs');
-    assert.equal(tabs(tree).length, 7);
+    assert.equal(tabs(tree).length, 6);
     assert.deepEqual(tabs(tree).map((t) => text(t)), baseLabels, 'label order and text stay identical');
     assert.deepEqual(iconSignature(tree), baseIcons, 'the icon signature stays identical');
     assert.ok(tabs(tree).every((t) => t.props.className === 'engram-tab'));
@@ -278,10 +278,10 @@ test('VC-NAV-3 keyboard: roving tabindex, orientation arrows with wrap, Home/End
   assert.equal(navRoot(tree).props['data-engram-nav-position'], 'left');
   const sync = () => { if (BENCH_IDS.includes(harness.states[0])) harness.states[1] = ready(harness.states[0], views[harness.states[0]]); tree = harness.renderPage(); };
   const key = (k) => { let prevented = 0; tablist(tree).props.onKeyDown({ key: k, preventDefault() { prevented += 1; } }); return prevented; };
-  assert.deepEqual(tabs(tree).map((t) => t.props.tabIndex), [0, -1, -1, -1, -1, -1, -1]);
+  assert.deepEqual(tabs(tree).map((t) => t.props.tabIndex), [0, -1, -1, -1, -1, -1]);
   // vertical rail: ArrowDown/ArrowUp with wrap; Left/Right ignored
-  assert.equal(key('ArrowDown'), 1); assert.equal(harness.states[0], 'star-map'); sync();
-  assert.deepEqual(tabs(tree).map((t) => t.props.tabIndex), [-1, 0, -1, -1, -1, -1, -1], 'roving tabindex follows the active tab');
+  assert.equal(key('ArrowDown'), 1); assert.equal(harness.states[0], 'knowledge-tree'); sync();
+  assert.deepEqual(tabs(tree).map((t) => t.props.tabIndex), [-1, 0, -1, -1, -1, -1], 'roving tabindex follows the active tab');
   assert.equal(key('ArrowUp'), 1); assert.equal(harness.states[0], 'home'); sync();
   assert.equal(key('ArrowUp'), 1); assert.equal(harness.states[0], 'controls', 'ArrowUp wraps to the last tab'); sync();
   assert.equal(key('ArrowDown'), 1); assert.equal(harness.states[0], 'home', 'ArrowDown wraps to the first tab'); sync();
@@ -292,14 +292,14 @@ test('VC-NAV-3 keyboard: roving tabindex, orientation arrows with wrap, Home/End
   // horizontal top bar: Left/Right with wrap; Up/Down ignored
   one(tree, 'data-engram-nav-option', 'top').props.onClick(); tree = harness.renderPage();
   assert.equal(navRoot(tree).props['data-engram-nav-position'], 'top');
-  assert.equal(key('ArrowRight'), 1); assert.equal(harness.states[0], 'star-map'); sync();
+  assert.equal(key('ArrowRight'), 1); assert.equal(harness.states[0], 'knowledge-tree'); sync();
   assert.equal(key('ArrowLeft'), 1); assert.equal(harness.states[0], 'home'); sync();
   assert.equal(key('ArrowLeft'), 1); assert.equal(harness.states[0], 'controls', 'ArrowLeft wraps to the last tab'); sync();
   assert.equal(key('ArrowRight'), 1); assert.equal(harness.states[0], 'home', 'ArrowRight wraps to the first tab'); sync();
   assert.equal(key('ArrowUp'), 0); assert.equal(key('ArrowDown'), 0); assert.equal(harness.states[0], 'home');
   // right rail arrows are not reversed
   one(tree, 'data-engram-nav-option', 'right').props.onClick(); tree = harness.renderPage();
-  assert.equal(key('ArrowDown'), 1); assert.equal(harness.states[0], 'star-map'); sync();
+  assert.equal(key('ArrowDown'), 1); assert.equal(harness.states[0], 'knowledge-tree'); sync();
   assert.equal(key('ArrowUp'), 1); assert.equal(harness.states[0], 'home'); sync();
   // busy: keys do nothing and never throw; all tabs are disabled
   harness.states[2] = { status: 'running', message: 'working' }; tree = harness.renderPage();
@@ -521,7 +521,7 @@ test('VC-NAV-5 invalid or failing storage renders the top bar with a polite stat
 });
 
 test('VC-NAV-6 ui-shell registers ui.nav.mode as the navigation gate (metadata, default, dependency, effect)', () => {
-  assert.equal(UI_SWITCHES.length, 15);
+  assert.equal(UI_SWITCHES.length, 17);
   assert.equal(UI_SWITCHES[1].id, 'ui.nav.mode');
   const sw = UI_SWITCHES.find((entry) => entry.id === 'ui.nav.mode'); assert.ok(sw);
   assert.equal(sw.title, '导航形态与位置'); assert.equal(sw.owner, 'ui-shell'); assert.equal(sw.group, '界面与星图/导航'); assert.equal(sw.default, true);
@@ -530,7 +530,7 @@ test('VC-NAV-6 ui-shell registers ui.nav.mode as the navigation gate (metadata, 
   assert.ok(Object.isFrozen(sw) && Object.isFrozen(sw.effect));
 });
 
-test('VC-NAV-7 reserved star slot sits first in the topline in all three positions, outside the tablist, with no new star DOM', async () => {
+test('VC-NAV-7 the star entry fills the P4 slot in all three positions, outside the tablist, with a labelled button', async () => {
   const storage = makeStorage({ 'engram:ui.nav': JSON.stringify({ v: 1, position: 'top', expanded: false }) });
   const { harness } = startHarness({ storage });
   harness.renderPage(); harness.commit(); await harness.settle();
@@ -539,22 +539,29 @@ test('VC-NAV-7 reserved star slot sits first in the topline in all three positio
     if (position !== 'top') { one(tree, 'data-engram-nav-option', position).props.onClick(); tree = harness.renderPage(); }
     const slots = byAttr(tree, 'data-engram-star-slot'); assert.equal(slots.length, 1);
     const slot = slots[0];
-    assert.equal(slot.props['data-engram-star-slot'], 'reserved'); assert.equal(slot.props['aria-hidden'], 'true'); assert.equal(slot.type, 'div');
-    assert.equal(slot.children.length, 0, 'the P4 slot is an empty placeholder'); assert.equal(slot.props.onClick, undefined, 'the placeholder binds no action');
+    assert.equal(slot.props['data-engram-star-slot'], 'entry'); assert.equal(slot.type, 'div'); assert.equal(slot.props['aria-hidden'], undefined, 'entry slot is no longer a hidden placeholder');
     const topline = tree.find((n) => n.props && n.props.className === 'engram-topline'); assert.ok(topline);
     assert.equal(topline.children[0], slot, 'the slot is the first topline child');
-    assert.equal(topline.children[1].props.className, 'engram-hero', 'the hero follows the slot');
+    assert.equal(topline.children.find((n) => n && n.props && n.props.className === 'engram-hero') !== undefined, true, 'the hero follows the slot');
     assert.equal(walk(tablist(tree)).some((n) => n.props && n.props['data-engram-star-slot'] !== undefined), false, 'the slot is outside the tablist');
     assert.equal(tabs(tree).some((tab) => walk(tab).some((n) => n.props && n.props['data-engram-star-slot'] !== undefined)), false);
-    assert.equal(tabs(tree).length, 7);
+    assert.equal(tabs(tree).length, 6);
     assert.equal(navRoot(tree).props['data-engram-nav-position'], position);
-    assert.deepEqual(tabs(tree).map((tab) => tab.props['data-engram-tab']), ['home', 'star-map', 'knowledge-tree', 'inbox', 'skill-manager', 'runtime-trace', 'controls'], 'the star-map tab keeps its slot in the sequence');
-    assert.equal(JSON.stringify(tree).includes('engram-star-entry'), false, 'P4 adds no star entry button');
-    assert.equal(tree.some((n) => n.props && (n.props['data-engram-star-fullscreen'] !== undefined || n.props['data-engram-star-overlay'] !== undefined || n.props['data-engram-star-spread'] !== undefined)), false, 'P4 adds no fullscreen star layer or animation DOM');
+    assert.deepEqual(tabs(tree).map((tab) => tab.props['data-engram-tab']), ['home', 'knowledge-tree', 'inbox', 'skill-manager', 'runtime-trace', 'controls'], 'the star-map tab is gone from the tab sequence');
+    assert.equal(JSON.stringify(tree).includes('data-engram-star-slot":"reserved"'), false, 'no reserved placeholder remains');
+    const entry = one(tree, 'data-engram-star-entry'); assert.ok(entry && entry.type === 'button'); assert.equal(entry.props.role, undefined, 'the entry is a plain button, not a tab');
+    assert.equal(entry.props['data-engram-star-entry-state'], 'closed'); assert.equal(entry.props['aria-haspopup'], 'dialog'); assert.equal(entry.props['aria-controls'], 'engram-star-overlay');
+    assert.equal(entry.props['aria-expanded'], 'false'); assert.equal(entry.props['aria-pressed'], 'false');
+    assert.equal(typeof entry.props['aria-label'], 'string'); assert.equal(entry.props['aria-label'], entry.props.title);
+    assert.ok(walk(slot).includes(entry), 'the entry button lives inside the slot');
+    assert.ok(walk(entry).some((n) => n.type === 'svg' && n.props['aria-hidden'] === 'true'), 'the entry icon is aria-hidden');
+    assert.equal(walk(tablist(tree)).some((n) => n.props && n.props['data-engram-star-entry'] !== undefined), false, 'the entry is not part of the tablist');
+    assert.equal(tree.some((n) => n.props && n.props['data-engram-star-overlay'] !== undefined), false, 'the closed overlay adds no DOM to the page');
   }
   const css = tree.find((n) => n.type === 'style').children.join('');
   assert.ok(css.includes('.engram-topline {') && css.includes('.engram-star-slot {'));
   assert.ok(/\.engram-star-slot\s*\{[^}]*width:\s*36px[^}]*height:\s*36px/.test(css), 'the slot reserves a 36x36 box');
+  assert.ok(css.includes('.engram-star-entry { display: inline-flex;'), 'the entry button fills the slot');
 });
 
 test('VC-NAV-8 navigation CSS keeps the P3 redlines and adds the container-query rail rules', () => {
@@ -624,13 +631,13 @@ test('VC-NAV-9 accessibility and copy: roles, ids, labels, roving tabindex, pres
   const list = tablist(tree);
   assert.equal(list.props.role, 'tablist'); assert.equal(list.props.id, 'engram-nav-tablist');
   assert.equal(list.props['aria-label'], label(harness, 'nav.label')); assert.equal(list.props['aria-orientation'], 'vertical');
-  const expected = ['home', 'star-map', 'knowledge-tree', 'inbox', 'skill-manager', 'runtime-trace', 'controls'];
+  const expected = ['home', 'knowledge-tree', 'inbox', 'skill-manager', 'runtime-trace', 'controls'];
   const tabNodes = tabs(tree);
   assert.deepEqual(tabNodes.map((t) => t.props.id), expected.map((id) => 'engram-tab-' + id));
   assert.deepEqual(tabNodes.map((t) => t.props['data-engram-tab']), expected);
   assert.ok(tabNodes.every((t) => t.props['aria-controls'] === 'engram-tabpanel'));
-  assert.deepEqual(tabNodes.map((t) => t.props['aria-selected']), ['true', 'false', 'false', 'false', 'false', 'false', 'false']);
-  assert.deepEqual(tabNodes.map((t) => t.props.tabIndex), [0, -1, -1, -1, -1, -1, -1]);
+  assert.deepEqual(tabNodes.map((t) => t.props['aria-selected']), ['true', 'false', 'false', 'false', 'false', 'false']);
+  assert.deepEqual(tabNodes.map((t) => t.props.tabIndex), [0, -1, -1, -1, -1, -1]);
   for (const tab of tabNodes) {
     const title = tab.props.title; assert.equal(typeof title, 'string'); assert.ok(title.length > 0);
     assert.equal(text(tab), title, 'the accessible name is the visible label text');

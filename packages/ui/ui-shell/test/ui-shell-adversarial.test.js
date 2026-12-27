@@ -53,6 +53,8 @@ const EXPECTED_SWITCH_DEFS = [
   ['ui.star-map.motion', true, ['ui.star-map']],
   ['ui.star-map.breathing', true, ['ui.star-map']],
   ['ui.star-map.stardust', true, ['ui.star-map']],
+  ['ui.star-map.enter-motion', true, ['ui.star-map']],
+  ['ui.star-map.lod', true, ['ui.star-map']],
 ];
 const CONTRIBUTION_KEYS = ['description', 'enabled', 'id', 'readOnly', 'switchId', 'title', 'view'];
 
@@ -85,9 +87,9 @@ function spyOnViewApi(t, views) {
   return calls;
 }
 
-test('[REGRESSION] 15 UI switches: exact ids/titles/owners/defaults/dependencies/effects, hub registration, cascade and idempotent re-registration', async (t) => {
+test('[REGRESSION] 17 UI switches: exact ids/titles/owners/defaults/dependencies/effects, hub registration, cascade and idempotent re-registration', async (t) => {
   const { switches } = await boot(t);
-  assert.equal(UI_SWITCHES.length, 15);
+  assert.equal(UI_SWITCHES.length, 17);
   assert.equal(UI_WORKBENCHES.length, 7);
   assert.deepEqual(UI_SWITCHES.map((entry) => entry.id), EXPECTED_SWITCH_DEFS.map(([id]) => id));
   for (let index = 0; index < EXPECTED_SWITCH_DEFS.length; index += 1) {
@@ -114,11 +116,11 @@ test('[REGRESSION] 15 UI switches: exact ids/titles/owners/defaults/dependencies
   assert.ok(Object.isFrozen(UI_SWITCHES));
   assert.ok(Object.isFrozen(UI_WORKBENCHES));
   for (const entry of UI_WORKBENCHES) assert.ok(Object.isFrozen(entry));
-  assert.equal(new Set(UI_SWITCHES.map((entry) => entry.id)).size, 15);
+  assert.equal(new Set(UI_SWITCHES.map((entry) => entry.id)).size, 17);
 
   for (const [id, expectedDefault] of EXPECTED_SWITCH_DEFS) assert.equal(switches.isEnabled(id), expectedDefault, 'default effective ' + id);
   for (const id of ['ui.star-map.labels']) assert.equal(switches.isEnabled(id), false, 'labels default off');
-  for (const id of ['ui.star-map.layers', 'ui.star-map.relations', 'ui.star-map.motion', 'ui.star-map.breathing', 'ui.star-map.stardust']) assert.equal(switches.isEnabled(id), true, id + ' default on');
+  for (const id of ['ui.star-map.layers', 'ui.star-map.relations', 'ui.star-map.motion', 'ui.star-map.breathing', 'ui.star-map.stardust', 'ui.star-map.enter-motion', 'ui.star-map.lod']) assert.equal(switches.isEnabled(id), true, id + ' default on');
 
   // master off cascades to all 12 descendants
   switches.setEnabled('ui.shell', false);
@@ -136,7 +138,7 @@ test('[REGRESSION] 15 UI switches: exact ids/titles/owners/defaults/dependencies
       assert.equal(switches.isEnabled(other.switchId), true, wb.switchId + ' off must not affect ' + other.switchId);
     }
     if (wb.id === 'star-map') {
-      for (const flag of ['ui.star-map.labels', 'ui.star-map.layers', 'ui.star-map.relations', 'ui.star-map.motion', 'ui.star-map.breathing', 'ui.star-map.stardust']) {
+      for (const flag of ['ui.star-map.labels', 'ui.star-map.layers', 'ui.star-map.relations', 'ui.star-map.motion', 'ui.star-map.breathing', 'ui.star-map.stardust', 'ui.star-map.enter-motion', 'ui.star-map.lod']) {
         assert.equal(switches.isEnabled(flag), false, 'ui.star-map off -> ' + flag + ' off');
       }
     }
@@ -161,7 +163,7 @@ test('[REGRESSION] 15 UI switches: exact ids/titles/owners/defaults/dependencies
   // re-registering the identical definitions is idempotent
   assert.doesNotThrow(() => registerUiDefinition(switches));
   assert.doesNotThrow(() => registerUiDefinition(switches));
-  assert.equal(switches.snapshot().filter((entry) => entry.owner === 'ui-shell').length, 15);
+  assert.equal(switches.snapshot().filter((entry) => entry.owner === 'ui-shell').length, 17);
 
   // UI_WORKBENCHES consistency with contracts and switches
   assert.equal(new Set(UI_WORKBENCHES.map((entry) => entry.id)).size, 7);
@@ -202,8 +204,8 @@ test('bootstrap/listContributions: complete switch manifest (other domains inclu
 
   const snapshot = switches.snapshot();
   assert.deepEqual(bootstrap.switchManifest, snapshot, 'switchManifest is the full hub snapshot');
-  assert.ok(bootstrap.switchManifest.length >= 15);
-  assert.equal(bootstrap.switchManifest.filter((entry) => entry.owner === 'ui-shell').length, 15);
+  assert.ok(bootstrap.switchManifest.length >= 17);
+  assert.equal(bootstrap.switchManifest.filter((entry) => entry.owner === 'ui-shell').length, 17);
   assert.ok(bootstrap.switchManifest.some((entry) => entry.id === 'memory.pack' && entry.owner === 'memory-pack'), 'other domains stay visible');
   const labels = bootstrap.switchManifest.find((entry) => entry.id === 'ui.star-map.labels');
   assert.equal(labels.default, false);
