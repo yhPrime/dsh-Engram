@@ -25,7 +25,7 @@ const ITEMS = [
     src: ['index.js', 'plugin.js', 'view-api.js'],
     expectedExports: ['VIEW_API_SERVICE', 'ViewApi', 'ViewApiError', 'viewApiPlugin'].sort(),
     imports: {
-      'view-api.js': { builtins: ['node:crypto'], bare: [], relative: [] },
+      'view-api.js': { builtins: ['node:crypto'], bare: ['engram-contracts'], relative: [] },
       'index.js': { builtins: [], bare: [], relative: ['./plugin.js', './view-api.js'] },
       'plugin.js': { builtins: [], bare: [], relative: ['./view-api.js'] },
     },
@@ -365,7 +365,7 @@ test('npm pack both K7a packages: exact allowlisted tarballs, byte-identical fil
   }
 });
 
-test('extracted K7a tarballs import and work: view-api survives on node built-ins alone, ui-shell with only engram-contracts linked', async (t) => {
+test('extracted K7a tarballs import and work: view-api and ui-shell need only engram-contracts linked', async (t) => {
   const extracted = mkdtempSync(path.join(tmpdir(), 'engram-k7-extract-'));
   t.after(() => rmSync(extracted, { recursive: true, force: true, maxRetries: 3, retryDelay: 50 }));
   for (const item of ITEMS) {
@@ -383,6 +383,8 @@ test('extracted K7a tarballs import and work: view-api survives on node built-in
   assert.equal(existsSync(path.join(extracted, 'node_modules', 'engram-governance')), false);
   assert.equal(existsSync(path.join(extracted, 'node_modules', 'engram-feature-switch-hub')), false);
   assert.equal(existsSync(path.join(extracted, 'node_modules', 'engram-contracts')), false, 'contracts are not installed yet either');
+  // view-api now uses the declared engram-contracts helper for confirmation digests; link only that workspace package.
+  cpSync(path.join(REPO_ROOT, 'packages', 'contracts'), path.join(extracted, 'node_modules', 'engram-contracts'), { recursive: true });
 
   const viewApiMod = await import(pathToFileURL(path.join(extracted, 'node_modules', 'engram-view-api', 'src', 'index.js')).href);
   assert.deepEqual(Object.keys(viewApiMod).sort(), ITEMS[0].expectedExports);
@@ -393,8 +395,7 @@ test('extracted K7a tarballs import and work: view-api survives on node built-in
   assert.deepEqual(api.overview(), { generatedAt: '1970-01-01T00:00:00.000Z', totalNodes: 0, byType: {}, byState: {}, byTheme: {}, totalEdges: 0, totalOutbox: 0 });
   assert.deepEqual(api.starMap().root, { id: 'engram-root', title: 'Engram', shape: 'icosahedron' });
 
-  // ui-shell's only bare import is engram-contracts: link just that workspace package.
-  cpSync(path.join(REPO_ROOT, 'packages', 'contracts'), path.join(extracted, 'node_modules', 'engram-contracts'), { recursive: true });
+  // ui-shell's only bare import is the same engram-contracts workspace package linked above.
   const uiShellMod = await import(pathToFileURL(path.join(extracted, 'node_modules', 'engram-ui-shell', 'src', 'index.js')).href);
   assert.deepEqual(Object.keys(uiShellMod).sort(), ITEMS[1].expectedExports);
   const switches = { isEnabled: (id) => id !== 'ui.inbox', snapshot: () => [{ id: 'ui.shell', enabled: false }] };

@@ -40,24 +40,74 @@ export function renderKnowledgeTree(dto) {
   return html + '</section>';
 }
 
+function renderRuleReview(rules) {
+  const items = arr(rules.items);
+  const counts = rules.counts && typeof rules.counts === 'object' ? rules.counts : {};
+  const capabilities = rules.capabilities && typeof rules.capabilities === 'object' ? rules.capabilities : {};
+  const total = rules.total ?? items.length;
+  const canActivate = capabilities.canActivate === true;
+  const canRetire = capabilities.canRetire === true;
+  let html = '<section class="engram-panel" data-workbench="rule-review" data-engram-rule-review="true" aria-labelledby="engram-rule-review-title"><h2 id="engram-rule-review-title">Rule review</h2>';
+  const shownCount = items.length === Number(total) ? escapeHtml(total) + ' rule' + (Number(total) === 1 ? '' : 's') + ' shown' : escapeHtml(items.length) + ' of ' + escapeHtml(total) + ' rules shown';
+  html += '<p class="engram-summary" data-rule-total="' + escapeHtml(total) + '" data-rule-counts-draft="' + escapeHtml(counts.draft ?? 0) + '" data-rule-counts-active="' + escapeHtml(counts.active ?? 0) + '" data-rule-counts-superseded="' + escapeHtml(counts.superseded ?? 0) + '" data-rule-counts-retired="' + escapeHtml(counts.retired ?? 0) + '">' + shownCount + ' · draft ' + escapeHtml(counts.draft ?? 0) + ' · active ' + escapeHtml(counts.active ?? 0) + ' · superseded ' + escapeHtml(counts.superseded ?? 0) + ' · retired ' + escapeHtml(counts.retired ?? 0) + '</p>';
+  if (!items.length) return html + '<p class="engram-empty" data-engram-rules-empty="true">No rules yet.</p></section>';
+  html += '<ul class="engram-card-list engram-rule-list">';
+  for (const rule of items) {
+    const actions = arr(rule.actions);
+    const conditional = rule.conditional === true;
+    const state = rule.state;
+    html += '<li class="engram-card engram-rule-card" data-rule-id="' + escapeHtml(rule.id) + '" data-workbench-item="rule-review" data-state="' + escapeHtml(state) + '" data-revision="' + escapeHtml(rule.revision ?? '') + '" data-confirmation-digest="' + escapeHtml(rule.confirmationDigest ?? '') + '" data-conditional="' + (conditional ? 'true' : 'false') + '">';
+    html += '<h3>' + escapeHtml(rule.title ?? rule.id) + '</h3><p class="engram-meta">rule.directive ' + stateBadge(rule) + ' <span class="engram-revision">rev ' + escapeHtml(rule.revision ?? '') + '</span></p>';
+    if (rule.scope) html += '<p class="engram-rule-scope" data-rule-scope="true">Scope: ' + escapeHtml(rule.scope) + '</p>';
+    if (rule.environment) html += '<p class="engram-rule-environment" data-rule-environment="true">Environment: ' + escapeHtml(rule.environment) + '</p>';
+    if (rule.validFrom || rule.validUntil) html += '<p class="engram-meta" data-rule-validity="true">Valid: ' + escapeHtml(rule.validFrom ?? 'any time') + ' → ' + escapeHtml(rule.validUntil ?? 'no end') + '</p>';
+    html += '<p class="engram-meta" data-rule-conditional="' + (conditional ? 'true' : 'false') + '">' + (conditional ? 'Conditional rule' : 'Unconditional rule') + '</p>';
+    html += '<p class="engram-excerpt engram-rule-text" data-rule-text="true" style="white-space:pre-wrap">' + escapeHtml(rule.text ?? '') + '</p>';
+    html += '<p class="engram-meta engram-mono" data-rule-digest="true">confirmationDigest ' + escapeHtml(rule.confirmationDigest ?? '') + '</p>';
+    if (state === 'active') {
+      const confirmation = rule.confirmation && typeof rule.confirmation === 'object' ? rule.confirmation : null;
+      if (confirmation) html += '<p class="engram-meta" data-rule-confirmation="confirmed">Confirmed by ' + escapeHtml(confirmation.reviewer ?? '') + ' at ' + escapeHtml(confirmation.confirmedAt ?? '') + ' (draft rev ' + escapeHtml(confirmation.draftRevision ?? '') + ')</p>';
+      else html += '<p class="engram-meta" data-rule-confirmation="none">No verified user confirmation is recorded for this active rule.</p>';
+    }
+    if (actions.includes('activate') && canActivate) html += '<label class="engram-reviewer">Reviewer <input type="text" name="reviewer" autocomplete="off" data-reviewer-input="true" data-rule-reviewer-input="true" aria-label="Reviewer for ' + escapeHtml(rule.id) + '"></label>';
+    const enabledActions = actions.filter((action) => (action === 'activate' && canActivate) || (action === 'retire' && canRetire));
+    if (enabledActions.length) {
+      html += '<div class="engram-actions">';
+      for (const action of enabledActions) {
+        html += '<button type="button" class="engram-action" data-command="rule.' + escapeHtml(action) + '" data-node-id="' + escapeHtml(rule.id) + '" data-revision="' + escapeHtml(rule.revision ?? '') + '" data-requires-reviewer="' + (action === 'activate' ? 'true' : 'false') + '"' + (action === 'activate' ? ' data-confirmation-digest="' + escapeHtml(rule.confirmationDigest ?? '') + '"' : '') + '>' + escapeHtml(actionLabel(action)) + '</button>';
+      }
+      html += '</div>';
+    }
+    if (actions.includes('activate') && !canActivate) html += '<p class="engram-hint" data-rule-activation-disabled="true">Activation is disabled because rule.review is off.</p>';
+    if (actions.includes('retire') && !canRetire) html += '<p class="engram-hint" data-rule-retirement-disabled="true">Retirement is disabled because rule.lifecycle is off.</p>';
+    html += '</li>';
+  }
+  return html + '</ul></section>';
+}
+
 export function renderInbox(dto) {
   const items = arr(dto?.items);
   let html = '<section class="engram-panel" data-workbench="inbox" aria-labelledby="engram-inbox-title"><h2 id="engram-inbox-title">Review inbox</h2><p class="engram-summary" data-total="' + escapeHtml(dto?.total ?? items.length) + '">' + escapeHtml(dto?.total ?? items.length) + ' pending</p>';
-  if (!items.length) return html + '<p class="engram-empty" data-empty="true">Nothing to review.</p></section>';
-  html += '<ul class="engram-card-list">';
-  for (const item of items) {
-    const actions = arr(item.actions); const pairs = actions.map((action) => ({ action, command: commandFor(item.typeId, action) })).filter((pair) => Boolean(pair.command)); const needsReviewer = pairs.some((pair) => REVIEWER_COMMANDS.has(pair.command));
-    html += '<li class="engram-card" data-workbench-item="inbox" data-node-id="' + escapeHtml(item.id) + '" data-type-id="' + escapeHtml(item.typeId) + '" data-state="' + escapeHtml(item.state) + '">';
-    html += '<h3>' + escapeHtml(item.title) + '</h3><p class="engram-meta">' + escapeHtml(item.typeId) + ' ' + stateBadge(item) + ' <span class="engram-revision">rev ' + escapeHtml(item.revision ?? '') + '</span></p>';
-    if (item.theme) html += '<p class="engram-theme-name">' + escapeHtml(item.theme) + '</p>';
-    if (item.excerpt) html += '<p class="engram-excerpt">' + escapeHtml(item.excerpt) + '</p>';
-    if (!pairs.length) { html += '<p class="engram-no-actions">No actions available.</p></li>'; continue; }
-    html += '<div class="engram-actions">';
-    if (needsReviewer) html += '<label class="engram-reviewer">Reviewer <input type="text" name="reviewer" autocomplete="off" data-reviewer-input="true" aria-label="Reviewer for ' + escapeHtml(item.id) + '"></label>';
-    for (const pair of pairs) html += '<button type="button" class="engram-action" data-command="' + escapeHtml(pair.command) + '" data-node-id="' + escapeHtml(item.id) + '" data-revision="' + escapeHtml(item.revision ?? '') + '" data-requires-reviewer="' + (REVIEWER_COMMANDS.has(pair.command) ? 'true' : 'false') + '">' + escapeHtml(actionLabel(pair.action)) + '</button>';
-    html += '</div></li>';
+  if (!items.length) html += '<p class="engram-empty" data-empty="true">Nothing to review.</p>';
+  else {
+    html += '<ul class="engram-card-list">';
+    for (const item of items) {
+      const actions = arr(item.actions); const pairs = actions.map((action) => ({ action, command: commandFor(item.typeId, action) })).filter((pair) => Boolean(pair.command)); const needsReviewer = pairs.some((pair) => REVIEWER_COMMANDS.has(pair.command));
+      html += '<li class="engram-card" data-workbench-item="inbox" data-node-id="' + escapeHtml(item.id) + '" data-type-id="' + escapeHtml(item.typeId) + '" data-state="' + escapeHtml(item.state) + '">';
+      html += '<h3>' + escapeHtml(item.title) + '</h3><p class="engram-meta">' + escapeHtml(item.typeId) + ' ' + stateBadge(item) + ' <span class="engram-revision">rev ' + escapeHtml(item.revision ?? '') + '</span></p>';
+      if (item.theme) html += '<p class="engram-theme-name">' + escapeHtml(item.theme) + '</p>';
+      if (item.excerpt) html += '<p class="engram-excerpt">' + escapeHtml(item.excerpt) + '</p>';
+      if (!pairs.length) { html += '<p class="engram-no-actions">No actions available.</p></li>'; continue; }
+      html += '<div class="engram-actions">';
+      if (needsReviewer) html += '<label class="engram-reviewer">Reviewer <input type="text" name="reviewer" autocomplete="off" data-reviewer-input="true" aria-label="Reviewer for ' + escapeHtml(item.id) + '"></label>';
+      for (const pair of pairs) html += '<button type="button" class="engram-action" data-command="' + escapeHtml(pair.command) + '" data-node-id="' + escapeHtml(item.id) + '" data-revision="' + escapeHtml(item.revision ?? '') + '" data-requires-reviewer="' + (REVIEWER_COMMANDS.has(pair.command) ? 'true' : 'false') + '">' + escapeHtml(actionLabel(pair.action)) + '</button>';
+      html += '</div></li>';
+    }
+    html += '</ul>';
   }
-  return html + '</ul></section>';
+  html += '</section>';
+  const rules = dto && dto.rules && typeof dto.rules === 'object' && !Array.isArray(dto.rules) ? dto.rules : null;
+  return rules ? html + renderRuleReview(rules) : html;
 }
 
 export function renderSkillManager(dto) {

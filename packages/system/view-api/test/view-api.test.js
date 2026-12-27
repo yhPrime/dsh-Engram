@@ -108,7 +108,11 @@ test('inbox experience directory projects every experience state with source opt
   const active = inbox.experience.items.find((item) => item.id === lesson.id);
   assert.deepEqual(Object.keys(active).sort(), ['evidence', 'evidenceCount', 'excerpt', 'feedback', 'feedbackCount', 'id', 'lastOutcome', 'revision', 'state', 'theme', 'themeId', 'title', 'updatedAt']);
   assert.equal(active.revision, activated.revision); assert.match(active.themeId, /^theme-[0-9a-f]{12}$/); assert.equal(active.themeId, b.views.starMap().nodes.find((n) => n.id === active.id).themeId); assert.equal(active.evidenceCount, 2); assert.equal(active.feedbackCount, 1); assert.equal(active.lastOutcome, 'helped');
-  assert.deepEqual(inbox.experience.sources.map((source) => ({ id: source.id, kind: source.kind, uri: source.uri, title: source.title })), [{ id: s1.id, kind: 'conversation', uri: 'session://view-a', title: 'First run' }, { id: s2.id, kind: 'doc', uri: 'doc://view-b', title: null }]);
+  // Experience source order is a non-semantic directory list (the contract defines fields, not ordering):
+  // compare as a set by unique id after sorting both sides, so same-millisecond createdAt values cannot flake.
+  const sourceOrder = (left, right) => left.id < right.id ? -1 : left.id > right.id ? 1 : 0;
+  const sourceSummary = (source) => ({ id: source.id, kind: source.kind, uri: source.uri, title: source.title });
+  assert.deepEqual(inbox.experience.sources.map(sourceSummary).sort(sourceOrder), [{ id: s1.id, kind: 'conversation', uri: 'session://view-a', title: 'First run' }, { id: s2.id, kind: 'doc', uri: 'doc://view-b', title: null }].sort(sourceOrder));
   assert.equal(active.excerpt, 'Active lesson used for feedback');
   assert.deepEqual(active.evidence.map((e) => ({ sourceId: e.sourceId, stance: e.stance, excerpt: e.excerpt, independenceKey: e.independenceKey, actor: e.actor })), [
     { sourceId: s1.id, stance: 'supports', excerpt: 'worked once', independenceKey: s1.id, actor: null },

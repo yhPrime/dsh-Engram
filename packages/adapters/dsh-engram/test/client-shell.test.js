@@ -1495,27 +1495,38 @@ test('the shadow winner link clears an active search that filtered the winner ou
 
 test('M7 rule inbox is labelled 规则, counted/filterable, gates rule.activate on a reviewer and sends the reviewer only on activation', async () => {
   const calls = [];
-  const view = { enabled: true, view: 'inbox', data: { generatedAt: '2026-12-26T00:00:00.000Z', total: 1, items: [{ id: 'rule-1', typeId: 'rule.directive', state: 'draft', revision: 1, title: '条件规则', excerpt: '用户明确要求：只要发现错误，就必须立即纠正。', theme: null, updatedAt: '2026-12-26T00:00:00.000Z', actions: ['activate', 'retire'] }], experience: { total: 0, items: [], sources: [] } } };
+  const digest = 'a'.repeat(64);
+  const rule = { id: 'rule-1', typeId: 'rule.directive', schemaVersion: 1, state: 'draft', revision: 1, title: '条件规则', text: '用户明确要求：只要发现错误，就必须立即纠正。', excerpt: '用户明确要求：只要发现错误，就必须立即纠正。', scope: 'project', environment: 'production', conditional: true, validFrom: null, validUntil: null, updatedAt: '2026-12-26T00:00:00.000Z', actions: ['activate', 'retire'], confirmationDigest: digest, confirmation: null };
+  const view = { enabled: true, view: 'inbox', data: { generatedAt: '2026-12-26T00:00:00.000Z', total: 1, items: [{ id: 'rule-1', typeId: 'rule.directive', state: 'draft', revision: 1, title: '条件规则', excerpt: '用户明确要求：只要发现错误，就必须立即纠正。', theme: null, updatedAt: '2026-12-26T00:00:00.000Z', actions: ['activate', 'retire'] }], experience: { total: 0, items: [], sources: [] }, rules: { total: 1, counts: { draft: 1, active: 0, superseded: 0, retired: 0 }, state: null, items: [rule], capabilities: { canActivate: true, canRetire: true } } } };
   const fetch = async (url, opts = {}) => { calls.push({ url: String(url), method: opts.method || 'GET', body: opts.body }); if (String(url).startsWith('engram-api/view')) return { ok: true, status: 200, json: async () => ({ ok: true, view }) }; if (url === 'engram-api/command') return { ok: true, status: 200, json: async () => ({ ok: true, result: {} }) }; throw new Error('unexpected ' + url); };
   const harness = uiHarness('inbox', view, { fetch }, 'zh');
   let tree = harness.renderChild(harness.renderPage().find((node) => node.type && node.type.name === 'InboxPanel'));
   const filter = tree.find((node) => node.props && node.props['data-engram-inbox-filter'] === 'rule.directive');
   assert.ok(filter); assert.ok(filter.children.join(' ').includes('规则 1'));
   assert.ok(tree.some((node) => node.props && node.props['data-engram-inbox-item'] === 'rule-1'));
-  let activate = tree.find((node) => node.props && node.props['data-engram-command'] === 'rule.activate');
-  let retire = tree.find((node) => node.props && node.props['data-engram-command'] === 'rule.retire');
-  assert.ok(activate && retire); assert.equal(activate.props.disabled, true, 'rule activation requires a named reviewer');
-  assert.equal(retire.props.disabled, false, 'rule retirement does not require a reviewer');
-  const reviewer = tree.find((node) => node.props && Object.prototype.hasOwnProperty.call(node.props, 'data-engram-reviewer'));
+  assert.equal(tree.some((node) => node.props && node.props['data-engram-command'] === 'rule.activate'), false, 'the pending excerpt is not an approval control');
+  assert.ok(tree.find((node) => node.props && node.props['data-engram-inbox-detail'] === 'rule-1').children.length > 0);
+  const open = tree.find((node) => node.props && node.props['data-engram-open-rule-review'] === 'rule-1'); assert.ok(open);
+  open.props.onClick();
+  tree = harness.renderChild(harness.renderPage().find((node) => node.type && node.type.name === 'InboxPanel'));
+  assert.equal(tree.find((node) => node.props && node.props['data-engram-inbox-tab'] === 'rules').props['aria-selected'], 'true');
+  let activate = tree.find((node) => node.props && node.props['data-engram-rule-confirm-open'] === 'rule-1');
+  assert.ok(activate); assert.equal(activate.props.disabled, true, 'rule activation requires a named reviewer');
+  const reviewer = tree.find((node) => node.props && Object.prototype.hasOwnProperty.call(node.props, 'data-engram-reviewer') && node.type === 'input');
   assert.ok(reviewer);
   reviewer.props.onChange({ target: { value: 'alice' } });
   tree = harness.renderChild(harness.renderPage().find((node) => node.type && node.type.name === 'InboxPanel'));
-  activate = tree.find((node) => node.props && node.props['data-engram-command'] === 'rule.activate');
+  activate = tree.find((node) => node.props && node.props['data-engram-rule-confirm-open'] === 'rule-1');
   assert.equal(activate.props.disabled, false);
-  await activate.props.onClick(); await new Promise((resolve) => setTimeout(resolve, 0));
+  activate.props.onClick();
+  tree = harness.renderChild(harness.renderPage().find((node) => node.type && node.type.name === 'InboxPanel'));
+  const accept = tree.find((node) => node.props && node.props['data-engram-rule-confirm-accept'] === 'rule-1');
+  assert.ok(accept, 'the second click opens an inline snapshot confirmation');
+  assert.equal(calls.some((call) => call.url === 'engram-api/command'), false, 'opening confirmation does not post');
+  await accept.props.onClick(); await new Promise((resolve) => setTimeout(resolve, 0));
   const post = calls.find((call) => call.url === 'engram-api/command');
   assert.ok(post);
-  assert.deepEqual(JSON.parse(post.body), { action: 'rule.activate', input: { nodeId: 'rule-1', expectedRevision: 1, reviewer: 'alice' } });
+  assert.deepEqual(JSON.parse(post.body), { action: 'rule.activate', input: { nodeId: 'rule-1', expectedRevision: 1, confirmationDigest: digest, reviewer: 'alice' } });
   assert.equal(harness.states[3], 'alice', 'reviewer stays in shared session state');
 });
 

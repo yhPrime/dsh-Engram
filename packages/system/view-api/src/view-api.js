@@ -1,6 +1,7 @@
 // plan: K7a read-only View API. It composes DTOs from graph/governance/feature switches only;
 // it never writes GAM or any structured store and never returns skill bodies.
 import { createHash } from 'node:crypto';
+import { ruleConfirmationDigest, readRuleActivationConfirmation } from 'engram-contracts';
 
 export class ViewApiError extends Error {
   constructor(code, message, details) {
@@ -28,6 +29,9 @@ const KNOWLEDGE_DETAIL_FIELDS = new Map([
   ['rule.directive', ['text', 'title', 'scope', 'environment', 'validFrom', 'validUntil', 'conditional']],
 ]);
 const SKILL_ACTIONS = new Map([['draft', ['activate', 'revise', 'retire']], ['active', ['deprecate', 'retire', 'revise']], ['deprecated', ['retire', 'revise']], ['retired', ['restore']]]);
+const RULE_STATES = ['draft', 'active', 'superseded', 'retired'];
+const RULE_STATE_RANK = new Map(RULE_STATES.map((state, index) => [state, index]));
+const RULE_ACTIONS = new Map([['draft', ['activate', 'retire']], ['active', ['retire']]]);
 
 function isPlainObject(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
@@ -159,7 +163,13 @@ export class ViewApi {
   }
 
   inbox(options = {}) {
-    const c = validateOptions(options, ['limit']); const limit = limitOf(c, 100, 500);
+    const c = validateOptions(options, ['limit', 'ruleState', 'ruleLimit']); const limit = limitOf(c, 100, 500);
+    if (c.ruleState !== undefined && !RULE_STATES.includes(c.ruleState)) throw new ViewApiError('VIEW_INVALID', 'ruleState must be draft, active, superseded or retired');
+    let ruleLimit = 200;
+    if (c.ruleLimit !== undefined) {
+      if (!Number.isSafeInteger(c.ruleLimit) || c.ruleLimit < 1 || c.ruleLimit > 500) throw new ViewApiError('VIEW_INVALID', 'ruleLimit must be an integer 1..500');
+      ruleLimit = c.ruleLimit;
+    }
     const items = []; const nodes = this.#nodes();
     for (const node of nodes) {
       const states = PENDING_STATES.get(node.typeId);
@@ -181,8 +191,56 @@ export class ViewApi {
     });
     const orderedExperiences = sortByUpdated(experiences);
     const rawSources = typeof this.#governance.listSources === 'function' ? this.#governance.listSources({}) : [];
-    const sources = rawSources.map((source) => ({ id: source.id, kind: source.kind, uri: source.uri ?? null, title: source.title ?? null, createdAt: source.createdAt }));
-    return { generatedAt: this.#stamp(), total: sorted.length, items: sorted.slice(0, limit), experience: { total: orderedExperiences.length, items: orderedExperiences.slice(0, limit), sources } };
+    // Deterministic source order equivalent to ORDER BY created_at, id: never rely on provider row order,
+    // and break equal-timestamp ties by the unique source id so the same rows always project identically.
+    const compareSource = (a, b) => {
+      const at = String(a.createdAt ?? ''); const bt = String(b.createdAt ?? '');
+      if (at !== bt) return at < bt ? -1 : 1;
+      const ai = String(a.id ?? ''); const bi = String(b.id ?? '');
+      return ai < bi ? -1 : ai > bi ? 1 : 0;
+    };
+    const sources = [...rawSources].sort(compareSource).map((source) => ({ id: source.id, kind: source.kind, uri: source.uri ?? null, title: source.title ?? null, createdAt: source.createdAt }));
+    const ruleCounts = { draft: 0, active: 0, superseded: 0, retired: 0 };
+    const ruleNodes = nodes.filter((node) => node.typeId === 'rule.directive');
+    for (const node of ruleNodes) if (Object.prototype.hasOwnProperty.call(ruleCounts, node.state)) ruleCounts[node.state] += 1;
+    let reviewsByNode = new Map();
+    if (typeof this.#governance.listReviews === 'function') {
+      try {
+        for (const review of this.#governance.listReviews({})) {
+          if (!reviewsByNode.has(review.nodeId)) reviewsByNode.set(review.nodeId, []);
+          reviewsByNode.get(review.nodeId).push(review);
+        }
+      } catch { reviewsByNode = new Map(); }
+    }
+    const ruleRows = ruleNodes.map((node) => {
+      const d = node.data ?? {};
+      const textValue = typeof d.text === 'string' ? d.text : '';
+      const titleValue = typeof d.title === 'string' ? d.title : titleOf(node);
+      const nullable = (value) => typeof value === 'string' ? value : null;
+      const state = node.state;
+      const confirmationDigest = ruleConfirmationDigest({ typeId: node.typeId, schemaVersion: node.schemaVersion, data: node.data });
+      let confirmation = null;
+      if (state === 'active') {
+        for (const review of reviewsByNode.get(node.id) ?? []) {
+          if (!review || review.nodeId !== node.id || review.decision !== 'approve' || !text(review.reviewer)) continue;
+          if (typeof review.createdAt !== 'string' || review.createdAt.trim().length === 0 || Number.isNaN(Date.parse(review.createdAt))) continue;
+          const evidence = readRuleActivationConfirmation(review.note);
+          if (!evidence) continue;
+          if (evidence.draftRevision + 1 !== node.revision || evidence.confirmationDigest !== confirmationDigest) continue;
+          const identity = createHash('sha256').update(JSON.stringify([node.id, evidence.draftRevision, evidence.confirmationDigest]), 'utf8').digest('hex');
+          if (review.id !== 'rule-confirm:' + identity) continue;
+          confirmation = { reviewer: review.reviewer, confirmedAt: review.createdAt, draftRevision: evidence.draftRevision };
+          break;
+        }
+      }
+      return { id: node.id, typeId: node.typeId, schemaVersion: node.schemaVersion, state, revision: node.revision, title: titleValue, text: textValue, excerpt: excerptOf(textValue), scope: nullable(d.scope), environment: nullable(d.environment), conditional: d.conditional === true, validFrom: nullable(d.validFrom), validUntil: nullable(d.validUntil), updatedAt: node.updatedAt ?? null, actions: [...(RULE_ACTIONS.get(state) ?? [])], confirmationDigest, confirmation };
+    });
+    ruleRows.sort((a, b) => (RULE_STATE_RANK.get(a.state) ?? RULE_STATES.length) - (RULE_STATE_RANK.get(b.state) ?? RULE_STATES.length) || String(b.updatedAt ?? '').localeCompare(String(a.updatedAt ?? '')) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    const filteredRules = c.ruleState === undefined ? ruleRows : ruleRows.filter((rule) => rule.state === c.ruleState);
+    const ruleSnapshot = this.#switches.snapshot();
+    const ruleCapability = (id) => { const entry = ruleSnapshot.find((candidate) => candidate.id === id); return entry !== undefined && entry.enabled === true; };
+    const rules = { total: filteredRules.length, counts: ruleCounts, state: c.ruleState ?? null, items: filteredRules.slice(0, ruleLimit), capabilities: { canActivate: ruleCapability('rule.review'), canRetire: ruleCapability('rule.lifecycle') } };
+    return { generatedAt: this.#stamp(), total: sorted.length, items: sorted.slice(0, limit), experience: { total: orderedExperiences.length, items: orderedExperiences.slice(0, limit), sources }, rules };
   }
 
   skillManager(options = {}) {

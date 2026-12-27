@@ -234,13 +234,17 @@ export function createCommandHandler({ getRuntime, external = null }) {
         result = executeExternalSkillCommand({ external, runtime: rt, action: body.action, input: body.input ?? {} });
       } else {
         // The channel attribution is injected by the trusted host adapter, never read from the browser body.
-        result = rt.services.commandApi.execute(body.action, body.input ?? {}, { actor: 'ui:skill-manager' });
+        const actor = body.action === 'rule.activate' || body.action === 'rule.retire' ? 'ui:inbox' : 'ui:skill-manager';
+        result = rt.services.commandApi.execute(body.action, body.input ?? {}, { actor });
       }
       send(null, res, 200, { ok: true, result });
     } catch (error) {
       const code = error && typeof error.code === 'string' ? error.code : null;
       const errorDetails = error && error.details && typeof error.details === 'object' ? error.details : {};
-      if (code === 'SKILL_IMPORT_INVALID') send(null, res, 422, { ok: false, error: code, details: { diagnostics: safeImportDiagnostics(errorDetails.diagnostics) } });
+      if (code === 'RULE_CONFIRMATION_REQUIRED' || code === 'RULE_CONFIRMATION_INVALID' || code === 'RULE_REVIEW_REQUIRED' || code === 'RULE_INVALID') send(null, res, 400, { ok: false, error: code });
+      else if (code === 'RULE_CONFIRMATION_STALE' || code === 'RULE_CONFIRMATION_CONFLICT' || code === 'RULE_STATE_INVALID' || code === 'RULE_FEATURE_DISABLED' || code === 'RULE_WRONG_TYPE' || code === 'WRITE_REVISION_CONFLICT' || code === 'WRITE_TRANSITION_DENIED') send(null, res, 409, { ok: false, error: code });
+      else if (code === 'RULE_NODE_NOT_FOUND') send(null, res, 404, { ok: false, error: code });
+      else if (code === 'SKILL_IMPORT_INVALID') send(null, res, 422, { ok: false, error: code, details: { diagnostics: safeImportDiagnostics(errorDetails.diagnostics) } });
       else if (code === 'SKILL_IMPORT_TOO_LARGE') send(null, res, 413, { ok: false, error: code, details: { diagnostics: safeImportDiagnostics(errorDetails.diagnostics) } });
       else if (code === 'SKILL_IMPORT_DUPLICATE') { const existing = safeImportExisting(errorDetails.existing); send(null, res, 409, { ok: false, error: code, details: { diagnostics: [], ...(existing ? { existing } : {}) } }); }
       else if (code === 'SKILL_FEATURE_DISABLED') send(null, res, 409, { ok: false, error: 'COMMAND_FEATURE_DISABLED' });
