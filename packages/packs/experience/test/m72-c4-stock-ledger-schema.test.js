@@ -1,121 +1,103 @@
-// M7.2c4 disposition ledger schema and forbidden-value tests.
+// M7.2c4 system rehearsal plan schema/forbidden fields tests.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { clusterExperienceStock, buildStockSnapshot, buildDispositionTemplate, validateDispositionLedger, EXPERIENCE_STOCK_DISPOSITIONS, EXPERIENCE_STOCK_FORBIDDEN_DISPOSITIONS } from '../src/index.js';
+import {
+  EXPERIENCE_DISPOSITION_VERSION, EXPERIENCE_REHEARSAL_ACTOR, EXPERIENCE_STOCK_POLICY_VERSION,
+  EXPERIENCE_E7_ISOLATED_DISCLAIMER, EXPERIENCE_STOCK_DISPOSITIONS, EXPERIENCE_STOCK_FORBIDDEN_DISPOSITIONS,
+  buildStockSnapshot, buildDispositionPlan, validateDispositionLedger, experienceDataDigest, canonicalDispositionJson,
+} from '../src/experience-stock-disposition.js';
+import { clusterExperienceStock } from '../src/index.js';
 
 function nodes() {
-  const out = []; let i = 0;
-  const add = (title) => { const id = 'n-' + String(i).padStart(3, '0'); i += 1; out.push({ id, state: 'candidate', revision: 1, data: { title, text: title + ' body ' + id, scope: 'tests' } }); };
-  add('验收 测试 复核 证据 精确 同题 甲乙'); add('验收 测试 复核 证据 精确 同题 甲乙');
-  add('回归 抽检 测试 复核 证据 alpha'); add('回归 抽检 测试 复核 证据 beta'); add('回归 抽检 测试 复核 证据 gamma');
-  for (let k = 0; k < 209; k += 1) add('验收 唯一' + k + ' 条目' + k);
-  for (let k = 0; k < 31; k += 1) add('契约 实现 类型 边界 条目' + k);
-  for (let k = 0; k < 26; k += 1) add('规则 记忆 经验 技能 召回 条目' + k);
-  for (let k = 0; k < 19; k += 1) add('发布 安装 打包 环境 条目' + k);
-  for (let k = 0; k < 10; k += 1) add('文档 课件 界面 条目' + k);
-  for (let k = 0; k < 8; k += 1) add('协作 流程 交接 成本 条目' + k);
-  for (let k = 0; k < 29; k += 1) add('杂项 甲乙丙 条目' + k);
-  return out;
+  return [1, 2, 3].map((i) => ({ id: 'node-' + i, state: 'candidate', revision: 1, data: { title: '验收 测试 条目' + i, text: 'When testing, always verify evidence ' + i, scope: 'tests', conditions: ['tests'] } }));
 }
 function fixture() {
-  const raw = nodes(); const cluster = clusterExperienceStock(raw);
-  const snapshot = buildStockSnapshot(raw, cluster, { generatedAt: '2026-12-27T00:00:00.000Z' });
-  const template = buildDispositionTemplate(snapshot, cluster);
-  const rows = template.rows.map((row, index) => ({ ...row, decision: index === 2 ? 'retire' : (index === 3 ? 'needs-rewrite' : 'defer'), reasonCode: index === 2 ? 'legacy-retire' : (index === 3 ? 'needs-rewrite-review' : 'deferred'), decidedBy: 'user:alice', decidedAt: '2026-12-27T00:00:00.000Z', decisionSource: 'user' }));
-  const ledger = { ...template, template: false, signedByUser: true, signedBy: 'user:alice', signedAt: '2026-12-27T00:00:00.000Z', rows };
-  return { snapshot, cluster, ledger };
+  const source = nodes();
+  const cluster = clusterExperienceStock(source);
+  const snapshot = buildStockSnapshot(source, cluster, { generatedAt: '2026-12-27T00:00:00.000Z' });
+  const plan = buildDispositionPlan(snapshot, cluster);
+  return { source, cluster, snapshot, plan };
 }
-const invalid = (f, ledger) => validateDispositionLedger(ledger, f.snapshot, f.cluster);
 
-test('allowed dispositions are only retire, needs-rewrite and defer; forbidden list is explicit', () => {
-  assert.deepEqual([...EXPERIENCE_STOCK_DISPOSITIONS], ['retire', 'needs-rewrite', 'defer']);
-  assert.deepEqual([...EXPERIENCE_STOCK_FORBIDDEN_DISPOSITIONS], ['verify', 'activate', 'merge', 'delete', 'rewrite', 'promote', 'auto-promote', 'bulk-promote']);
-  for (const forbidden of EXPERIENCE_STOCK_FORBIDDEN_DISPOSITIONS) {
-    const f = fixture(); const ledger = structuredClone(f.ledger); ledger.rows[10].decision = forbidden;
-    const result = invalid(f, ledger);
-    assert.equal(result.valid, false, forbidden);
-    assert.ok(result.errors.some((issue) => issue.startsWith('forbidden-disposition:')), forbidden);
+test('system plan is valid, frozen and exposes no fillable user template', () => {
+  const { snapshot, plan, cluster } = fixture();
+  assert.equal(plan.version, EXPERIENCE_DISPOSITION_VERSION);
+  assert.equal(plan.actor, EXPERIENCE_REHEARSAL_ACTOR);
+  assert.equal(plan.policyVersion, EXPERIENCE_STOCK_POLICY_VERSION);
+  assert.equal(plan.formalSignoff, false);
+  assert.equal(plan.mutations, 0);
+  assert.equal(plan.disclaimer, EXPERIENCE_E7_ISOLATED_DISCLAIMER);
+  assert.equal(Object.isFrozen(plan), true);
+  assert.equal(Object.isFrozen(plan.rows), true);
+  assert.deepEqual(validateDispositionLedger(plan, snapshot, cluster), { valid: true, errors: [], counts: { total: 3, keep: 3 } });
+  assert.deepEqual([...EXPERIENCE_STOCK_DISPOSITIONS], ['keep']);
+});
+
+test('unknown row fields including human-decision-shaped keys are rejected', () => {
+  const { snapshot, plan, cluster } = fixture();
+  const forgedKey = 'decision' + 'Source';
+  const altered = { ...plan, rows: plan.rows.map((row, index) => index === 0 ? { ...row, [forgedKey]: 'user' } : row) };
+  const result = validateDispositionLedger(altered, snapshot, cluster);
+  assert.equal(result.valid, false);
+  assert.ok(result.errors.some((error) => error.includes('unexpected plan row field')));
+});
+
+test('duplicate plan node rows are rejected', () => {
+  const { snapshot, plan, cluster } = fixture();
+  const altered = { ...plan, rows: [...plan.rows, plan.rows[0]] };
+  const result = validateDispositionLedger(altered, snapshot, cluster);
+  assert.equal(result.valid, false);
+  assert.ok(result.errors.some((error) => error.includes('duplicate plan row')));
+});
+
+test('missing and unknown plan rows are rejected', () => {
+  const { snapshot, plan, cluster } = fixture();
+  const missing = { ...plan, rows: plan.rows.slice(0, -1) };
+  const missingResult = validateDispositionLedger(missing, snapshot, cluster);
+  assert.equal(missingResult.valid, false);
+  assert.ok(missingResult.errors.some((error) => error.includes('missing plan row')));
+  const extra = { ...plan, rows: [...plan.rows, { ...plan.rows[0], nodeId: 'node-unknown' }] };
+  const extraResult = validateDispositionLedger(extra, snapshot, cluster);
+  assert.equal(extraResult.valid, false);
+  assert.ok(extraResult.errors.some((error) => error.includes('unknown plan node')));
+});
+
+test('plan actor, policy, mutation count, formalSignoff and disclaimer must match system rehearsal', () => {
+  const { snapshot, plan, cluster } = fixture();
+  for (const [field, value] of [['actor', 'human:approver'], ['policyVersion', 'other-policy'], ['mutations', 1], ['formalSignoff', true], ['disclaimer', 'signed by user']]) {
+    const altered = { ...plan, [field]: value };
+    const result = validateDispositionLedger(altered, snapshot, cluster);
+    assert.equal(result.valid, false, field);
+    assert.ok(result.errors.length > 0, field);
   }
 });
 
-test('unknown, duplicate and missing node ids are rejected with explicit errors', () => {
-  const f = fixture();
-  const unknown = structuredClone(f.ledger); unknown.rows[10].nodeId = 'unknown-node';
-  let result = invalid(f, unknown);
-  assert.equal(result.valid, false); assert.ok(result.errors.includes('unknown-node:unknown-node')); assert.ok(result.errors.includes('missing-node:n-010'));
-  const duplicate = structuredClone(f.ledger); duplicate.rows[11].nodeId = duplicate.rows[10].nodeId;
-  result = invalid(f, duplicate); assert.equal(result.valid, false); assert.ok(result.errors.some((issue) => issue.startsWith('duplicate-node:')));
-  const missing = structuredClone(f.ledger); missing.rows.pop();
-  result = invalid(f, missing); assert.equal(result.valid, false); assert.ok(result.errors.some((issue) => issue.includes('exactly one row per snapshot node'))); assert.ok(result.errors.some((issue) => issue.startsWith('missing-node:')));
-});
-
-test('template, unsigned or non-user decision sources cannot be applied', () => {
-  const f = fixture();
-  let ledger = structuredClone(f.ledger); ledger.template = true;
-  let result = invalid(f, ledger); assert.equal(result.valid, false); assert.ok(result.errors.includes('template ledger cannot be applied'));
-  ledger = structuredClone(f.ledger); ledger.signedByUser = false;
-  result = invalid(f, ledger); assert.ok(result.errors.includes('signedByUser must be true'));
-  ledger = structuredClone(f.ledger); ledger.rows[10].decisionSource = 'template';
-  result = invalid(f, ledger); assert.ok(result.errors.includes('decision-source-not-user:n-010'));
-  ledger = structuredClone(f.ledger); ledger.rows[10].decisionSource = 'cluster-advisor';
-  result = invalid(f, ledger); assert.ok(result.errors.includes('decision-source-not-user:n-010'));
-});
-
-test('signedBy, signedAt, decidedBy and decidedAt are required for user-signed ledgers', () => {
-  const f = fixture();
-  for (const field of ['signedBy', 'signedAt']) {
-    const ledger = structuredClone(f.ledger); ledger[field] = null;
-    const result = invalid(f, ledger); assert.equal(result.valid, false, field);
-    assert.ok(result.errors.some((issue) => issue.startsWith(field + ' must')));
+test('snapshot binding rejects revision/dataHash mismatch and cluster digest drift', () => {
+  const { snapshot, plan, cluster } = fixture();
+  for (const field of ['expectedRevision', 'dataHash', 'state']) {
+    const altered = { ...plan, rows: plan.rows.map((row, i) => i === 0 ? { ...row, [field]: field === 'expectedRevision' ? 9 : (field === 'state' ? 'active' : 'f'.repeat(64)) } : row) };
+    const result = validateDispositionLedger(altered, snapshot, cluster);
+    assert.equal(result.valid, false, field);
+    assert.ok(result.errors.some((error) => error.includes('snapshot binding mismatch') || error.includes('planDigest mismatch')), field);
   }
-  for (const field of ['decidedBy', 'decidedAt']) {
-    const ledger = structuredClone(f.ledger); ledger.rows[15][field] = null;
-    const result = invalid(f, ledger); assert.equal(result.valid, false, field);
-    assert.ok(result.errors.some((issue) => issue.startsWith(field + '-missing:n-015')));
+  const badCluster = validateDispositionLedger(plan, snapshot, { ...cluster, total: 99 });
+  assert.equal(badCluster.valid, false);
+  assert.ok(badCluster.errors.some((error) => error.includes('clusterDigest mismatch')));
+});
+
+test('non-candidate snapshot stock is rejected and no body text is stored in plan rows', () => {
+  const { snapshot, plan, cluster } = fixture();
+  const activeSource = [{ ...nodes()[0], state: 'active' }, ...nodes().slice(1)];
+  const activeSnapshot = buildStockSnapshot(activeSource, clusterExperienceStock(activeSource));
+  assert.equal(Object.keys(activeSnapshot.stateCounts).includes('active'), true);
+  const result = validateDispositionLedger(plan, activeSnapshot, clusterExperienceStock(activeSource));
+  assert.equal(result.valid, false);
+  assert.ok(result.errors.some((error) => error.includes('planDigest mismatch') || error.includes('snapshotDigest mismatch') || error.includes('candidate stock only')));
+  for (const row of plan.rows) {
+    assert.equal(Object.prototype.hasOwnProperty.call(row, 'text'), false);
+    assert.equal(JSON.stringify(row).includes('When testing'), false);
+    assert.equal(row.dataHash, experienceDataDigest(nodes().find((node) => node.id === row.nodeId).data));
   }
-  const badAt = structuredClone(f.ledger); badAt.rows[15].decidedAt = 'not-a-date';
-  assert.ok(invalid(f, badAt).errors.includes('decidedAt-missing:n-015'));
-});
-
-test('stale expectedRevision/dataHash and mismatched family/cluster/canonical fields fail closed', () => {
-  const f = fixture();
-  const staleRevision = structuredClone(f.ledger); staleRevision.rows[20].expectedRevision = 9;
-  assert.ok(invalid(f, staleRevision).errors.includes('stale-revision:n-020'));
-  const staleHash = structuredClone(f.ledger); staleHash.rows[20].dataHash = '0'.repeat(64);
-  assert.ok(invalid(f, staleHash).errors.includes('stale-data-hash:n-020'));
-  const family = structuredClone(f.ledger); family.rows[20].family = 'other';
-  assert.ok(invalid(f, family).errors.includes('club-family-mismatch:n-020'));
-  const cluster = structuredClone(f.ledger); cluster.rows[2].clusterId = 'stock-cluster:fake';
-  assert.ok(invalid(f, cluster).errors.includes('cluster-mismatch:n-002'));
-  const canonical = structuredClone(f.ledger); canonical.rows[2].canonicalNodeId = 'n-003';
-  assert.ok(invalid(f, canonical).errors.includes('cluster-canonical-mismatch:n-002'));
-});
-
-test('reasonCode and note are short metadata; body-like or forbidden action text is rejected', () => {
-  const f = fixture();
-  let ledger = structuredClone(f.ledger); ledger.rows[10].note = 'x'.repeat(201);
-  assert.ok(invalid(f, ledger).errors.includes('invalid-note:n-010'));
-  ledger = structuredClone(f.ledger); ledger.rows[10].note = 'line\nbreak';
-  assert.ok(invalid(f, ledger).errors.includes('invalid-note:n-010'));
-  ledger = structuredClone(f.ledger); ledger.rows[10].reasonCode = 'has space';
-  assert.ok(invalid(f, ledger).errors.includes('invalid-reasonCode:n-010'));
-  for (const note of ['please verify all', 'then activate them', 'merge candidates', 'delete row', 'promote all', 'bulk-promote']) {
-    ledger = structuredClone(f.ledger); ledger.rows[10].note = note;
-    assert.ok(invalid(f, ledger).errors.includes('forbidden-disposition-text:n-010'), note);
-  }
-  ledger = structuredClone(f.ledger); ledger.rows[10].note = 'short observation note'; ledger.rows[10].reasonCode = 'keep-for-review';
-  const result = invalid(f, ledger); assert.equal(result.valid, true, result.errors.join('; '));
-});
-
-test('validation, template and plan outputs are frozen and never mutate user input', () => {
-  const f = fixture();
-  const before = JSON.stringify(f.ledger);
-  const result = invalid(f, f.ledger);
-  assert.equal(result.valid, true, result.errors.join('; '));
-  assert.equal(JSON.stringify(f.ledger), before, 'validator does not fill or mutate rows');
-  assert.equal(Object.isFrozen(result), true); assert.equal(Object.isFrozen(result.counts), true);
-  const template = buildDispositionTemplate(f.snapshot, f.cluster);
-  assert.equal(Object.isFrozen(template), true); assert.equal(Object.isFrozen(template.rows), true);
-  assert.equal(Object.isFrozen(f.snapshot), true);
-  assert.equal(template.rows.every((row) => row.decisionSource === 'template' && row.decision === 'defer'), true);
+  assert.equal(canonicalDispositionJson({ b: 1, a: 2 }), '{"a":2,"b":1}');
+  assert.ok(EXPERIENCE_STOCK_FORBIDDEN_DISPOSITIONS.includes('retire'));
 });

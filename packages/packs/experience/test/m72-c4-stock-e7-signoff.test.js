@@ -1,119 +1,100 @@
-// M7.2c4 E-7 signoff report invariants (machine readback only; never self-signs).
+// M7.2c4 rehearsal report / disclaimer tests (never a formal signoff).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { clusterExperienceStock, buildStockSnapshot, buildDispositionTemplate, buildDispositionPlan, buildSignoffReport } from '../src/index.js';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  EXPERIENCE_REHEARSAL_ACTOR, EXPERIENCE_STOCK_POLICY_VERSION, EXPERIENCE_E7_SIGNOFF_VERSION,
+  EXPERIENCE_E7_ISOLATED_DISCLAIMER, buildStockSnapshot, buildDispositionPlan, buildSignoffReport, applyReceiptDigest,
+} from '../src/experience-stock-disposition.js';
+import { clusterExperienceStock } from '../src/index.js';
 
-function setup({ signedBy = 'user:alice' } = {}) {
-  const nodes = []; let i = 0;
-  const add = (title, extra = {}) => { const id = 'n-' + String(i).padStart(3, '0'); i += 1; nodes.push({ id, state: 'candidate', revision: 1, data: { title, text: title + ' body ' + id, scope: 'tests', ...extra } }); return id; };
-  add('验收 测试 复核 证据 精确 同题 甲乙'); add('验收 测试 复核 证据 精确 同题 甲乙', { conditions: ['tests'] });
-  const near = [add('回归 抽检 测试 复核 证据 alpha'), add('回归 抽检 测试 复核 证据 beta'), add('回归 抽检 测试 复核 证据 gamma')];
-  for (let k = 0; k < 209; k += 1) add('验收 唯一' + k + ' 条目' + k);
-  for (let k = 0; k < 31; k += 1) add('契约 实现 类型 边界 条目' + k);
-  for (let k = 0; k < 26; k += 1) add('规则 记忆 经验 技能 召回 条目' + k);
-  for (let k = 0; k < 19; k += 1) add('发布 安装 打包 环境 条目' + k);
-  for (let k = 0; k < 10; k += 1) add('文档 课件 界面 条目' + k);
-  for (let k = 0; k < 8; k += 1) add('协作 流程 交接 成本 条目' + k);
-  for (let k = 0; k < 29; k += 1) add('杂项 甲乙丙 条目' + k);
-  const cluster = clusterExperienceStock(nodes);
-  const snapshot = buildStockSnapshot(nodes, cluster, { generatedAt: '2026-12-27T00:00:00.000Z' });
-  const template = buildDispositionTemplate(snapshot, cluster);
-  const rows = template.rows.map((row) => ({
-    ...row,
-    decision: row.nodeId === near[0] ? 'retire' : (row.nodeId === near[1] ? 'needs-rewrite' : 'defer'),
-    reasonCode: row.nodeId === near[0] ? 'legacy-retire' : (row.nodeId === near[1] ? 'needs-rewrite-review' : 'deferred'),
-    decidedBy: signedBy, decidedAt: '2026-12-27T00:00:00.000Z', decisionSource: 'user',
-  }));
-  const ledger = { ...template, template: false, signedByUser: true, signedBy, signedAt: '2026-12-27T00:00:00.000Z', rows };
-  const plan = buildDispositionPlan(ledger, snapshot, cluster);
-  const readback = {
-    generatedAt: '2026-12-27T00:00:00.000Z', totalNodes: 337,
-    counts: { retire: plan.counts.retire, 'needs-rewrite': plan.counts['needs-rewrite'], defer: plan.counts.defer },
-    snapshotDigest: plan.snapshotDigest, decisionDigest: plan.decisionDigest,
-    nodeSetUnchanged: true, allDataHashesUnchanged: true, onlyRetireTransitions: true,
-    promotedNodes: 0, verifyActivateReviewsCreated: 0, evidenceCreated: 0, feedbackCreated: 0, telemetryCreated: 0, governanceReviewsCreated: 0,
-    auditActor: signedBy, auditRows: plan.expectedAuditRows,
-    clusters: { exactTitleClusters: cluster.exactTitleClusters, nearDuplicateClusters: cluster.nearDuplicateClusters, familyCounts: cluster.familyCounts },
-    backupPath: '/tmp/isolated-backup.db', postSnapshotDigest: 'f'.repeat(64),
-  };
-  return { snapshot, cluster, ledger, plan, readback };
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const REPO_ROOT = path.resolve(HERE, '../../../../');
+function fixture() {
+  const source = [1, 2, 3].map((i) => ({ id: 'node-' + i, state: 'candidate', revision: 1, data: { title: '验收 测试 条目' + i, text: 'When verifying, always check ' + i, scope: 'tests', conditions: ['tests'] } }));
+  const cluster = clusterExperienceStock(source);
+  const snapshot = buildStockSnapshot(source, cluster);
+  const plan = buildDispositionPlan(snapshot, cluster);
+  return { cluster, snapshot, plan };
+}
+function readback(plan, extra = {}) {
+  return { planValid: true, snapshotDigest: plan.snapshotDigest, isolatedDigest: plan.snapshotDigest, nodeSetUnchanged: true, bodiesUnchanged: true, candidatesPreserved: true, sourceUnchanged: true, isolatedUnchanged: true, mutations: 0, ...extra };
 }
 
-test('E-7 report reconciles retired + needs-rewrite + defer = 337 with machine verification only', () => {
-  const s = setup();
-  const report = buildSignoffReport(s.plan, s.readback);
-  assert.equal(report.ok, true); assert.equal(report.machineVerified, true);
-  assert.equal(report.counts.retire, 1); assert.equal(report.counts['needs-rewrite'], 1); assert.equal(report.counts.defer, 335);
-  assert.equal(report.counts.retire + report.counts['needs-rewrite'] + report.counts.defer, 337);
-  assert.equal(report.totalNodes, 337);
-  assert.equal(report.formalSignoff, false); assert.equal(report.requiresUserSignoff, true); assert.equal(report.requiresIndependentReview, true);
-  assert.equal(report.signoffStatus, 'ready-for-e7-independent-user-signoff');
+test('buildSignoffReport is always a rehearsal report with formalSignoff false', () => {
+  const { plan } = fixture();
+  const report = buildSignoffReport(plan, readback(plan));
+  assert.equal(report.version, EXPERIENCE_E7_SIGNOFF_VERSION);
+  assert.equal(report.formalSignoff, false);
+  assert.equal(report.rehearsalOnly, true);
+  assert.equal(report.signoffStatus, 'rehearsal-ready');
+  assert.equal(report.actor, EXPERIENCE_REHEARSAL_ACTOR);
+  assert.equal(report.policyVersion, EXPERIENCE_STOCK_POLICY_VERSION);
+  assert.equal(report.mutations, 0);
+  assert.equal(report.disclaimer, EXPERIENCE_E7_ISOLATED_DISCLAIMER);
+  assert.ok(report.disclaimer.includes('不具备正式执行效力'));
+  assert.ok(report.disclaimer.includes('lead/用户安排'));
 });
 
-test('E-7 report records family 214/31/26/19/10/8/29 and 2 exact-node + 3 near-cluster accounting as advice only', () => {
-  const s = setup();
-  const report = buildSignoffReport(s.plan, s.readback);
-  assert.deepEqual(report.clusters.familyCounts, { acceptance: 214, contract: 31, recall: 26, release: 19, docs: 10, collab: 8, other: 29 });
-  assert.equal(report.clusters.familyTotal, 337);
-  assert.equal(report.clusters.exactTitleNodeCount, 2);
-  assert.ok(report.clusters.nearDuplicateNodeCount >= 3);
-  assert.ok(report.clusters.nearDuplicateClusters.some((cluster) => cluster.count >= 3));
-  assert.equal(report.clusters.canonicalAdviceOnly, true);
-  assert.equal(s.plan.retireNodes.length, 1, 'cluster canonical advice never expands into bulk retire');
-  assert.equal(s.plan.unchanged.length, 336);
+test('failed readback checks produce not-ready rehearsal and never flip formalSignoff', () => {
+  const { plan } = fixture();
+  const report = buildSignoffReport(plan, readback(plan, { nodeSetUnchanged: false, bodiesUnchanged: false, mutations: 1, isolatedDigest: '0'.repeat(64) }));
+  assert.equal(report.formalSignoff, false);
+  assert.equal(report.signoffStatus, 'not-ready');
+  for (const check of ['isolatedBound', 'nodeSetUnchanged', 'bodiesUnchanged', 'mutationsZero']) assert.ok(report.failedChecks.includes(check), check);
 });
 
-test('batch promotion or verify/activate review creation fails the signoff checks', () => {
-  const s = setup();
-  for (const patch of [{ promotedNodes: 1 }, { verifyActivateReviewsCreated: 1 }]) {
-    const report = buildSignoffReport(s.plan, { ...s.readback, ...patch });
-    assert.equal(report.ok, false); assert.equal(report.machineVerified, false);
-    assert.ok(report.failedChecks.includes('noBatchPromotion'));
-    assert.equal(report.signoffStatus, 'not-ready'); assert.equal(report.formalSignoff, false);
-  }
+test('rehearsal report contains no human signoff/approval/delegated-status fields', () => {
+  const { plan } = fixture();
+  const report = buildSignoffReport(plan, readback(plan));
+  const forbidden = ['decision' + 'Source', 'signed' + 'ByUser', 'decided' + 'By', 'signed' + 'By', 'approved' + 'By'];
+  const serialized = JSON.stringify(report);
+  for (const key of forbidden) assert.equal(serialized.includes('"' + key + '"'), false, key);
+  assert.equal(report.signoffStatus === 'signed', false);
+  assert.equal(report.formalSignoff, false);
 });
 
-test('governance evidence/feedback/telemetry writes fail signoff and never masquerade as user approval', () => {
-  const s = setup();
-  for (const patch of [{ evidenceCreated: 1 }, { feedbackCreated: 1 }, { telemetryCreated: 1 }, { governanceReviewsCreated: 1 }]) {
-    const report = buildSignoffReport(s.plan, { ...s.readback, ...patch });
-    assert.equal(report.ok, false);
-    assert.ok(report.failedChecks.includes('noEvidenceFeedbackTelemetryWrites'));
-    assert.equal(report.formalSignoff, false);
-  }
-  const clean = buildSignoffReport(s.plan, s.readback);
-  assert.equal(JSON.stringify(clean).includes('humanApproved'), false);
-  assert.equal(clean.requiresUserSignoff, true);
+test('receiptDigest binds the report and changes on tampering', () => {
+  const { plan } = fixture();
+  const report = buildSignoffReport(plan, readback(plan));
+  assert.equal(report.receiptDigest, applyReceiptDigest(report));
+  const tampered = { ...report, formalSignoff: true };
+  assert.notEqual(applyReceiptDigest(tampered), report.receiptDigest);
+  const tamperedPlan = { ...report, planDigest: '0'.repeat(64) };
+  assert.notEqual(applyReceiptDigest(tamperedPlan), report.receiptDigest);
 });
 
-test('signoff is bound to the user-signed decisionDigest and signedBy/decidedBy', () => {
-  const alice = setup({ signedBy: 'user:alice' });
-  const bob = setup({ signedBy: 'user:bob' });
-  assert.notEqual(alice.plan.decisionDigest, bob.plan.decisionDigest);
-  assert.equal(alice.plan.retireNodes[0].actor, 'user:alice');
-  assert.equal(bob.plan.retireNodes[0].actor, 'user:bob');
-  const reportAlice = buildSignoffReport(alice.plan, alice.readback);
-  assert.equal(reportAlice.signedBy, 'user:alice');
-  const mismatch = buildSignoffReport(alice.plan, { ...alice.readback, decisionDigest: bob.plan.decisionDigest });
-  assert.equal(mismatch.ok, false); assert.ok(mismatch.failedChecks.includes('decisionDigestBound'));
-  const snapshotMismatch = buildSignoffReport(alice.plan, { ...alice.readback, snapshotDigest: '0'.repeat(64) });
-  assert.equal(snapshotMismatch.ok, false); assert.ok(snapshotMismatch.failedChecks.includes('snapshotBound'));
+test('report checks are the fixed rehearsal readback set and all checks object is frozen', () => {
+  const { plan } = fixture();
+  const report = buildSignoffReport(plan, readback(plan));
+  assert.deepEqual(Object.keys(report.checks).sort(), ['bodiesUnchanged', 'candidatesPreserved', 'isolatedBound', 'isolatedUnchanged', 'mutationsZero', 'nodeSetUnchanged', 'planValid', 'snapshotBound', 'sourceUnchanged'].sort());
+  assert.equal(Object.isFrozen(report), true);
+  assert.equal(Object.isFrozen(report.checks), true);
+  assert.equal(Object.isFrozen(report.failedChecks), true);
 });
 
-test('audit rows must match the signed supervisor actor and exactly the retire count', () => {
-  const s = setup();
-  for (const patch of [{ auditActor: 'user:mallory' }, { auditRows: 0 }, { auditRows: 2 }]) {
-    const report = buildSignoffReport(s.plan, { ...s.readback, ...patch });
-    assert.equal(report.ok, false);
-    assert.ok(report.failedChecks.includes('auditOnlySupervisorRows'));
-  }
+test('readback and counts remain candidate-only with zero mutations', () => {
+  const { plan } = fixture();
+  const report = buildSignoffReport(plan, readback(plan));
+  assert.deepEqual(report.counts, { total: 3, keep: 3 });
+  assert.equal(report.mutations, 0);
+  assert.equal(report.children, undefined);
+  assert.equal(report.readOnly, true);
+  assert.equal(report.failedChecks.length, 0);
 });
 
-test('node-set/body/transition/accounting failures all fail closed and list every failed check', () => {
-  const s = setup();
-  const bad = { ...s.readback, nodeSetUnchanged: false, allDataHashesUnchanged: false, onlyRetireTransitions: false, clusters: { ...s.readback.clusters, familyCounts: { ...s.readback.clusters.familyCounts, other: 28 } } };
-  const report = buildSignoffReport(s.plan, bad);
-  assert.equal(report.ok, false); assert.equal(report.machineVerified, false);
-  for (const check of ['nodeSetUnchanged', 'bodiesUnchanged', 'onlyRetireTransitions', 'clustersReviewed']) assert.ok(report.failedChecks.includes(check), check);
-  assert.equal(report.formalSignoff, false); assert.equal(report.signoffStatus, 'not-ready');
+test('README and tool sources carry the no-formal-effect disclaimer and no removed human-decision requirements', () => {
+  const readme = fs.readFileSync(path.join(REPO_ROOT, 'packages/packs/experience/README.md'), 'utf8');
+  const pure = fs.readFileSync(path.join(REPO_ROOT, 'packages/packs/experience/src/experience-stock-disposition.js'), 'utf8');
+  const script = fs.readFileSync(path.join(REPO_ROOT, 'scripts/m72c4-stock-disposition.mjs'), 'utf8');
+  assert.ok(readme.includes(EXPERIENCE_E7_ISOLATED_DISCLAIMER));
+  assert.ok(readme.includes('本工具输出仅为隔离副本演练回执，不具备正式执行效力'));
+  assert.equal(readme.includes('不具备用户签收效力'), false);
+  const removed = ['decision' + 'Source', 'signed' + 'ByUser', 'decided' + 'By', 'signed' + 'By', '--' + 'decisions', '--confirm-' + 'user-signoff'];
+  for (const token of removed) { assert.equal(pure.includes(token), false, 'pure:' + token); assert.equal(script.includes(token), false, 'script:' + token); }
+  assert.ok(pure.includes(EXPERIENCE_E7_ISOLATED_DISCLAIMER));
+  assert.ok(script.includes('--confirm-isolated'));
+  assert.equal(script.includes('auto-retire'), false);
 });

@@ -1,165 +1,144 @@
-// M7.2c4 pure stock disposition ledger/plan tests.
+// M7.2c4 minimal system rehearsal preview/plan tests (no human decision fields).
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { DatabaseSync } from 'node:sqlite';
+import { fileURLToPath } from 'node:url';
 import {
-  clusterExperienceStock, buildStockSnapshot, buildDispositionTemplate, validateDispositionLedger,
-  buildDispositionPlan, buildSignoffReport, dispositionLedgerDigest, EXPERIENCE_DISPOSITION_VERSION,
-} from '../src/index.js';
+  EXPERIENCE_DISPOSITION_VERSION, EXPERIENCE_REHEARSAL_ACTOR, EXPERIENCE_STOCK_POLICY_VERSION,
+  EXPERIENCE_E7_ISOLATED_DISCLAIMER, buildStockSnapshot, buildDispositionPlan, buildDispositionTemplate,
+  validateDispositionLedger,
+} from '../src/experience-stock-disposition.js';
+import { clusterExperienceStock } from '../src/index.js';
 
-function nodes337() {
-  const nodes = []; let index = 0;
-  const add = (title, extra = {}) => { const id = 'n-' + String(index).padStart(3, '0'); index += 1; nodes.push({ id, state: 'candidate', revision: 1, data: { title, text: title + ' body ' + id, scope: 'tests', ...extra } }); return id; };
-  const pairA = add('验收 测试 复核 证据 精确 同题 甲乙');
-  const pairB = add('验收 测试 复核 证据 精确 同题 甲乙', { conditions: ['tests'] });
-  const near = [add('回归 抽检 测试 复核 证据 alpha'), add('回归 抽检 测试 复核 证据 beta'), add('回归 抽检 测试 复核 证据 gamma')];
-  for (let i = 0; i < 209; i += 1) add('验收 唯一' + i + ' 条目' + i);
-  for (let i = 0; i < 31; i += 1) add('契约 实现 类型 边界 条目' + i);
-  for (let i = 0; i < 26; i += 1) add('规则 记忆 经验 技能 召回 条目' + i);
-  for (let i = 0; i < 19; i += 1) add('发布 安装 打包 环境 条目' + i);
-  for (let i = 0; i < 10; i += 1) add('文档 课件 界面 条目' + i);
-  for (let i = 0; i < 8; i += 1) add('协作 流程 交接 成本 条目' + i);
-  for (let i = 0; i < 29; i += 1) add('杂项 甲乙丙 条目' + i);
-  return { nodes, pairA, pairB, near };
-}
-function fixture() {
-  const base = nodes337();
-  const cluster = clusterExperienceStock(base.nodes);
-  const snapshot = buildStockSnapshot(base.nodes, cluster, { generatedAt: '2026-12-27T00:00:00.000Z' });
-  return { ...base, cluster, snapshot };
-}
-function userLedger(f, changes = {}) {
-  const template = buildDispositionTemplate(f.snapshot, f.cluster);
-  const retireId = changes.retireId ?? f.near[0];
-  const rewriteId = changes.rewriteId ?? f.near[1];
-  const rows = template.rows.map((row) => ({
-    ...row,
-    decision: row.nodeId === retireId ? 'retire' : (row.nodeId === rewriteId ? 'needs-rewrite' : 'defer'),
-    reasonCode: row.nodeId === retireId ? 'legacy-retire' : (row.nodeId === rewriteId ? 'needs-rewrite-review' : 'deferred'),
-    decidedBy: 'user:alice', decidedAt: '2026-12-27T00:00:00.000Z', decisionSource: 'user',
-  }));
-  return { ...template, template: false, signedByUser: true, signedBy: 'user:alice', signedAt: '2026-12-27T00:00:00.000Z', rows };
-}
-function readbackFor(plan, f) {
-  return {
-    generatedAt: '2026-12-27T00:00:00.000Z', totalNodes: 337,
-    counts: { retire: plan.counts.retire, 'needs-rewrite': plan.counts['needs-rewrite'], defer: plan.counts.defer },
-    snapshotDigest: plan.snapshotDigest, decisionDigest: plan.decisionDigest,
-    nodeSetUnchanged: true, allDataHashesUnchanged: true, onlyRetireTransitions: true,
-    promotedNodes: 0, verifyActivateReviewsCreated: 0, evidenceCreated: 0, feedbackCreated: 0, telemetryCreated: 0, governanceReviewsCreated: 0,
-    auditActor: plan.signedBy, auditRows: plan.expectedAuditRows,
-    clusters: { exactTitleClusters: f.cluster.exactTitleClusters, nearDuplicateClusters: f.cluster.nearDuplicateClusters, familyCounts: f.cluster.familyCounts },
-    backupPath: '/tmp/backup.db', postSnapshotDigest: 'f'.repeat(64),
-  };
-}
-
-test('337 snapshot is deterministic with candidate states, digests and cluster metadata', () => {
-  const f = fixture();
-  assert.equal(f.snapshot.total, 337);
-  assert.deepEqual(f.snapshot.stateCounts, { candidate: 337 });
-  assert.equal(f.snapshot.snapshotDigest.length, 64);
-  assert.equal(f.snapshot.clusterDigest.length, 64);
-  assert.deepEqual(f.snapshot.cluster.familyCounts, { acceptance: 214, contract: 31, recall: 26, release: 19, docs: 10, collab: 8, other: 29 });
-  assert.equal(f.cluster.exactTitleClusters.length, 1); assert.equal(f.cluster.exactTitleClusters[0].count, 2);
-  assert.ok(f.cluster.nearDuplicateClusters.some((cluster) => cluster.count >= 3));
-  const again = buildStockSnapshot(nodes337().nodes, clusterExperienceStock(nodes337().nodes), { generatedAt: '2026-12-27T00:00:00.000Z' });
-  assert.equal(again.snapshotDigest, f.snapshot.snapshotDigest);
-  assert.equal(f.snapshot.nodes.find((row) => row.nodeId === f.pairB).canonicalNodeId, f.pairB);
-});
-
-test('template defaults all 337 rows to defer/template and is rejected by validation', () => {
-  const f = fixture();
-  const template = buildDispositionTemplate(f.snapshot, f.cluster);
-  assert.equal(template.template, true); assert.equal(template.signedByUser, false);
-  assert.equal(template.rows.length, 337);
-  assert.ok(template.rows.every((row) => row.decision === 'defer' && row.decisionSource === 'template' && row.decidedBy === null));
-  const result = validateDispositionLedger(template, f.snapshot, f.cluster);
-  assert.equal(result.valid, false);
-  assert.ok(result.errors.some((issue) => issue.includes('template ledger cannot be applied')));
-  assert.ok(result.errors.some((issue) => issue.includes('signedByUser must be true')));
-  assert.ok(result.errors.some((issue) => issue.includes('decision-source-not-user')));
-});
-
-test('user ledger with one retire, one needs-rewrite and 335 defer is valid with stable decisionDigest', () => {
-  const f = fixture();
-  const ledger = userLedger(f);
-  const result = validateDispositionLedger(ledger, f.snapshot, f.cluster);
-  assert.equal(result.valid, true, result.errors.join('; '));
-  assert.deepEqual({ retire: result.counts.retire, 'needs-rewrite': result.counts['needs-rewrite'], defer: result.counts.defer }, { retire: 1, 'needs-rewrite': 1, defer: 335 });
-  assert.match(result.decisionDigest, /^[0-9a-f]{64}$/);
-  assert.equal(result.decisionDigest, dispositionLedgerDigest(ledger));
-});
-
-test('plan contains exactly one retire with supervisor actor and c4-disposition reason; all others unchanged', () => {
-  const f = fixture();
-  const plan = buildDispositionPlan(userLedger(f), f.snapshot, f.cluster);
-  assert.equal(plan.valid, true); assert.equal(plan.expectedAuditRows, 1);
-  assert.equal(plan.retireNodes.length, 1);
-  assert.equal(plan.retireNodes[0].nodeId, f.near[0]);
-  assert.equal(plan.retireNodes[0].actor, 'user:alice');
-  assert.equal(plan.retireNodes[0].decidedBy, 'user:alice');
-  assert.match(plan.retireNodes[0].reason, /^c4-disposition:[0-9a-f]{16}:legacy-retire$/u);
-  assert.equal(plan.unchanged.length, 336);
-  assert.equal(plan.unchanged.find((row) => row.nodeId === f.near[1]).decision, 'needs-rewrite');
-  assert.equal(plan.unchanged.every((row) => row.decision !== 'retire'), true);
-  assert.deepEqual([...plan.forbiddenActions], ['verify', 'activate', 'merge', 'delete', 'rewrite', 'promote', 'auto-promote', 'bulk-promote']);
-});
-
-test('needs-rewrite and defer carry no write command and retain original revisions/hashes', () => {
-  const f = fixture();
-  const ledger = userLedger(f);
-  const plan = buildDispositionPlan(ledger, f.snapshot, f.cluster);
-  for (const row of plan.unchanged) {
-    const original = f.snapshot.nodes.find((node) => node.nodeId === row.nodeId);
-    assert.equal(row.expectedRevision, original.revision);
-    assert.equal(row.dataHash, original.dataHash);
-    assert.ok(row.decision === 'needs-rewrite' || row.decision === 'defer');
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const SCRIPT = path.resolve(HERE, '../../../../scripts/m72c4-stock-disposition.mjs');
+function makeDb(dir, count = 3) {
+  const file = path.join(dir, 'copy.db');
+  const db = new DatabaseSync(file);
+  db.exec('CREATE TABLE gam_nodes(id TEXT PRIMARY KEY, type_id TEXT NOT NULL, state TEXT NOT NULL, revision INTEGER NOT NULL); CREATE TABLE gam_node_revisions(node_id TEXT NOT NULL, revision INTEGER NOT NULL, data_json TEXT NOT NULL);');
+  for (let i = 0; i < count; i += 1) {
+    const id = 'stock-' + String(i).padStart(3, '0');
+    const data = { title: '验收 测试 复核 证据 条目' + i, text: 'When checking stock, always verify rehearsal evidence ' + i, scope: 'tests', conditions: ['tests'] };
+    db.prepare('INSERT INTO gam_nodes(id,type_id,state,revision) VALUES (?,?,?,?)').run(id, 'experience.lesson', 'candidate', 1);
+    db.prepare('INSERT INTO gam_node_revisions(node_id,revision,data_json) VALUES (?,?,?)').run(id, 1, JSON.stringify(data));
   }
-  assert.equal(plan.unchanged.filter((row) => row.decision === 'needs-rewrite').length, 1);
-  assert.equal(plan.unchanged.filter((row) => row.decision === 'defer').length, 335);
+  db.close();
+  return file;
+}
+function fixture(t, count = 3) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'engram-m72c4-preview-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 50 }));
+  return { dir, file: makeDb(dir, count) };
+}
+function run(args) { return spawnSync(process.execPath, [SCRIPT, ...args], { encoding: 'utf8' }); }
+function nodesFrom(file) {
+  const db = new DatabaseSync(file, { readOnly: true });
+  try { return db.prepare("SELECT n.id,n.state,n.revision,r.data_json FROM gam_nodes n JOIN gam_node_revisions r ON r.node_id=n.id AND r.revision=n.revision ORDER BY n.id").all().map((row) => ({ id: row.id, state: row.state, revision: row.revision, data: JSON.parse(row.data_json) })); } finally { db.close(); }
+}
+
+test('preview emits a read-only system rehearsal plan for all candidate stock with zero mutations', (t) => {
+  const { file } = fixture(t, 12);
+  const result = run(['preview', '--snapshot', file]);
+  assert.equal(result.status, 0, result.stderr);
+  const plan = JSON.parse(result.stdout);
+  assert.equal(plan.version, EXPERIENCE_DISPOSITION_VERSION);
+  assert.equal(plan.actor, EXPERIENCE_REHEARSAL_ACTOR);
+  assert.equal(plan.policyVersion, EXPERIENCE_STOCK_POLICY_VERSION);
+  assert.equal(plan.readOnly, true);
+  assert.equal(plan.mutations, 0);
+  assert.equal(plan.rows.length, 12);
+  assert.equal(plan.counts.total, 12);
+  assert.equal(plan.counts.keep, 12);
+  assert.ok(plan.rows.every((row) => row.decision === 'keep' && row.reason === 'c4-rehearsal-preserves-candidate' && row.state === 'candidate'));
 });
 
-test('decisionDigest changes when any decision, reason, decider or timestamp changes', () => {
-  const f = fixture();
-  const base = userLedger(f);
-  const digest = dispositionLedgerDigest(base);
-  const changedDecision = userLedger(f, { retireId: f.near[2] });
-  assert.notEqual(dispositionLedgerDigest(changedDecision), digest);
-  const changedReason = userLedger(f); changedReason.rows[10] = { ...changedReason.rows[10], reasonCode: 'another-code' };
-  assert.notEqual(dispositionLedgerDigest(changedReason), digest);
-  const changedUser = userLedger(f); changedUser.rows[10] = { ...changedUser.rows[10], decidedBy: 'user:bob' };
-  assert.notEqual(dispositionLedgerDigest(changedUser), digest);
-  const changedTime = userLedger(f); changedTime.rows[10] = { ...changedTime.rows[10], decidedAt: '2026-12-28T00:00:00.000Z' };
-  assert.notEqual(dispositionLedgerDigest(changedTime), digest);
+test('plan rows contain only system fields and no human-decision fields anywhere', (t) => {
+  const { file } = fixture(t, 4);
+  const plan = JSON.parse(run(['preview', '--snapshot', file]).stdout);
+  const humanKeys = ['decision' + 'Source', 'signed' + 'ByUser', 'decided' + 'By', 'signed' + 'By'];
+  const serialized = JSON.stringify(plan);
+  for (const key of humanKeys) assert.equal(serialized.includes('"' + key + '"'), false, key);
+  assert.equal('rows' in plan, true);
+  for (const row of plan.rows) {
+    assert.deepEqual(Object.keys(row).sort(), ['canonicalNodeId', 'clusterId', 'clusterReason', 'dataHash', 'decision', 'expectedRevision', 'family', 'nodeId', 'reason', 'state', 'title'].sort());
+  }
 });
 
-test('snapshot stale revision/dataHash or changed clusterDigest fails validation', () => {
-  const f = fixture();
-  const ledger = userLedger(f);
-  const stale = structuredClone(ledger); stale.rows[5].expectedRevision = 2;
-  let result = validateDispositionLedger(stale, f.snapshot, f.cluster);
-  assert.equal(result.valid, false); assert.ok(result.errors.some((issue) => issue.startsWith('stale-revision:')));
-  const hash = structuredClone(ledger); hash.rows[5].dataHash = '0'.repeat(64);
-  result = validateDispositionLedger(hash, f.snapshot, f.cluster);
-  assert.equal(result.valid, false); assert.ok(result.errors.some((issue) => issue.startsWith('stale-data-hash:')));
-  const cluster = structuredClone(f.cluster); cluster.familyCounts.other = 28;
-  result = validateDispositionLedger(ledger, f.snapshot, cluster);
-  assert.equal(result.valid, false); assert.ok(result.errors.some((issue) => issue.includes('clusterDigest')));
+test('preview never modifies the explicit snapshot copy or creates journal/ledger tables', (t) => {
+  const { file } = fixture(t);
+  const before = fs.readFileSync(file);
+  assert.equal(run(['preview', '--snapshot', file]).status, 0);
+  assert.deepEqual(fs.readFileSync(file), before);
+  const db = new DatabaseSync(file, { readOnly: true });
+  try {
+    const tables = db.prepare("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name").all().map((row) => row.name);
+    assert.deepEqual(tables, ['gam_node_revisions', 'gam_nodes']);
+  } finally { db.close(); }
 });
 
-test('E-7 signoff report requires all readback invariants and never claims user signoff itself', () => {
-  const f = fixture();
-  const plan = buildDispositionPlan(userLedger(f), f.snapshot, f.cluster);
-  const readback = readbackFor(plan, f);
-  const report = buildSignoffReport(plan, readback);
-  assert.equal(report.ok, true); assert.equal(report.machineVerified, true);
-  assert.equal(report.formalSignoff, false); assert.equal(report.requiresUserSignoff, true); assert.equal(report.requiresIndependentReview, true);
-  assert.equal(report.signoffStatus, 'ready-for-e7-independent-user-signoff');
-  assert.deepEqual([...report.failedChecks], []);
-  assert.equal(report.counts.retire + report.counts['needs-rewrite'] + report.counts.defer, 337);
-  const bad = { ...readback, promotedNodes: 1, evidenceCreated: 1 };
-  const failed = buildSignoffReport(plan, bad);
-  assert.equal(failed.ok, false); assert.equal(failed.machineVerified, false);
-  assert.ok(failed.failedChecks.includes('noBatchPromotion'));
-  assert.ok(failed.failedChecks.includes('noEvidenceFeedbackTelemetryWrites'));
-  assert.equal(failed.formalSignoff, false); assert.equal(failed.signoffStatus, 'not-ready');
+test('cluster family and cluster ids are carried as read-only advice, never as dispositions', (t) => {
+  const { file } = fixture(t, 4);
+  const plan = JSON.parse(run(['preview', '--snapshot', file]).stdout);
+  assert.ok(plan.rows.every((row) => typeof row.family === 'string'));
+  const cluster = clusterExperienceStock(nodesFrom(file));
+  assert.equal(cluster.total, 4);
+  assert.equal(plan.snapshotDigest.length, 64);
+  assert.equal(plan.clusterDigest.length, 64);
+});
+
+test('preview planDigest is deterministic across repeated calls', (t) => {
+  const { file } = fixture(t, 5);
+  const first = JSON.parse(run(['preview', '--snapshot', file]).stdout);
+  const second = JSON.parse(run(['preview', '--snapshot', file]).stdout);
+  assert.equal(first.planDigest, second.planDigest);
+  assert.equal(first.snapshotDigest, second.snapshotDigest);
+  assert.equal(first.sourceFileSha256, second.sourceFileSha256);
+});
+
+test('plan validation binds snapshot revision and dataHash', (t) => {
+  const { file } = fixture(t);
+  const nodes = nodesFrom(file);
+  const cluster = clusterExperienceStock(nodes);
+  const snapshot = buildStockSnapshot(nodes, cluster);
+  const plan = buildDispositionPlan(snapshot, cluster);
+  assert.equal(validateDispositionLedger(plan, snapshot, cluster).valid, true);
+  const tampered = { ...plan, rows: plan.rows.map((row, index) => index === 0 ? { ...row, dataHash: '0'.repeat(64) } : row) };
+  const result = validateDispositionLedger(tampered, snapshot, cluster);
+  assert.equal(result.valid, false);
+  assert.ok(result.errors.some((error) => error.includes('snapshot binding mismatch') || error.includes('planDigest mismatch')));
+  const forgedSnapshot = { ...snapshot, snapshotDigest: '1'.repeat(64) };
+  assert.equal(validateDispositionLedger(plan, forgedSnapshot, cluster).valid, false);
+});
+
+test('plan validation rejects every forbidden disposition including retire/verify/activate/auto-retire', (t) => {
+  const { file } = fixture(t);
+  const nodes = nodesFrom(file);
+  const cluster = clusterExperienceStock(nodes);
+  const snapshot = buildStockSnapshot(nodes, cluster);
+  const plan = buildDispositionPlan(snapshot, cluster);
+  for (const forbidden of ['retire', 'needs-rewrite', 'verify', 'activate', 'merge', 'delete', 'rewrite', 'promote', 'auto-promote', 'bulk-promote', 'auto-stale', 'auto-retire']) {
+    const altered = { ...plan, rows: plan.rows.map((row, index) => index === 0 ? { ...row, decision: forbidden } : row) };
+    const result = validateDispositionLedger(altered, snapshot, cluster);
+    assert.equal(result.valid, false, forbidden);
+    assert.ok(result.errors.some((error) => error.includes('forbidden rehearsal decision') || error.includes('planDigest mismatch')), forbidden);
+  }
+});
+
+test('non-candidate stock is refused and legacy template helper returns only the system keep plan', (t) => {
+  const { dir, file } = fixture(t);
+  const nodes = nodesFrom(file);
+  const snapshot = buildStockSnapshot(nodes, clusterExperienceStock(nodes));
+  const plan = buildDispositionTemplate(snapshot, clusterExperienceStock(nodes));
+  assert.equal(plan.formalSignoff, false);
+  assert.ok(plan.rows.every((row) => row.decision === 'keep'));
+  assert.ok(plan.disclaimer.includes('不具备正式执行效力'));
+  const db = new DatabaseSync(file); db.prepare("UPDATE gam_nodes SET state='retired' WHERE id=?").run(nodes[0].id); db.close();
+  const result = run(['preview', '--snapshot', file]);
+  assert.notEqual(result.status, 0);
+  assert.equal(result.stdout, '');
+  assert.ok(fs.existsSync(dir));
 });
