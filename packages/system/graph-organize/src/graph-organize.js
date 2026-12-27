@@ -29,7 +29,7 @@ export const GRAPH_ORGANIZE_DEFAULTS = Object.freeze({
   policyVersion: DEFAULT_POLICY_VERSION,
 });
 export const GRAPH_ORGANIZE_STATUSES = Object.freeze([
-  'active', 'dormant', 'rejected', 'duplicate', 'skipped', 'retired', 'noop',
+  'active', 'dormant', 'rejected', 'draft', 'duplicate', 'skipped', 'retired', 'noop',
 ]);
 
 export function registerGraphOrganizeDefinition(switches) {
@@ -402,7 +402,7 @@ export class GraphOrganizer {
   }
 
   #emptyCounts() {
-    return { processed: 0, active: 0, dormant: 0, rejected: 0, duplicate: 0, skipped: 0, retired: 0, noop: 0, failed: 0, results: [], errors: [] };
+    return { processed: 0, active: 0, dormant: 0, rejected: 0, draft: 0, duplicate: 0, skipped: 0, retired: 0, noop: 0, failed: 0, results: [], errors: [] };
   }
 
   #pausedReport() {
@@ -450,7 +450,7 @@ export class GraphOrganizer {
       defaultLimit: this.#defaultLimit, maxLimit: this.#maxLimit,
       candidates: totalCandidates,
       pending, processed,
-      active: counts.active, dormant: counts.dormant, rejected: counts.rejected, duplicate: counts.duplicate,
+      active: counts.active, dormant: counts.dormant, rejected: counts.rejected, draft: counts.draft, duplicate: counts.duplicate,
       skipped: counts.skipped, retired: counts.retired, noop: counts.noop,
       counts, auditCount,
     };
@@ -1172,12 +1172,12 @@ export class GraphOrganizer {
     return { contextAdded, reviewAdded, contextId, reviewId };
   }
 
-  #recordGovernanceReview(nodeId, prepared, decision, reviewer, threshold, effectivePolicyVersion, evidenceRecord, now) {
+  #recordGovernanceReview(nodeId, prepared, decision, reviewer, threshold, effectivePolicyVersion, evidenceRecord, now, requestedDecision = threshold.decision) {
     const candidate = prepared.candidate;
     const reviewId = 'auto-review:' + sha256Hex([candidate.candidateId, nodeId, decision].join('\u0000')).slice(0, 32);
     const existing = this.#governance.listReviews({ nodeId }).some((item) => item.id === reviewId);
     if (existing) return { added: false, reviewId, decision };
-    const note = jsonOrFallback({
+    const noteValue = {
       candidateId: candidate.candidateId,
       typeId: prepared.typeId,
       canonicalKey: prepared.canonicalKey,
@@ -1188,7 +1188,9 @@ export class GraphOrganizer {
       reason: threshold.reason ?? null,
       rules: threshold.rules ?? [],
       evidence: evidenceRecord,
-    }, '{}');
+    };
+    if (threshold.decision === 'draft' || requestedDecision !== threshold.decision) noteValue.requestedDecision = requestedDecision;
+    const note = jsonOrFallback(noteValue, '{}');
     this.#governance.recordReview({ id: reviewId, nodeId, decision, reviewer, note });
     return { added: true, reviewId, decision };
   }
@@ -1266,6 +1268,13 @@ export class GraphOrganizer {
     const effectivePolicyVersion = threshold.policyVersion
       ?? this.#thresholdProvider?.policyVersion ?? this.#policyVersion;
     const reviewer = 'auto-governor:' + effectivePolicyVersion;
+    const requestedDecision = threshold.decision;
+    // A3 defense in depth: a directive suggestion is advisory only. Both the RulePack
+    // v2 draft verdict and any forced active verdict from another provider stay drafts.
+    if (prepared.typeId === 'rule.directive' && (threshold.decision === 'active' || threshold.decision === 'draft')) {
+      threshold = { ...threshold, decision: 'draft' };
+    }
+    const advisoryDraft = threshold.decision === 'draft';
     return this.#store.transaction(() => {
       const now = nowIso();
       const evidenceRecord = this.#buildEvidenceRecord(prepared, threshold);
@@ -1276,9 +1285,13 @@ export class GraphOrganizer {
           reason: threshold.reason ?? null, policyVersion: effectivePolicyVersion,
           thresholdPolicyVersion: threshold.policyVersion ?? null,
           candidatePolicyVersion: candidate.policyVersion, retire: prepared.retire,
+          ...(advisoryDraft ? { requestedDecision, effectiveDecision: 'draft' } : {}),
         }, now,
       });
-      if (prepared.retire) return this.#applyRetireInside(prepared, threshold, reviewer, effectivePolicyVersion, evidenceRecord, now);
+      if (prepared.retire) {
+        if (advisoryDraft) return this.#applyDraftOnlyRetire(prepared, threshold, reviewer, effectivePolicyVersion, evidenceRecord, now);
+        return this.#applyRetireInside(prepared, threshold, reviewer, effectivePolicyVersion, evidenceRecord, now);
+      }
       const definition = prepared.definition;
       const nodeId = 'auto:' + candidate.candidateId;
       if (this.#graph.getNode(nodeId)) {
@@ -1303,7 +1316,7 @@ export class GraphOrganizer {
         if (path === null) {
           throw new GraphOrganizeError('GRAPH_ORGANIZE_THRESHOLD_UNSATISFIABLE', `type ${definition.typeId}@${definition.schemaVersion} cannot reach a rejected or retired terminal state for a rejected candidate (current state: ${node.state})`);
         }
-      } else if (definition.states.includes('dormant') && node.state !== 'dormant') {
+      } else if (threshold.decision === 'dormant' && definition.states.includes('dormant') && node.state !== 'dormant') {
         const dormantPath = findTransitionPath(definition, node.state, 'dormant');
         if (dormantPath !== null) path = dormantPath;
       }
@@ -1349,13 +1362,13 @@ export class GraphOrganizer {
         const carried = this.#attachCarriedGovernanceEvidence(node.id, prepared, reviewer);
         for (const key of Object.keys(summary)) summary[key] += carried[key] ?? 0;
       }
-      const reviewDecision = threshold.decision === 'active' ? 'approve' : threshold.decision === 'dormant' ? 'defer' : 'reject';
-      const review = this.#recordGovernanceReview(node.id, prepared, reviewDecision, reviewer, threshold, effectivePolicyVersion, evidenceRecord, now);
+      const reviewDecision = threshold.decision === 'active' ? 'approve' : (threshold.decision === 'dormant' || threshold.decision === 'draft') ? 'defer' : 'reject';
+      const review = this.#recordGovernanceReview(node.id, prepared, reviewDecision, reviewer, threshold, effectivePolicyVersion, evidenceRecord, now, requestedDecision);
       this.#appendAudit(candidate.candidateId, {
         nodeId: node.id, action: 'governance.review', decision: threshold.decision, reviewer,
         detail: { ...summary, reviewDecision, reviewId: review.reviewId, reviewAdded: review.added, policyVersion: effectivePolicyVersion }, now,
       });
-      const status = threshold.decision === 'active' ? 'active' : threshold.decision === 'dormant' ? 'dormant' : 'rejected';
+      const status = threshold.decision === 'active' ? 'active' : threshold.decision === 'dormant' ? 'dormant' : threshold.decision === 'draft' ? 'draft' : 'rejected';
       const result = this.#baseResult(prepared, {
         status, decision: threshold.decision, nodeId: node.id, supersedes,
         policyVersion: effectivePolicyVersion, reviewer, threshold, evidenceSummary: summary,
@@ -1366,6 +1379,19 @@ export class GraphOrganizer {
       });
       return result;
     });
+  }
+
+  #applyDraftOnlyRetire(prepared, threshold, reviewer, effectivePolicyVersion, evidenceRecord, now) {
+    const totals = { sourcesAdded: 0, sourcesReused: 0, evidenceAdded: 0, evidenceSkipped: 0, feedbackAdded: 0, feedbackSkipped: 0 };
+    const result = this.#baseResult(prepared, {
+      status: 'draft', decision: 'draft', nodeId: null, retiredNodeIds: [], supersedes: [],
+      policyVersion: effectivePolicyVersion, reviewer, threshold, evidenceSummary: totals,
+    });
+    this.#saveLedger(prepared, {
+      status: 'draft', decision: 'draft', nodeId: null, policyVersion: effectivePolicyVersion, reviewer,
+      supersedes: [], rules: threshold.rules, evidence: evidenceRecord, result, isFact: 0, now,
+    });
+    return result;
   }
 
   #applyRetireInside(prepared, threshold, reviewer, effectivePolicyVersion, evidenceRecord, now) {

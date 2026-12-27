@@ -157,6 +157,23 @@ hard-coded promotion rule:
   `GRAPH_ORGANIZE_SUPERSEDE_UNSATISFIABLE`); there is no partial write and no silent
   downgrade to active.
 
+### M7.1 A3: advisory `draft` and the `rule.directive` draft-only guard
+
+`GRAPH_ORGANIZE_DECISIONS` is `['active', 'dormant', 'reject', 'draft']` (the three old values
+remain). A `draft` decision creates the node in its schema `initialState` only: no transition
+toward active, no supersede, no carried evidence and no automatic approve; its governance review
+is `defer`. The result and ledger status are `draft` and reports/counts include `draft`.
+
+For `rule.directive` this is also enforced inside the organizer, not only by the rule gate: any
+`active` or `draft` threshold verdict is coerced to advisory `draft` (the requested decision stays
+in `audit.detail.requestedDecision` / `effectiveDecision` and in the review note). Even a forced
+active provider cannot activate a rule, supersede an existing active rule, create a
+`superseded-by` edge, carry evidence onto another node, or approve any rule review. A rule
+`forget`/retire candidate with an advisory draft verdict records only a pending draft ledger row
+(`is_fact = 0`, `node_id = null`, `retiredNodeIds = []`) and never retires a live rule. Existing
+ledgers and already-active nodes are not rewritten or downgraded; ledger replay returns its prior
+result. Non-rule types keep their active/supersede semantics unchanged.
+
 ## Candidate resolution and validation
 
 Candidates are read from the auto-production table `engram_auto_candidates`. Candidate ids are processed
@@ -326,7 +343,7 @@ Tables are created lazily only when the switch is on and the auto-production sou
 `engram_graph_organize_`; no global migration version is consumed):
 
 - `engram_graph_organize_items` — one row per processed candidate: `candidate_id` PK,
-  `status` (`active|dormant|rejected|duplicate|skipped|retired|noop`), `decision`, `node_id`,
+  `status` (`active|dormant|rejected|draft|duplicate|skipped|retired|noop`), `decision`, `node_id`,
   `duplicate_of`, `type_id`, `schema_version`, `kind`, `canonical_key`, `scope`, `environment`,
   `observed_outcome` (candidate outcome copied for provider context), `value_hash`, `dedupe_key`,
   `valid_from`, `valid_until` (epoch ms, nullable), `policy_version`, `reviewer`,
@@ -356,7 +373,7 @@ Returns a report (or a Promise when the provider is async):
   status: 'ok' | 'degraded' | 'paused', state: same as status,
   enabled: true, sourceAvailable: true,
   policyVersion, thresholdProvider: { configured, id: null|string, policyVersion: null|string },
-  processed, active, dormant, rejected, duplicate, skipped, retired, noop, failed,
+  processed, active, dormant, rejected, draft, duplicate, skipped, retired, noop, failed,
   results: [result...], errors: [{ candidateId, code, message }...], pending
 }
 ```
@@ -372,7 +389,7 @@ Returns one result (or Promise when async), with:
 
 ```js
 {
-  status: 'active' | 'dormant' | 'rejected' | 'duplicate' | 'skipped' | 'retired' | 'noop',
+  status: 'active' | 'dormant' | 'rejected' | 'draft' | 'duplicate' | 'skipped' | 'retired' | 'noop',
   decision, candidateId, kind, typeId, schemaVersion, canonicalKey, scope, environment,
   nodeId, duplicateOf, supersedes: [oldNodeId...], retiredNodeIds: [nodeId...],
   policyVersion, reviewer, threshold: { decision, reason, rules, evidence, policyVersion } | null,
@@ -397,8 +414,8 @@ with `enabled: true`, `sourceAvailable: false`, `code: 'GRAPH_ORGANIZE_NO_SOURCE
   enabled: true, switchId: 'graph.organize', sourceAvailable: true,
   policyVersion, thresholdProvider: { configured, id, policyVersion },
   defaultLimit, maxLimit, candidates, pending, processed,
-  active, dormant, rejected, duplicate, skipped, retired, noop,
-  counts: { active, dormant, rejected, duplicate, skipped, retired, noop },
+  active, dormant, rejected, draft, duplicate, skipped, retired, noop,
+  counts: { active, dormant, rejected, draft, duplicate, skipped, retired, noop },
   auditCount
 }
 ```

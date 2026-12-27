@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { GraphOrganizeError } from './errors.js';
 
 export const DEFAULT_POLICY_VERSION = 'graph-organize-v0';
-export const GRAPH_ORGANIZE_DECISIONS = Object.freeze(['active', 'dormant', 'reject']);
+export const GRAPH_ORGANIZE_DECISIONS = Object.freeze(['active', 'dormant', 'reject', 'draft']);
 
 export function isPlainObject(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
@@ -111,6 +111,7 @@ export function validVersionText(value) {
 }
 
 const DECISION_ALIASES = new Map([
+  ['draft', 'draft'],
   ['active', 'active'], ['activate', 'active'], ['activated', 'active'], ['approve', 'active'],
   ['approved', 'active'], ['allow', 'active'], ['allowed', 'active'], ['accept', 'active'],
   ['accepted', 'active'], ['promote', 'active'], ['promoted', 'active'],

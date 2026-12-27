@@ -380,7 +380,7 @@ test('default no provider is fail-closed dormant: matrix of dormant/rejected/ski
   assert.equal(before.pending, 7);
   assert.equal(before.candidates, 7);
   assert.equal(before.processed, 0);
-  assert.deepEqual(before.counts, { active: 0, dormant: 0, rejected: 0, duplicate: 0, skipped: 0, retired: 0, noop: 0 });
+  assert.deepEqual(before.counts, { active: 0, dormant: 0, rejected: 0, draft: 0, duplicate: 0, skipped: 0, retired: 0, noop: 0 });
   const report = b.organizer.organize({ limit: 20 });
   assert.equal(report.status, 'ok');
   assert.equal(report.processed, 7);

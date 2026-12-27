@@ -98,7 +98,7 @@ test('src imports only Node built-ins and package-local modules; no kernel, cont
   assert.equal(typeof module.GraphOrganizeError, 'function');
   assert.equal(module.DEFAULT_POLICY_VERSION, 'graph-organize-v0');
   assert.deepEqual(module.GRAPH_ORGANIZE_DEFAULTS, { defaultLimit: 20, maxLimit: 100, policyVersion: 'graph-organize-v0' });
-  assert.deepEqual(module.GRAPH_ORGANIZE_DECISIONS, ['active', 'dormant', 'reject']);
+  assert.deepEqual(module.GRAPH_ORGANIZE_DECISIONS, ['active', 'dormant', 'reject', 'draft']);
   assert.deepEqual(module.GRAPH_ORGANIZE_SWITCHES.map((entry) => entry.id), ['graph.organize']);
   assert.equal(module.GRAPH_ORGANIZE_SWITCHES[0].owner, 'graph-organize');
   assert.equal(module.GRAPH_ORGANIZE_SWITCHES[0].default, true);
