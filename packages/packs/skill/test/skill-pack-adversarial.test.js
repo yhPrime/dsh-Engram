@@ -42,8 +42,8 @@ const DOMAIN_TABLES = [
   'gam_nodes', 'gam_node_revisions', 'gam_edges', 'gam_outbox',
   'governance_sources', 'governance_evidence', 'governance_reviews', 'governance_feedback', 'write_commands',
 ];
-const ALL_SWITCHES = ['skill.pack', 'skill.draft', 'skill.activate', 'skill.lifecycle', 'skill.external', 'skill.external.overlay', 'skill.external.fork', 'skill.import'];
-const SWITCH_DEPS = { 'skill.pack': [], 'skill.draft': ['skill.pack'], 'skill.activate': ['skill.pack'], 'skill.lifecycle': ['skill.pack'], 'skill.external': ['skill.pack'], 'skill.external.overlay': ['skill.external'], 'skill.external.fork': ['skill.external', 'skill.draft'], 'skill.import': ['skill.draft'] };
+const ALL_SWITCHES = ['skill.pack', 'skill.draft', 'skill.activate', 'skill.lifecycle', 'skill.external', 'skill.external.overlay', 'skill.external.fork', 'skill.import', 'skill.admission'];
+const SWITCH_DEPS = { 'skill.pack': [], 'skill.draft': ['skill.pack'], 'skill.activate': ['skill.pack'], 'skill.lifecycle': ['skill.pack'], 'skill.external': ['skill.pack'], 'skill.external.overlay': ['skill.external'], 'skill.external.fork': ['skill.external', 'skill.draft'], 'skill.import': ['skill.draft'], 'skill.admission': ['skill.pack'] };
 const skillErr = (code) => (error) => error instanceof SkillPackError && error.code === code;
 const codeIs = (code) => (error) => Boolean(error) && error.code === code;
 const sha256Hex = (bytes) => createHash('sha256').update(bytes).digest('hex');
@@ -148,18 +148,18 @@ test('skill.entry@1 definition, four switches, error type and the frozen 11-meth
   assert.throws(() => { SKILL_TYPE_DEFINITION.states.push('extra'); }, TypeError);
   assert.throws(() => { SKILL_TYPE_DEFINITION.schema.properties.name.maxLength = 999; }, TypeError);
 
-  assert.equal(SKILL_SWITCHES.length, 8);
+  assert.equal(SKILL_SWITCHES.length, 9);
   assert.deepEqual(SKILL_SWITCHES.map((entry) => entry.id), ALL_SWITCHES);
   assert.ok(Object.isFrozen(SKILL_SWITCHES));
   for (const entry of SKILL_SWITCHES) {
     assert.equal(entry.owner, 'skill-pack');
-    assert.equal(entry.default, true);
+    assert.equal(entry.default, entry.id === 'skill.admission' ? false : true);
     assert.deepEqual(entry.dependsOn ?? [], SWITCH_DEPS[entry.id]);
     assert.deepEqual(entry.effect, entry.id === 'skill.pack' ? { frontend: 'controls.skill.pack', backend: 'skill-pack.enabled' } : { frontend: 'controls.' + entry.id, backend: 'skill-pack.' + entry.id.slice(6) });
-    assert.equal(switches.isEnabled(entry.id), true);
+    assert.equal(switches.isEnabled(entry.id), entry.id !== 'skill.admission');
   }
-  assert.equal(kernel.switches.size, 8);
-  assert.equal(switches.snapshot().length, 8);
+  assert.equal(kernel.switches.size, 9);
+  assert.equal(switches.snapshot().length, 9);
   assert.throws(() => { SKILL_SWITCHES[0].default = false; }, TypeError);
   assert.throws(() => { SKILL_SWITCHES.push({ id: 'extra' }); }, TypeError);
 
@@ -172,8 +172,8 @@ test('skill.entry@1 definition, four switches, error type and the frozen 11-meth
   assert.deepEqual(error.details, { field: 'name' });
   assert.equal(new SkillPackError('SKILL_INVALID').message, 'SKILL_INVALID');
 
-  const expectedMethods = ['draft', 'importDraft', 'revise', 'activate', 'deprecate', 'retire', 'restore', 'get', 'list', 'read', 'readText', 'listFiles', 'history'];
-  assert.equal(SKILL_PACK_METHODS.length, 13);
+  const expectedMethods = ['draft', 'importDraft', 'revise', 'activate', 'deprecate', 'retire', 'restore', 'get', 'list', 'read', 'readText', 'listFiles', 'history', 'admitCandidate'];
+  assert.equal(SKILL_PACK_METHODS.length, 14);
   assert.deepEqual([...SKILL_PACK_METHODS], expectedMethods);
   assert.ok(Object.isFrozen(SKILL_PACK_METHODS));
   assert.throws(() => { SKILL_PACK_METHODS.push('extra'); }, TypeError);
@@ -955,7 +955,7 @@ test('registerSkillDefinition is idempotent on repeat calls and keeps schema ide
   const definition = schemas.require(SKILL_TYPE_ID, 1);
   switches.setEnabled('skill.draft', false);
   for (let i = 0; i < 3; i += 1) assert.doesNotThrow(() => registerSkillDefinition(schemas, switches));
-  assert.equal(kernel.switches.size, 8);
+  assert.equal(kernel.switches.size, 9);
   assert.equal(schemas.list(SKILL_TYPE_ID).length, 1);
   assert.equal(schemas.require(SKILL_TYPE_ID, 1), definition, 'the registered definition object is reused, not replaced');
   assert.equal(switches.isEnabled('skill.draft'), false, 're-registration must not clear the stored override');
@@ -1022,7 +1022,7 @@ for (const key of Object.keys(REMOUNT_PLUGINS)) {
     await next.whenReady();
     await b.handles.skill.whenReady();
     assert.equal(b.handles.skill.state, 'active');
-    assert.equal(b.kernel.switches.size, 8, 'no duplicate switch entries after remount');
+    assert.equal(b.kernel.switches.size, 9, 'no duplicate switch entries after remount');
     const fresh = {
       pack: b.kernel.ctx.get(SKILL_PACK_SERVICE),
       schemas: b.kernel.ctx.get('schemaRegistry'),
@@ -1035,11 +1035,11 @@ for (const key of Object.keys(REMOUNT_PLUGINS)) {
     assert.ok(fresh.schemas.list().length >= definitions);
     if (key !== 'schemaRegistry') assert.equal(fresh.schemas.require(SKILL_TYPE_ID, 1), schemaDefinition, 'the schema object is reused');
     assert.deepEqual(fresh.pack.get(before.id), before, 'persisted nodes survive the dependency remount');
-    for (const id of ALL_SWITCHES) assert.equal(fresh.switches.isEnabled(id), true, id + ' after remount');
+    for (const id of ALL_SWITCHES) assert.equal(fresh.switches.isEnabled(id), id !== 'skill.admission', id + ' after remount');
     assert.equal(fresh.pack.read({ nodeId: before.id }).content.includes('ALPHA-BODY'), true, 'persisted content stays readable after remount');
     assert.equal(fresh.pack.draft({ ...BASE, name: 'after remount' }).state, 'draft');
     assert.doesNotThrow(() => registerSkillDefinition(fresh.schemas, fresh.switches));
-    assert.equal(b.kernel.switches.size, 8);
+    assert.equal(b.kernel.switches.size, 9);
     assert.equal(fresh.schemas.list(SKILL_TYPE_ID).length, 1);
     assert.equal(fresh.store.transaction(() => 1), 1);
   });
@@ -1054,7 +1054,7 @@ test('disposing and re-adding the skill-pack plugin itself reuses the manifest a
   const next = kernel.plugin(skillPackPlugin);
   await next.whenReady();
   assert.equal(next.state, 'active');
-  assert.equal(kernel.switches.size, 8);
+  assert.equal(kernel.switches.size, 9);
   assert.equal(kernel.ctx.get('schemaRegistry').require(SKILL_TYPE_ID, 1), definition);
   assert.equal(kernel.ctx.get('schemaRegistry').list(SKILL_TYPE_ID).length, 1);
   const replayed = kernel.ctx.get(SKILL_PACK_SERVICE);

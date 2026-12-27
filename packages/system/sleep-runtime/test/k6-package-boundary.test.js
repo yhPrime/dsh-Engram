@@ -210,6 +210,7 @@ test('the K6 package is an MIT workspace member with exact local-only manifest, 
     'never promotes', 'candidate', 'draft', 'savepoint', 'dedupe', 'No background heartbeat',
     'trusted injected provider', 'There is no real timer', 'unknown usage fields are ignored',
     'must be a non-empty string', 'skipped before id/cursor validation', 'idempotence',
+    'skill.admission', 'admitCandidate', 'engram_sleep_admission_reports', 'admissionMaxPerRun', 'admissionMaxPendingDrafts', 'per-run-cap', 'backpressure', 'admission:<decision>',
   ]) {
     assert.ok(readme.includes(needle), 'README must document: ' + needle);
   }
@@ -280,7 +281,7 @@ test('public K6 export surface resolves by package name, matches by-path imports
   assert.equal(byName.SLEEP_SWITCHES[0].default, true);
   assert.deepEqual({ ...byName.SLEEP_SWITCHES[0].effect }, { frontend: 'controls.sleep.runtime', backend: 'sleep-runtime.enabled' });
   assert.ok(Object.isFrozen(byName.SLEEP_SWITCHES) && Object.isFrozen(byName.SLEEP_SWITCHES[0]) && Object.isFrozen(byName.SLEEP_SWITCHES[0].effect));
-  assert.deepEqual({ ...byName.SLEEP_DEFAULTS }, { defaultLimit: 20, maxLimit: 100, leaseMs: 1800000 });
+  assert.deepEqual({ ...byName.SLEEP_DEFAULTS }, { defaultLimit: 20, maxLimit: 100, leaseMs: 1800000, admissionMaxPerRun: 1, admissionMaxPendingDrafts: 20 });
   assert.deepEqual([...byName.SLEEP_TRIGGERS], ['manual', 'silence', 'session-end', 'scheduled', 'timer']);
   assert.ok(Object.isFrozen(byName.SLEEP_DEFAULTS) && Object.isFrozen(byName.SLEEP_TRIGGERS));
   assert.throws(() => { byName.SLEEP_TRIGGERS.push('extra'); }, TypeError);
@@ -374,7 +375,7 @@ test('extracted K6 tarball imports and completes a sleep run with only node buil
     let nextId = 0;
     const memoryPack = { capture(data) { calls.memory.push(data); return { id: 'mem-' + (++nextId) }; } };
     const experiencePack = { capture(data) { calls.experience.push(data); return { id: 'exp-' + (++nextId) }; } };
-    const skillPack = { draft(data) { calls.skill.push(data); return { id: 'skl-' + (++nextId) }; } };
+    const skillPack = { list() { return []; }, admitCandidate(data, context) { calls.skill.push(data); calls.skillContext = context; return { decision: 'admitted', nodeId: 'skl-' + (++nextId), policyVersion: 'skill-admission-v1', policies: { quality: 'skill-quality-v1', gate: 'skill-gate-v1', semantic: 'skill-semantic-v1', evidence: 'skill-execution-evidence-v1' } }; } };
     let enabled = true;
     const switches = { isEnabled: (id) => (id === 'sleep.runtime' ? enabled : true) };
     const governance = {

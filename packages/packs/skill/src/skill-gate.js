@@ -211,6 +211,39 @@ function metadataMatches(value, data) {
  * Read-only static gate. The caller (SkillPack own assessGate) supplies already-wired
  * dependencies; this function never submits writes or asks any feature switch.
  */
+function artifactEnvironmentReady(env) {
+  return Boolean(env && typeof env === 'object'
+    && typeof env.typeId === 'string' && env.typeId.length > 0
+    && Number.isSafeInteger(env.schemaVersion)
+    && env.schemas && typeof env.schemas.validate === 'function');
+}
+
+/**
+ * Pure in-memory static gate: depends only on {data, entries}; entries are {path, bytes}.
+ * It never reads files, graphs, submits writes or executes skill content.
+ */
+export function assessSkillArtifact(input, env) {
+  if (!isPlainObject(input)) return makeVerdict(CHECK_FAIL, CHECK_NOT_RUN, CHECK_NOT_RUN, ['structure.invalid-artifact']);
+  if (!artifactEnvironmentReady(env)) return makeVerdict(CHECK_FAIL, CHECK_NOT_RUN, CHECK_NOT_RUN, ['structure.gate-unavailable']);
+  let data; let entries;
+  try { data = input.data; entries = input.entries; } catch { return makeVerdict(CHECK_FAIL, CHECK_NOT_RUN, CHECK_NOT_RUN, ['structure.invalid-artifact']); }
+  if (!Array.isArray(entries)) return makeVerdict(CHECK_FAIL, CHECK_NOT_RUN, CHECK_NOT_RUN, ['structure.invalid-artifact']);
+  const lookup = new Map();
+  try {
+    for (const entry of entries) {
+      if (!isPlainObject(entry) || typeof entry.path !== 'string') return makeVerdict(CHECK_FAIL, CHECK_NOT_RUN, CHECK_NOT_RUN, ['structure.invalid-artifact']);
+      if (!Buffer.isBuffer(entry.bytes) && !(entry.bytes instanceof Uint8Array)) return makeVerdict(CHECK_FAIL, CHECK_NOT_RUN, CHECK_NOT_RUN, ['structure.invalid-artifact']);
+      if (lookup.has(entry.path)) return makeVerdict(CHECK_FAIL, CHECK_NOT_RUN, CHECK_NOT_RUN, ['structure.invalid-artifact']);
+      lookup.set(entry.path, entry.bytes);
+    }
+  } catch { return makeVerdict(CHECK_FAIL, CHECK_NOT_RUN, CHECK_NOT_RUN, ['structure.invalid-artifact']); }
+  return assessSkillData(data, env, (revHash, path) => {
+    const bytes = lookup.get(path);
+    if (bytes === undefined) { const error = new Error('skill content is missing: ' + path); error.code = 'SKILL_FILE_NOT_FOUND'; throw error; }
+    return bytes;
+  });
+}
+
 export function assessSkillGate(input, env) {
   const nodeId = contextNodeId(input);
   if (nodeId === null) return makeVerdict(CHECK_FAIL, CHECK_NOT_RUN, CHECK_NOT_RUN, ['structure.invalid-context']);
@@ -227,7 +260,10 @@ export function assessSkillGate(input, env) {
   if (typeReasons.length > 0) return makeVerdict(CHECK_FAIL, CHECK_NOT_RUN, CHECK_NOT_RUN, typeReasons);
   if (node.state !== 'draft') return makeVerdict(CHECK_FAIL, CHECK_NOT_RUN, CHECK_NOT_RUN, ['structure.not-draft']);
 
-  const data = node.data;
+  return assessSkillData(node.data, env, (revHash, path, limit) => env.content.readFileBounded(nodeId, revHash, path, limit));
+}
+
+function assessSkillData(data, env, readFile) {
   let issues;
   try { issues = env.schemas.validate(data, env.typeId, env.schemaVersion); }
   catch { return makeVerdict(CHECK_FAIL, CHECK_NOT_RUN, CHECK_NOT_RUN, ['structure.schema-check-failed']); }
@@ -286,7 +322,7 @@ export function assessSkillGate(input, env) {
       continue;
     }
     let bytes;
-    try { bytes = env.content.readFileBounded(nodeId, data.revHash, entry.path, SKILL_TEXT_MAX_BYTES); }
+    try { bytes = readFile(data.revHash, entry.path, SKILL_TEXT_MAX_BYTES); }
     catch (error) { addReason(resourceReasons, resourceReasonForError(error)); continue; }
     if (!Buffer.isBuffer(bytes) && !(bytes instanceof Uint8Array)) {
       addReason(resourceReasons, 'resources.read-invalid');

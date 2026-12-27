@@ -150,7 +150,7 @@ test('K5b runtime surface: frozen defaults/types/switch, plugin wiring and idemp
   assert.equal(a3Status.injected, false);
   assert.equal(Object.isFrozen(a3Status), true);
   assert.deepEqual(Object.keys(b.disclosure.status()).sort(), ['enabled', 't1MaxChars', 't1MaxRefs', 't3MaxChars', 'ttlMs']);
-  assert.equal(b.kernel.switches.size, 23);
+  assert.equal(b.kernel.switches.size, 24);
   const live = b.switches.snapshot().find((item) => item.id === 'retrieval.disclosure');
   assert.ok(live, 'retrieval.disclosure must be registered in the hub manifest');
   assert.equal(live.owner, 'disclosure-gate');
@@ -163,7 +163,7 @@ test('K5b runtime surface: frozen defaults/types/switch, plugin wiring and idemp
   assert.ok(Object.isFrozen(status));
   for (let i = 0; i < 3; i += 1) registerDisclosureDefinition(b.switches);
   assert.equal(b.switches.snapshot().filter((item) => item.id === 'retrieval.disclosure').length, 1);
-  assert.equal(b.kernel.switches.size, 23);
+  assert.equal(b.kernel.switches.size, 24);
   b.switches.setEnabled('retrieval.disclosure', false);
   registerDisclosureDefinition(b.switches);
   assert.equal(b.switches.snapshot().find((item) => item.id === 'retrieval.disclosure').enabled, false, 're-registration keeps the override');
@@ -1036,7 +1036,7 @@ test('remount: self dispose/re-add keeps one switch and a fresh per-instance sec
   const oldToken = b.disclosure.propose('remountkeywordtoken').refs[0];
   const oldGate = b.disclosure;
   const switchCount = b.kernel.switches.size;
-  assert.equal(switchCount, 23);
+  assert.equal(switchCount, 24);
   await b.handles.disclosure.dispose();
   assert.equal(b.handles.disclosure.state, 'stopped');
   const readded = b.kernel.plugin(disclosureGatePlugin);

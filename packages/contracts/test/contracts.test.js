@@ -137,12 +137,12 @@ test('K4 contract descriptors freeze the memory, experience, skill and appended 
   assert.deepEqual(MEMORY_PACK_CONTRACT, { id: 'engram.memory', version: '1.0.0' });
   assert.deepEqual(RULE_PACK_CONTRACT, { id: 'engram.rule', version: '1.0.0' });
   assert.deepEqual(EXPERIENCE_PACK_CONTRACT, { id: 'engram.experience', version: '1.0.0' });
-  assert.deepEqual(SKILL_PACK_CONTRACT, { id: 'engram.skill', version: '1.1.0' });
+  assert.deepEqual(SKILL_PACK_CONTRACT, { id: 'engram.skill', version: '1.2.0' });
   assert.deepEqual(K4_CONTRACTS, [MEMORY_PACK_CONTRACT, EXPERIENCE_PACK_CONTRACT, SKILL_PACK_CONTRACT, RULE_PACK_CONTRACT]);
   assert.ok(Object.isFrozen(K4_CONTRACTS));
   assert.deepEqual([...SKILL_PACK_METHODS], [
     'draft', 'importDraft', 'revise', 'activate', 'deprecate', 'retire', 'restore',
-    'get', 'list', 'read', 'readText', 'listFiles', 'history',
+    'get', 'list', 'read', 'readText', 'listFiles', 'history', 'admitCandidate',
   ]);
   assert.ok(Object.isFrozen(SKILL_PACK_METHODS));
   assert.deepEqual([...EXPERIENCE_PACK_METHODS], [

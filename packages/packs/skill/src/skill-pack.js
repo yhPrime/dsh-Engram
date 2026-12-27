@@ -5,7 +5,8 @@ import { SkillPackError } from './errors.js';
 export { SkillPackError } from './errors.js';
 import { SkillContentStore, buildManifest, revHashOf, sha256Bytes, validateSkillFile, skillFileRole, SKILL_TEXT_MAX_BYTES } from './skill-content.js';
 import { parseSkillMarkdown } from './skill-markdown.js';
-import { assessSkillGate } from './skill-gate.js';
+import { assessSkillGate, assessSkillArtifact } from './skill-gate.js';
+import { SKILL_ADMISSION_POLICY_VERSION, QUALITY_POLICY_VERSION, SEMANTIC_POLICY_VERSION, EVIDENCE_POLICY_VERSION, assessSkillQuality, skillCanonicalText, classifySkillSemantic, classifySemanticNeighbors, assessSkillEvidence, admissionVerdict, qualityGatePassed } from './skill-admission.js';
 
 function deepFreeze(value) {
   if (value && typeof value === 'object' && !Object.isFrozen(value)) {
@@ -101,9 +102,25 @@ export const SKILL_SWITCHES = deepFreeze([
   { id: 'skill.external.overlay', title: 'External skill overlays', owner: 'skill-pack', default: true, dependsOn: ['skill.external'], effect: { frontend: 'controls.skill.external.overlay', backend: 'skill-pack.external.overlay' } },
   { id: 'skill.external.fork', title: 'Fork external skills', owner: 'skill-pack', default: true, dependsOn: ['skill.external', 'skill.draft'], effect: { frontend: 'controls.skill.external.fork', backend: 'skill-pack.external.fork' } },
   { id: 'skill.import', title: 'Import SKILL.md as draft', owner: 'skill-pack', default: true, dependsOn: ['skill.draft'], effect: { frontend: 'controls.skill.import', backend: 'skill-pack.import' } },
+  { id: 'skill.admission', title: 'Skill admission gate', owner: 'skill-pack', default: false, dependsOn: ['skill.pack'], effect: { frontend: 'controls.skill.admission', backend: 'skill-pack.admission' } },
 ]);
 
 const CONTENT_FIELDS = new Set(['name', 'description', 'whenToUse', 'tags', 'disableModelInvocation', 'userInvocable', 'body', 'scripts']);
+const ADMISSION_FIELDS = new Set([...CONTENT_FIELDS, 'evidenceSourceIds']);
+const ADMISSION_CONTEXT_FIELDS = new Set(['actor', 'reason', 'provenance', 'evidenceSourceIds']);
+const ADMISSION_POLICIES = deepFreeze({ quality: QUALITY_POLICY_VERSION, gate: 'skill-gate-v1', semantic: SEMANTIC_POLICY_VERSION, evidence: EVIDENCE_POLICY_VERSION });
+const ADMISSION_ACTOR = 'sleep-runtime';
+function vectorCosine(a, b) {
+  if (!a || !b || typeof a.length !== 'number' || a.length !== b.length || a.length === 0) return null;
+  let dot = 0; let na = 0; let nb = 0;
+  for (let i = 0; i < a.length; i += 1) {
+    const x = a[i]; const y = b[i];
+    if (typeof x !== 'number' || typeof y !== 'number' || !Number.isFinite(x) || !Number.isFinite(y)) return null;
+    dot += x * y; na += x * x; nb += y * y;
+  }
+  if (na === 0 || nb === 0) return 0;
+  return dot / Math.sqrt(na * nb);
+}
 const COMMON_FIELDS = new Set(['actor', 'reason']);
 const MOVE_FIELDS = new Set(['nodeId', 'expectedRevision', 'actor', 'reason']);
 const REVIEW_FIELDS = new Set(['nodeId', 'expectedRevision', 'reviewer', 'note', 'actor', 'reason']);
@@ -120,9 +137,9 @@ function renderSkillMarkdown(c) {
 }
 
 export class SkillPack {
-  #gate; #schemas; #graph; #governance; #switches; #store; #content;
+  #gate; #schemas; #graph; #governance; #switches; #store; #content; #embeddingLocal;
 
-  constructor({ gate, schemaRegistry, graph, governance, switches, store, contentFs, dataRoot }) {
+  constructor({ gate, schemaRegistry, graph, governance, switches, store, contentFs, dataRoot, embeddingLocal }) {
     if (!gate || typeof gate.submit !== 'function') throw new SkillPackError('SKILL_INVALID', 'SkillPack needs writeGate');
     if (!schemaRegistry || typeof schemaRegistry.has !== 'function') throw new SkillPackError('SKILL_INVALID', 'SkillPack needs schemaRegistry');
     if (!graph || typeof graph.getNode !== 'function' || typeof graph.listNodes !== 'function' || typeof graph.listRevisions !== 'function') throw new SkillPackError('SKILL_INVALID', 'SkillPack needs gamGraph');
@@ -133,6 +150,10 @@ export class SkillPack {
     if (typeof root !== 'string' || root.trim().length === 0) throw new SkillPackError('SKILL_INVALID', 'SkillPack needs dataRoot or contentFs');
     this.#gate = gate; this.#schemas = schemaRegistry; this.#graph = graph; this.#governance = governance;
     this.#switches = switches; this.#store = store;
+    if (embeddingLocal !== undefined && embeddingLocal !== null && typeof embeddingLocal !== 'function' && typeof embeddingLocal !== 'object') {
+      throw new SkillPackError('SKILL_INVALID', 'embeddingLocal must be a service, getter, or null');
+    }
+    this.#embeddingLocal = embeddingLocal ?? null;
     this.#content = new SkillContentStore({ dataRoot: root });
     // S4-1 read-only gate port. Kept as an own non-enumerable property until a later
     // versioned contract migration: the 13-method prototype/public export surface stays frozen.
@@ -204,6 +225,183 @@ export class SkillPack {
   #verifyAll(node) { for (const entry of node.data.files) this.#verifyEntry(node, entry); }
   #preservedFiles(node) {
     return node.data.files.filter((entry) => entry.path !== 'SKILL.md').map((entry) => ({ path: entry.path, bytes: this.#verifyEntry(node, entry) }));
+  }
+
+  #admissionResult(fields) {
+    const result = {
+      decision: fields.decision,
+      reasons: Object.freeze([...new Set(fields.reasons ?? [])]),
+      policyVersion: SKILL_ADMISSION_POLICY_VERSION,
+      policies: ADMISSION_POLICIES,
+      nodeId: fields.nodeId ?? null,
+      existingId: fields.existingId ?? null,
+    };
+    for (const key of ['gate', 'quality', 'semantic', 'evidence', 'similarity', 'related', 'supportCount']) {
+      if (fields[key] !== undefined && fields[key] !== null) result[key] = fields[key];
+    }
+    return Object.freeze(result);
+  }
+
+  #embeddingService() {
+    let service = this.#embeddingLocal;
+    if (typeof service === 'function') { try { service = service(); } catch { return null; } }
+    return service;
+  }
+
+  #semanticAdmission(c) {
+    const unavailable = (reason) => ({ status: 'semantic-unavailable', reasons: [reason], existingId: null, similarity: null, related: [] });
+    const live = this.list().filter((node) => node.state === 'draft' || node.state === 'active' || node.state === 'deprecated');
+    const existing = [];
+    for (const node of live) {
+      let read;
+      try { read = this.readText({ nodeId: node.id, path: 'SKILL.md' }); }
+      catch { return unavailable('semantic.neighbor-unreadable'); }
+      let body = read.content;
+      try { const parsed = parseSkillMarkdown(read.content); if (parsed && parsed.ok === true && typeof parsed.body === 'string') body = parsed.body; } catch { return unavailable('semantic.neighbor-unreadable'); }
+      existing.push({
+        id: node.id,
+        text: String(node.data.name ?? '') + '\n' + String(node.data.description ?? '') + '\n' + (node.data.whenToUse ?? '') + '\n' + body,
+        canonical: sha256Bytes(Buffer.from(skillCanonicalText({ name: node.data.name, description: node.data.description, whenToUse: node.data.whenToUse, body }), 'utf8')),
+      });
+    }
+    const candidateCanonical = sha256Bytes(Buffer.from(skillCanonicalText({ name: c.name, description: c.description, whenToUse: c.whenToUse, body: c.body }), 'utf8'));
+    const exact = existing.find((item) => item.canonical === candidateCanonical);
+    if (exact) return { status: 'duplicate', exact: true, reasons: ['semantic.exact-duplicate'], existingId: exact.id, similarity: 1, related: Object.freeze([Object.freeze({ id: exact.id, score: 1 })]) };
+
+    const service = this.#embeddingService();
+    let state;
+    try {
+      if (!service || typeof service.status !== 'function' || typeof service.embed !== 'function') return unavailable('semantic.unavailable');
+      state = service.status();
+    } catch { return unavailable('semantic.unavailable'); }
+    if (!state || state.available !== true || typeof state.modelId !== 'string' || state.modelId.length === 0 || !Number.isSafeInteger(state.dimension) || state.dimension < 1) return unavailable('semantic.unavailable');
+    const embed = (textToEmbed) => {
+      const output = service.embed(textToEmbed);
+      if (!output || output.modelId !== state.modelId || output.dimension !== state.dimension) throw new Error('embedding model changed');
+      const vector = output.vector;
+      if (!vector || typeof vector.length !== 'number' || vector.length !== state.dimension) throw new Error('embedding dimension mismatch');
+      for (let i = 0; i < vector.length; i += 1) if (typeof vector[i] !== 'number' || !Number.isFinite(vector[i])) throw new Error('embedding vector is not finite');
+      return vector;
+    };
+    let candidateVector;
+    const candidateText = String(c.name) + '\n' + String(c.description) + '\n' + (c.whenToUse ?? '') + '\n' + c.body;
+    try { candidateVector = embed(candidateText); } catch { return unavailable('semantic.unavailable'); }
+    const scores = [];
+    for (const item of existing) {
+      let vector;
+      try { vector = embed(item.text); } catch { return unavailable('semantic.unavailable'); }
+      const score = vectorCosine(candidateVector, vector);
+      if (score === null || !Number.isFinite(score)) return unavailable('semantic.unavailable');
+      scores.push({ id: item.id, score });
+    }
+    const classified = classifySemanticNeighbors({ scores });
+    if (classified.status === 'duplicate') return { status: 'duplicate', exact: false, reasons: ['semantic.duplicate'], existingId: classified.existingId, similarity: classified.similarity, related: classified.related };
+    if (classified.status === 'gray-band') return { status: 'gray-band', exact: false, reasons: ['semantic.possible-duplicate'], existingId: null, similarity: classified.similarity, related: classified.related };
+    if (classified.status === 'below-threshold') return { status: 'passed', neighborStatus: 'below-threshold', reasons: [], existingId: null, similarity: classified.similarity, related: classified.related };
+    return unavailable('semantic.unavailable');
+  }
+
+  /**
+   * M7.2b1 sleep-only admission: static gate + business rubric + semantic dedupe + host evidence.
+   * Admitted candidates create a draft node plus evidence rows only; this method never activates.
+   */
+  admitCandidate(candidateInput, context) {
+    this.#requireFeature('skill.pack');
+    if (!isPlainObject(candidateInput)) throw new SkillPackError('SKILL_INVALID', 'admission input must be an object');
+    if (!isPlainObject(context)) throw new SkillPackError('SKILL_ADMISSION_UNTRUSTED', 'admission context is required');
+    let c; let ctx;
+    try { c = { ...candidateInput }; ctx = { ...context }; } catch { throw new SkillPackError('SKILL_INVALID', 'admission input is not readable'); }
+    for (const key of Object.keys(c)) if (!ADMISSION_FIELDS.has(key)) throw new SkillPackError('SKILL_INVALID', 'unknown admission field: ' + key);
+    for (const key of Object.keys(ctx)) if (!ADMISSION_CONTEXT_FIELDS.has(key)) throw new SkillPackError('SKILL_INVALID', 'unknown admission context field: ' + key);
+    if (ctx.actor !== ADMISSION_ACTOR) throw new SkillPackError('SKILL_ADMISSION_UNTRUSTED', 'admission actor is not a trusted caller');
+    if (typeof ctx.reason !== 'string' || ctx.reason.trim().length === 0 || ctx.reason.length > 512 || /[\u0000-\u001f\u007f-\u009f]/.test(ctx.reason)) throw new SkillPackError('SKILL_INVALID', 'admission context reason must be a bounded non-empty string');
+    if (ctx.provenance !== undefined && !isPlainObject(ctx.provenance)) throw new SkillPackError('SKILL_INVALID', 'admission provenance must be an object');
+    const rawIds = c.evidenceSourceIds !== undefined ? c.evidenceSourceIds : ctx.evidenceSourceIds;
+    if (rawIds !== undefined && !Array.isArray(rawIds)) throw new SkillPackError('SKILL_INVALID', 'evidenceSourceIds must be an array');
+    const evidenceSourceIds = [];
+    for (const id of rawIds ?? []) {
+      if (typeof id !== 'string' || id.trim().length === 0 || id.length > 200 || /[\u0000-\u001f\u007f-\u009f]/.test(id)) throw new SkillPackError('SKILL_INVALID', 'evidenceSourceIds entries must be bounded non-empty strings');
+      if (!evidenceSourceIds.includes(id)) evidenceSourceIds.push(id);
+    }
+    delete c.evidenceSourceIds;
+    if (!this.#switches.isEnabled('skill.admission')) return this.#admissionResult({ decision: 'disabled', reasons: ['skill.admission-disabled'] });
+    if (!this.#switches.isEnabled('skill.draft')) return this.#admissionResult({ decision: 'disabled', reasons: ['skill.draft-disabled'] });
+
+    let built;
+    try { built = this.#buildVersion(c); }
+    catch (error) { throw error; }
+    const hasScripts = built.data.files.some((entry) => entry.path.startsWith('scripts/'));
+    const env = { typeId: SKILL_TYPE_ID, schemaVersion: SKILL_SCHEMA_VERSION, schemas: this.#schemas };
+    let gate;
+    try { gate = assessSkillArtifact({ data: built.data, entries: built.entries }, env); }
+    catch { gate = Object.freeze({ decision: 'dormant', reasons: Object.freeze(['structure.gate-unavailable']), policyVersion: 'skill-gate-v1', checks: Object.freeze({ structure: 'fail', resources: 'not-run', security: 'not-run', execution: 'not-run' }) }); }
+    const quality = assessSkillQuality(built.data, built.entries);
+    if (!qualityGatePassed(gate, quality)) {
+      const verdict = admissionVerdict({ gate, quality, semantic: null, evidence: null });
+      return this.#admissionResult({ decision: 'rejected', reasons: verdict.reasons, gate, quality });
+    }
+
+    const semantic = this.#semanticAdmission(c);
+    if (semantic.status !== 'passed') {
+      return this.#admissionResult({
+        decision: semantic.status, reasons: semantic.reasons,
+        existingId: semantic.status === 'duplicate' ? semantic.existingId : null,
+        gate, quality, semantic, similarity: semantic.similarity, related: semantic.related,
+      });
+    }
+
+    let sourceRows;
+    try { sourceRows = this.#governance.listSources(); }
+    catch { sourceRows = null; }
+    const evidence = assessSkillEvidence({ sources: sourceRows === null ? [] : evidenceSourceIds.map((id) => sourceRows.find((source) => source && source.id === id) ?? { missing: true }), hasScripts });
+    const verdict = admissionVerdict({ gate, quality, semantic: { status: 'passed' }, evidence });
+    if (!verdict.admitted) {
+      return this.#admissionResult({ decision: verdict.decision, reasons: verdict.reasons, gate, quality, semantic, evidence, supportCount: evidence.supportCount, similarity: semantic.similarity, related: semantic.related });
+    }
+
+    const evidenceToAttach = [];
+    try {
+      for (const record of evidence.accepted) {
+        let sourceId = null;
+        for (const source of sourceRows ?? []) {
+          if (!source || typeof source.id !== 'string' || source.kind !== 'skill.execution') continue;
+          let metadata = source.metadata;
+          if (typeof metadata === 'string') { try { metadata = JSON.parse(metadata); } catch { continue; } }
+          if (metadata === record || (metadata && metadata.independenceKey === record.independenceKey && metadata.sourceRef === record.sourceRef)) { sourceId = source.id; break; }
+        }
+        if (sourceId === null) throw new SkillPackError('SKILL_ADMISSION_EVIDENCE_SOURCE', 'accepted evidence cannot be mapped to a governance source');
+        evidenceToAttach.push({ sourceId, record });
+      }
+      if (evidenceToAttach.length === 0) throw new SkillPackError('SKILL_ADMISSION_EVIDENCE_SOURCE', 'no accepted evidence source to attach');
+    } catch (error) {
+      if (error instanceof SkillPackError) throw error;
+      throw new SkillPackError('SKILL_ADMISSION_EVIDENCE_SOURCE', 'accepted evidence source lookup failed');
+    }
+
+    const skillId = randomUUID();
+    const written = this.#content.writeVersion({ skillId, revHash: built.data.revHash, files: built.entries });
+    let created;
+    try {
+      created = this.#store.transaction(() => {
+        const node = this.#gate.submit({ kind: 'node.create', id: skillId, typeId: SKILL_TYPE_ID, schemaVersion: SKILL_SCHEMA_VERSION, data: built.data, actor: ctx.actor, reason: ctx.reason });
+        if (!node || node.id !== skillId || node.state !== 'draft') throw new SkillPackError('SKILL_ADMISSION_POSTCONDITION', 'admitted skill was not created as a draft');
+        for (const item of evidenceToAttach) {
+          this.#governance.addEvidence({
+            nodeId: skillId, sourceId: item.sourceId, stance: 'supports',
+            independenceKey: item.record.independenceKey, excerpt: item.record.excerpt ?? null, actor: 'skill-admission',
+          });
+        }
+        return node;
+      });
+    } catch (error) {
+      if (written.created) { try { this.#content.removeVersion(skillId, built.data.revHash); } catch {} }
+      throw error;
+    }
+    this.get(skillId);
+    return this.#admissionResult({
+      decision: 'admitted', reasons: [], nodeId: created.id, gate, quality, semantic, evidence, supportCount: evidence.supportCount,
+      similarity: semantic.similarity, related: semantic.related,
+    });
   }
 
   draft(input) {

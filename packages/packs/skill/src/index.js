@@ -2,5 +2,6 @@
 export { SkillPack, SkillPackError, SKILL_TYPE_ID, SKILL_SCHEMA_VERSION, SKILL_TYPE_DEFINITION, SKILL_SWITCHES, SKILL_IMPORT_MAX_BYTES } from './skill-pack.js';
 export { skillPackPlugin, SKILL_PACK_SERVICE, registerSkillDefinition } from './plugin.js';
 export { SkillContentStore, buildManifest, revHashOf, sha256Bytes, validateSkillFile, skillFileRole, SKILL_TEXT_MAX_BYTES } from './skill-content.js';
+export { SKILL_ADMISSION_POLICY_VERSION, SKILL_ADMISSION_DECISIONS, QUALITY_POLICY_VERSION, SKILL_QUALITY_POLICY_VERSION, SEMANTIC_POLICY_VERSION, SKILL_SEMANTIC_POLICY_VERSION, EVIDENCE_POLICY_VERSION, SKILL_EVIDENCE_POLICY_VERSION, EVIDENCE_SCHEMA, SKILL_EXECUTION_EVIDENCE_SCHEMA, SKILL_SEMANTIC_DUPLICATE_THRESHOLD, SKILL_SEMANTIC_GRAY_LOW, SKILL_SEMANTIC_GRAYBAND, assessSkillQuality, normalizedSemanticText, skillCanonicalText, classifySkillSemantic, classifySemanticNeighbors, validateExecutionEvidenceRecord, independentEvidence, independentExecutionEvidence, assessSkillEvidence, qualityGatePassed, admissionVerdict } from './skill-admission.js';
 export { parseSkillMarkdown } from './skill-markdown.js';
 export { parseExternalSkill, scanExternalSkills, externalSkillAlias, classifyExternalSkills } from './external-skills.js';

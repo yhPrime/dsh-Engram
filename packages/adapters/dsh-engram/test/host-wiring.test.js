@@ -176,23 +176,22 @@ test('skill-manager marks provenance unknown without a sleep service and never s
   assert.equal(response.status, 500, 'detail provenance lookup errors are not swallowed as local or unknown');
 });
 
-test('skill-manager reads provenance written by a real sleep run through the sleep-runtime service', async (t) => {
+test('default sleep run creates no skill draft or provenance because skill admission is off (disabled report is recorded)', async (t) => {
   const root = fs.mkdtempSync(path.join(TMP, 'engram-skill-sleep-prov-'));
   const source = { async listCompleted() { return [{ id: 'batch-live', cursor: 'c1', completed: true }]; } };
   const extractor = { async extract() { return { items: [{ kind: 'skill', data: { name: 'Slept Skill', description: 'from sleep', body: '## Steps\nSLEEP_REAL_MARKER' } }], model: 'fixture-model' }; } };
   const rt = await createEngramRuntime({ dataRoot: root, sleepConfig: { source, extractor } });
   t.after(async () => { try { await rt.dispose(); } catch {} try { fs.rmSync(root, { recursive: true, force: true }); } catch {} });
   const run = await rt.services.sleepRuntime.run({ trigger: 'manual' });
-  assert.equal(run.status, 'succeeded'); assert.equal(run.items.created, 1);
+  assert.equal(run.status, 'succeeded'); assert.equal(run.items.created, 0);
+  assert.equal(run.items.failed, 0); assert.equal(run.admission.disabled, 1);
   const row = rt.services.sqliteStore.get("SELECT node_id FROM engram_sleep_items WHERE kind = 'skill' AND status = 'created'");
-  assert.ok(row && row.node_id);
-  const resource = createViewResource({ getRuntime: async () => rt });
-  let json = await (await resource(new Request('http://local' + ENGRAM_VIEW_PATH + '?name=skill-manager'))).json();
-  const item = json.view.data.items.find((entry) => entry.id === row.node_id); assert.ok(item); assert.equal(item.origin, 'sleep');
-  json = await (await resource(new Request('http://local' + ENGRAM_VIEW_PATH + '?name=skill-manager&nodeId=' + encodeURIComponent(row.node_id)))).json();
-  const detail = json.view.data.detail;
-  assert.equal(detail.provenance.origin, 'sleep'); assert.equal(detail.provenance.sourceId, 'session'); assert.equal(detail.provenance.batchId, 'batch-live'); assert.equal(detail.provenance.itemIndex, 0); assert.equal(detail.provenance.kind, 'skill'); assert.equal(detail.provenance.status, 'created'); assert.equal(typeof detail.provenance.dedupeKey, 'string'); assert.ok(detail.provenance.createdAt);
-  assert.match(detail.body, /SLEEP_REAL_MARKER/);
+  assert.equal(row, undefined, 'default skill.admission=false must not create a skill draft');
+  assert.equal(rt.services.skillPack.list().length, 0);
+  const item = rt.services.sqliteStore.get("SELECT status, node_id FROM engram_sleep_items WHERE kind = 'skill'");
+  assert.equal(item.status, 'admission:disabled'); assert.equal(item.node_id, null);
+  const report = rt.services.sqliteStore.get('SELECT decision, reasons_json FROM engram_sleep_admission_reports');
+  assert.equal(report.decision, 'disabled'); assert.deepEqual(JSON.parse(report.reasons_json), ['skill.admission-disabled']);
 });
 
 test('knowledge-tree nodeId route passes read-only detail while unsupported views still reject nodeId', async (t) => {

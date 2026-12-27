@@ -12,7 +12,11 @@ export class SleepRuntimeError extends Error {
 }
 
 export const SLEEP_TRIGGERS = Object.freeze(['manual', 'silence', 'session-end', 'scheduled', 'timer']);
-export const SLEEP_DEFAULTS = Object.freeze({ defaultLimit: 20, maxLimit: 100, leaseMs: 1800000 });
+export const SLEEP_DEFAULTS = Object.freeze({ defaultLimit: 20, maxLimit: 100, leaseMs: 1800000, admissionMaxPerRun: 1, admissionMaxPendingDrafts: 20 });
+const ADMISSION_POLICY_VERSION = 'skill-admission-v1';
+const ADMISSION_POLICIES = Object.freeze({ quality: 'skill-quality-v1', gate: 'skill-gate-v1', semantic: 'skill-semantic-v1', evidence: 'skill-execution-evidence-v1' });
+const ADMISSION_STAT_KEYS = Object.freeze({ admitted: 'admitted', rejected: 'rejected', 'needs-evidence': 'needsEvidence', duplicate: 'duplicate', 'gray-band': 'grayBand', 'semantic-unavailable': 'semanticUnavailable', disabled: 'disabled', parked: 'parked' });
+function emptyAdmissionStats() { return { admitted: 0, rejected: 0, needsEvidence: 0, duplicate: 0, grayBand: 0, semanticUnavailable: 0, disabled: 0, parked: 0 }; }
 export const SLEEP_SWITCHES = Object.freeze([
   Object.freeze({ id: 'sleep.runtime', title: 'Sleep runtime', owner: 'sleep-runtime', default: true, effect: Object.freeze({ frontend: 'controls.sleep.runtime', backend: 'sleep-runtime.enabled' }) }),
 ]);
@@ -50,18 +54,21 @@ function errorInfo(error) {
 }
 
 export class SleepRuntime {
-  #store; #governance; #switches; #memory; #experience; #skill; #index; #source; #extractor; #now; #leaseMs; #defaultLimit;
+  #store; #governance; #switches; #memory; #experience; #skill; #index; #source; #extractor; #now; #leaseMs; #defaultLimit; #admissionMaxPerRun; #admissionMaxPendingDrafts;
   #maxLimit = SLEEP_DEFAULTS.maxLimit;
 
-  constructor({ store, governance, switches, memoryPack, experiencePack, skillPack, indexEngine, source, extractor, now = Date.now, leaseMs = SLEEP_DEFAULTS.leaseMs, defaultLimit = SLEEP_DEFAULTS.defaultLimit }) {
+  constructor({ store, governance, switches, memoryPack, experiencePack, skillPack, indexEngine, source, extractor, now = Date.now, leaseMs = SLEEP_DEFAULTS.leaseMs, defaultLimit = SLEEP_DEFAULTS.defaultLimit, admissionMaxPerRun = SLEEP_DEFAULTS.admissionMaxPerRun, admissionMaxPendingDrafts = SLEEP_DEFAULTS.admissionMaxPendingDrafts }) {
     if (!store || typeof store.transaction !== 'function' || typeof store.exec !== 'function' || typeof store.get !== 'function' || typeof store.all !== 'function') throw new SleepRuntimeError('SLEEP_INVALID', 'SleepRuntime needs sqliteStore');
     if (!governance || typeof governance.startRun !== 'function' || typeof governance.finishRun !== 'function') throw new SleepRuntimeError('SLEEP_INVALID', 'SleepRuntime needs governance');
     if (!switches || typeof switches.isEnabled !== 'function') throw new SleepRuntimeError('SLEEP_INVALID', 'SleepRuntime needs featureSwitches');
-    if (!memoryPack || typeof memoryPack.capture !== 'function' || !experiencePack || typeof experiencePack.capture !== 'function' || !skillPack || typeof skillPack.draft !== 'function') throw new SleepRuntimeError('SLEEP_INVALID', 'SleepRuntime needs the three default domain packs');
+    if (!memoryPack || typeof memoryPack.capture !== 'function' || !experiencePack || typeof experiencePack.capture !== 'function' || !skillPack || typeof skillPack.admitCandidate !== 'function') throw new SleepRuntimeError('SLEEP_INVALID', 'SleepRuntime needs the three default domain packs');
     if (indexEngine !== undefined && indexEngine !== null && typeof indexEngine.rebuild !== 'function') throw new SleepRuntimeError('SLEEP_INVALID', 'indexEngine must expose rebuild');
     if (typeof now !== 'function') throw new SleepRuntimeError('SLEEP_INVALID', 'now must be a function');
     if (!Number.isSafeInteger(leaseMs) || leaseMs < 1) throw new SleepRuntimeError('SLEEP_INVALID', 'leaseMs must be a positive integer');
     if (!Number.isSafeInteger(defaultLimit) || defaultLimit < 1 || defaultLimit > SLEEP_DEFAULTS.maxLimit) throw new SleepRuntimeError('SLEEP_INVALID', 'defaultLimit must be 1..' + SLEEP_DEFAULTS.maxLimit);
+    if (!Number.isSafeInteger(admissionMaxPerRun) || admissionMaxPerRun < 1) throw new SleepRuntimeError('SLEEP_INVALID', 'admissionMaxPerRun must be a positive integer');
+    if (!Number.isSafeInteger(admissionMaxPendingDrafts) || admissionMaxPendingDrafts < 1) throw new SleepRuntimeError('SLEEP_INVALID', 'admissionMaxPendingDrafts must be a positive integer');
+    this.#admissionMaxPerRun = admissionMaxPerRun; this.#admissionMaxPendingDrafts = admissionMaxPendingDrafts;
     this.#store = store; this.#governance = governance; this.#switches = switches;
     this.#memory = memoryPack; this.#experience = experiencePack; this.#skill = skillPack; this.#index = indexEngine ?? null;
     this.#source = source ?? null; this.#extractor = extractor ?? null; this.#now = now; this.#leaseMs = leaseMs; this.#defaultLimit = defaultLimit;
@@ -74,6 +81,7 @@ export class SleepRuntime {
     this.#store.exec('CREATE TABLE IF NOT EXISTS engram_sleep_items (source_id TEXT NOT NULL, batch_id TEXT NOT NULL, item_index INTEGER NOT NULL, kind TEXT, status TEXT NOT NULL, node_id TEXT, dedupe_key TEXT, error_code TEXT, error_message TEXT, created_at TEXT NOT NULL, PRIMARY KEY (source_id, batch_id, item_index))');
     this.#store.exec('CREATE TABLE IF NOT EXISTS engram_sleep_dedupe (dedupe_key TEXT PRIMARY KEY, source_id TEXT NOT NULL, batch_id TEXT NOT NULL, item_index INTEGER NOT NULL, kind TEXT NOT NULL, node_id TEXT NOT NULL, created_at TEXT NOT NULL)');
     this.#store.exec('CREATE TABLE IF NOT EXISTS engram_sleep_locks (lock_name TEXT PRIMARY KEY, owner TEXT NOT NULL, acquired_at TEXT NOT NULL, expires_at TEXT NOT NULL)');
+    this.#store.exec('CREATE TABLE IF NOT EXISTS engram_sleep_admission_reports (source_id TEXT NOT NULL, batch_id TEXT NOT NULL, item_index INTEGER NOT NULL, decision TEXT NOT NULL, reasons_json TEXT NOT NULL, policy_version TEXT NOT NULL, policies_json TEXT NOT NULL, existing_id TEXT, created_at TEXT NOT NULL, PRIMARY KEY(source_id, batch_id, item_index))');
   }
 
   #requireEnabled() { if (!this.#switches.isEnabled('sleep.runtime')) throw new SleepRuntimeError('SLEEP_FEATURE_DISABLED', 'sleep.runtime is disabled'); }
@@ -126,7 +134,15 @@ export class SleepRuntime {
     this.#store.run('INSERT OR REPLACE INTO engram_sleep_items(source_id,batch_id,item_index,kind,status,node_id,dedupe_key,error_code,error_message,created_at) VALUES (?,?,?,?,?,?,?,?,?,?)', sourceId, batchId, itemIndex, kind ?? 'unknown', 'failed', null, dedupeKey ?? null, info.code, info.message, createdAt);
   }
 
-  #storeItem(sourceId, batchId, itemIndex, item) {
+  #recordAdmissionReport(sourceId, batchId, itemIndex, outcome, existingId, createdAt) {
+    const reasons = Array.isArray(outcome.reasons) ? outcome.reasons.map(String) : [];
+    const policies = outcome.policies && isPlainObject(outcome.policies) ? outcome.policies : ADMISSION_POLICIES;
+    const policyVersion = typeof outcome.policyVersion === 'string' && outcome.policyVersion.length > 0 ? outcome.policyVersion : ADMISSION_POLICY_VERSION;
+    this.#store.run('INSERT OR REPLACE INTO engram_sleep_admission_reports(source_id,batch_id,item_index,decision,reasons_json,policy_version,policies_json,existing_id,created_at) VALUES (?,?,?,?,?,?,?,?,?)', sourceId, batchId, itemIndex, outcome.decision, JSON.stringify(reasons), policyVersion, JSON.stringify(policies), existingId ?? null, createdAt);
+    return { reasons, policies, policyVersion };
+  }
+
+  #storeItem(sourceId, batchId, itemIndex, item, admissionState) {
     if (!isPlainObject(item)) throw new SleepRuntimeError('SLEEP_ITEM_FAILED', 'item must be an object');
     const c = { ...item };
     if (!KINDS.has(c.kind)) throw new SleepRuntimeError('SLEEP_ITEM_FAILED', 'unknown item kind: ' + String(c.kind));
@@ -140,25 +156,70 @@ export class SleepRuntime {
       this.#store.run('INSERT OR REPLACE INTO engram_sleep_items(source_id,batch_id,item_index,kind,status,node_id,dedupe_key,error_code,error_message,created_at) VALUES (?,?,?,?,?,?,?,?,?,?)', sourceId, batchId, itemIndex, c.kind, 'duplicate', seen.node_id, dedupeKey, null, null, nowIso(this.#now()));
       return { status: 'duplicate', nodeId: seen.node_id };
     }
+    const createdAt = nowIso(this.#now());
+    if (c.kind === 'skill') {
+      // M7.2b1: automatic skill candidates never call draft() directly. Rate/backpressure
+      // decisions are taken before admitCandidate; only an admitted outcome reaches dedupe.
+      let outcome;
+      let admissionEnabled = false;
+      try { admissionEnabled = this.#switches.isEnabled('skill.admission'); } catch { admissionEnabled = false; }
+      if (!admissionEnabled) {
+        outcome = { decision: 'disabled', reasons: ['skill.admission-disabled'], policyVersion: ADMISSION_POLICY_VERSION, policies: ADMISSION_POLICIES };
+      } else if (admissionState.admitted >= this.#admissionMaxPerRun) {
+        outcome = { decision: 'parked', reasons: ['per-run-cap'], policyVersion: ADMISSION_POLICY_VERSION, policies: ADMISSION_POLICIES };
+      } else {
+        const drafts = typeof this.#skill.list === 'function' ? this.#skill.list({ state: 'draft' }) : [];
+        if (!Array.isArray(drafts)) throw new SleepRuntimeError('SLEEP_ADMISSION_INVALID', 'skill list must return an array');
+        if (drafts.length >= this.#admissionMaxPendingDrafts) {
+          outcome = { decision: 'parked', reasons: ['backpressure'], policyVersion: ADMISSION_POLICY_VERSION, policies: ADMISSION_POLICIES };
+        } else {
+          const candidateData = { ...c.data };
+          const evidenceSourceIds = c.evidenceSourceIds !== undefined ? c.evidenceSourceIds : candidateData.evidenceSourceIds;
+          outcome = this.#skill.admitCandidate({ ...candidateData, evidenceSourceIds }, {
+            actor: 'sleep-runtime',
+            reason: 'sleep:' + sourceId + '/' + batchId + '#' + itemIndex,
+            provenance: { sourceId, batchId, itemIndex },
+          });
+          if (!outcome || typeof outcome !== 'object' || typeof outcome.decision !== 'string' || !Object.prototype.hasOwnProperty.call(ADMISSION_STAT_KEYS, outcome.decision)) {
+            throw new SleepRuntimeError('SLEEP_ADMISSION_INVALID', 'skill admission returned an invalid decision');
+          }
+        }
+      }
+      if (outcome.decision === 'admitted') {
+        if (!text(outcome.nodeId)) throw new SleepRuntimeError('SLEEP_ADMISSION_INVALID', 'admitted skill has no nodeId');
+        this.#store.run('INSERT INTO engram_sleep_dedupe(dedupe_key,source_id,batch_id,item_index,kind,node_id,created_at) VALUES (?,?,?,?,?,?,?)', dedupeKey, sourceId, batchId, itemIndex, c.kind, outcome.nodeId, createdAt);
+        this.#recordAdmissionReport(sourceId, batchId, itemIndex, outcome, null, createdAt);
+        this.#store.run('INSERT OR REPLACE INTO engram_sleep_items(source_id,batch_id,item_index,kind,status,node_id,dedupe_key,error_code,error_message,created_at) VALUES (?,?,?,?,?,?,?,?,?,?)', sourceId, batchId, itemIndex, c.kind, 'created', outcome.nodeId, dedupeKey, null, null, createdAt);
+        admissionState.admitted += 1;
+        return { status: 'created', nodeId: outcome.nodeId, admissionDecision: 'admitted' };
+      }
+      const report = this.#recordAdmissionReport(sourceId, batchId, itemIndex, outcome, outcome.existingId ?? null, createdAt);
+      const errorCode = 'SKILL_ADMISSION_' + outcome.decision.toUpperCase().replace(/[^A-Z0-9]+/g, '_');
+      const rawMessage = JSON.stringify({ reasons: report.reasons, policyVersion: report.policyVersion, policies: report.policies });
+      const errorMessage = rawMessage.length > 1200 ? rawMessage.slice(0, 1200) : rawMessage;
+      this.#store.run('INSERT OR REPLACE INTO engram_sleep_items(source_id,batch_id,item_index,kind,status,node_id,dedupe_key,error_code,error_message,created_at) VALUES (?,?,?,?,?,?,?,?,?,?)', sourceId, batchId, itemIndex, c.kind, 'admission:' + outcome.decision, null, dedupeKey, errorCode, errorMessage, createdAt);
+      return { status: 'admission', decision: outcome.decision };
+    }
     let node;
     if (c.kind === 'memory') node = this.#memory.capture(c.data);
-    else if (c.kind === 'experience') node = this.#experience.capture(c.data);
-    else node = this.#skill.draft({ ...c.data, actor: 'sleep-runtime', reason: 'sleep:' + sourceId + '/' + batchId + '#' + itemIndex });
-    this.#store.run('INSERT INTO engram_sleep_dedupe(dedupe_key,source_id,batch_id,item_index,kind,node_id,created_at) VALUES (?,?,?,?,?,?,?)', dedupeKey, sourceId, batchId, itemIndex, c.kind, node.id, nowIso(this.#now()));
-    this.#store.run('INSERT OR REPLACE INTO engram_sleep_items(source_id,batch_id,item_index,kind,status,node_id,dedupe_key,error_code,error_message,created_at) VALUES (?,?,?,?,?,?,?,?,?,?)', sourceId, batchId, itemIndex, c.kind, 'created', node.id, dedupeKey, null, null, nowIso(this.#now()));
+    else node = this.#experience.capture(c.data);
+    this.#store.run('INSERT INTO engram_sleep_dedupe(dedupe_key,source_id,batch_id,item_index,kind,node_id,created_at) VALUES (?,?,?,?,?,?,?)', dedupeKey, sourceId, batchId, itemIndex, c.kind, node.id, createdAt);
+    this.#store.run('INSERT OR REPLACE INTO engram_sleep_items(source_id,batch_id,item_index,kind,status,node_id,dedupe_key,error_code,error_message,created_at) VALUES (?,?,?,?,?,?,?,?,?,?)', sourceId, batchId, itemIndex, c.kind, 'created', node.id, dedupeKey, null, null, createdAt);
     return { status: 'created', nodeId: node.id };
   }
 
-  #processBatch(sourceId, batch, items) {
-    const counts = { total: items.length, created: 0, duplicates: 0, failed: 0 }; const now = nowIso(this.#now());
+  #processBatch(sourceId, batch, items, admissionState) {
+    const counts = { total: items.length, created: 0, duplicates: 0, failed: 0, admission: emptyAdmissionStats() }; const now = nowIso(this.#now());
     this.#store.transaction(() => {
       for (let i = 0; i < items.length; i += 1) {
         const raw = items[i];
         try {
           this.#store.transaction(() => {
             const item = isPlainObject(raw) ? { ...raw } : raw;
-            const outcome = this.#storeItem(sourceId, batch.id, i, item);
-            if (outcome.status === 'created') counts.created += 1; else counts.duplicates += 1;
+            const outcome = this.#storeItem(sourceId, batch.id, i, item, admissionState);
+            if (outcome.status === 'created') { counts.created += 1; if (outcome.admissionDecision) { const key = ADMISSION_STAT_KEYS[outcome.admissionDecision]; if (key) counts.admission[key] += 1; } }
+            else if (outcome.status === 'duplicate') counts.duplicates += 1;
+            else if (outcome.status === 'admission') { const key = ADMISSION_STAT_KEYS[outcome.decision]; if (key) counts.admission[key] += 1; }
           });
         } catch (error) {
           counts.failed += 1;
@@ -174,7 +235,7 @@ export class SleepRuntime {
   }
 
   #emptyStats() {
-    return { batches: [], items: { total: 0, created: 0, duplicates: 0, failed: 0 }, models: [], usage: {}, index: null };
+    return { batches: [], items: { total: 0, created: 0, duplicates: 0, failed: 0 }, admission: emptyAdmissionStats(), models: [], usage: {}, index: null };
   }
   #addModels(stats, model) { if (typeof model === 'string' && model.length > 0 && !stats.models.includes(model)) stats.models.push(model); }
 
@@ -196,6 +257,7 @@ export class SleepRuntime {
     let cursorBefore = null;
     let cursor = null;
     const stats = this.#emptyStats();
+    const admissionState = { admitted: 0 };
     stats.trigger = c.trigger; stats.sourceId = sourceId;
     let started = false;
     try {
@@ -228,15 +290,16 @@ export class SleepRuntime {
         try { usage = normalizeUsage(ex.usage); } catch (error) { throw new SleepRuntimeError('SLEEP_EXTRACTOR_INVALID', error.message); }
         this.#addModels(stats, ex.model); addUsage(stats.usage, usage);
         this.#renewLock(runId);
-        const counts = this.#processBatch(sourceId, batch, items);
+        const counts = this.#processBatch(sourceId, batch, items, admissionState);
         cursor = batch.cursor;
-        stats.batches.push({ batchId: batch.id, cursor: batch.cursor, items: counts, model: typeof ex.model === 'string' ? ex.model : null });
+        stats.batches.push({ batchId: batch.id, cursor: batch.cursor, items: counts, admission: counts.admission, model: typeof ex.model === 'string' ? ex.model : null });
         stats.items.total += counts.total; stats.items.created += counts.created; stats.items.duplicates += counts.duplicates; stats.items.failed += counts.failed;
+        for (const key of Object.keys(stats.admission)) stats.admission[key] += counts.admission[key];
         processed += 1;
       }
       if (this.#index) { try { stats.index = this.#index.rebuild(); } catch (error) { stats.index = { error: error && error.message ? String(error.message) : String(error) }; } }
       this.#governance.finishRun({ id: runId, status: 'succeeded', cursorAfter: { sourceId, cursor }, stats });
-      return Object.freeze({ runId, status: 'succeeded', trigger: c.trigger, sourceId, cursorBefore, cursorAfter: cursor, batches: stats.batches, items: stats.items, models: stats.models, usage: stats.usage, index: stats.index });
+      return Object.freeze({ runId, status: 'succeeded', trigger: c.trigger, sourceId, cursorBefore, cursorAfter: cursor, batches: stats.batches, items: stats.items, admission: stats.admission, models: stats.models, usage: stats.usage, index: stats.index });
     } catch (error) {
       if (started) { try { this.#governance.finishRun({ id: runId, status: 'failed', cursorAfter: { sourceId, cursor }, stats, error: error && error.message ? error.message : String(error) }); } catch {} }
       if (error instanceof SleepRuntimeError) { if (error.details === undefined) error.details = { runId }; throw error; }

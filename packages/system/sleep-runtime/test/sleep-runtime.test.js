@@ -53,15 +53,19 @@ function makeExtractor(handler) { const state = { calls: [], handler }; state.ex
 function result(items, extra = {}) { return { items, model: 'fake-local-model', usage: { inputTokens: 10, outputTokens: 5, totalTokens: 15, cost: 0.01 }, ...extra }; }
 const MEM = { kind: 'memory', data: { text: 'sleep memory alpha about handles', title: 'Sleep Memory', theme: 'sleep' } };
 const EXP = { kind: 'experience', data: { text: 'sleep experience beta about tests', title: 'Sleep Experience', conditions: ['windows'] } };
-const SKILL = { kind: 'skill', data: { name: 'Sleep Skill', description: 'Skill draft from sleep', body: '## Steps\nSleep body should remain a draft.\n', tags: ['sleep'] } };
+const SKILL = { kind: 'skill', data: { name: 'Sleep Skill', description: 'Skill checklist from sleep for reviewing extracted candidates', whenToUse: 'Use when reviewing a sleep-extracted skill candidate before human approval.', body: 'Use when reviewing a sleep-extracted skill candidate before human approval.\n\n1. Read the candidate checklist and confirm every prerequisite is listed.\n2. Run the verification steps and compare actual output with the expected result.\n3. Record the evidence and send the draft to a human reviewer.\n\n## 验证\n检查输出与预期一致并保留核对记录；出现差异时停止发布并通知负责人。', tags: ['sleep'] } };
+const SLEEP_EVIDENCE_RECORD = { schema: 'engram.skill-execution-evidence.v1', kind: 'execution', outcome: 'succeeded', recordedBy: 'host-tool-observer', occurredAt: '2026-12-27T01:02:03.000Z', sourceRef: 'tool-call:sleep-fixture-1', independenceKey: 'session-sleep/tool-fixture-1', exitCode: 0, sandboxed: true, excerpt: 'Fixture observed output matched.' };
+function addSleepEvidenceSource(b, id) { b.governance.addSource({ id, kind: 'skill.execution', metadata: { ...SLEEP_EVIDENCE_RECORD, independenceKey: 'session-sleep/' + id }, uri: 'tool-call:' + id, occurredAt: SLEEP_EVIDENCE_RECORD.occurredAt }); return id; }
 
 test('only completed batches after the cursor are extracted; candidates/skills stay non-active and audit records model/usage', async (t) => {
   const s = makeSource([batch('b1', 'c1', [], true), batch('b2', 'c2', [], false)]);
-  const e = makeExtractor(() => result([MEM, EXP, SKILL]));
+  const e = makeExtractor(() => result([MEM, EXP, { ...SKILL, evidenceSourceIds: ['sleep-success-source'] }]));
   const b = await boot(t, { source: s.source, extractor: e.extractor });
+  b.switches.setEnabled('skill.admission', true); addSleepEvidenceSource(b, 'sleep-success-source');
   const out = await b.sleep.run({ trigger: 'manual' });
   assert.equal(out.status, 'succeeded'); assert.equal(out.cursorBefore, null); assert.equal(out.cursorAfter, 'c1');
   assert.equal(out.batches.length, 1); assert.equal(out.items.created, 3); assert.equal(out.items.failed, 0); assert.equal(out.items.duplicates, 0);
+  assert.equal(out.admission.admitted, 1); assert.equal(out.admission.disabled, 0); assert.equal(b.store.get('SELECT decision FROM engram_sleep_admission_reports').decision, 'admitted');
   assert.equal(s.calls.length, 1); assert.equal(s.calls[0].after, null); assert.equal(s.calls[0].limit, 20);
   assert.equal(e.calls.length, 1); assert.equal(e.calls[0].batch.id, 'b1');
   assert.equal((await b.graph.listNodes({ typeId: 'memory.fact' }))[0].state, 'candidate');
@@ -114,8 +118,9 @@ test('dedupe key skips duplicate candidates across distinct batches', async (t) 
 test('one bad item is isolated with a failed ledger row while siblings and cursor succeed', async (t) => {
   const s = makeSource([batch('b1', 'c1', [], true)]);
   const bad = { kind: 'experience', data: {} };
-  const e = makeExtractor(() => result([MEM, bad, SKILL]));
+  const e = makeExtractor(() => result([MEM, bad, { ...SKILL, evidenceSourceIds: ['sleep-isolated-source'] }]));
   const b = await boot(t, { source: s.source, extractor: e.extractor });
+  b.switches.setEnabled('skill.admission', true); addSleepEvidenceSource(b, 'sleep-isolated-source');
   const out = await b.sleep.run({ trigger: 'manual' });
   assert.equal(out.status, 'succeeded'); assert.equal(out.items.created, 2); assert.equal(out.items.failed, 1);
   assert.equal(out.cursorAfter, 'c1'); assert.equal(b.sleep.getCursor(), 'c1');
@@ -235,8 +240,9 @@ test('cursor-read failure releases the lock; item and source getter failures sta
   const s2 = makeSource([batch('b1', 'c1', [], true)]);
   const badItem = {};
   Object.defineProperty(badItem, 'kind', { enumerable: true, get() { throw new Error('item getter exploded'); } });
-  const e2 = makeExtractor(() => result([MEM, badItem, SKILL]));
+  const e2 = makeExtractor(() => result([MEM, badItem, { ...SKILL, evidenceSourceIds: ['sleep-getter-source'] }]));
   const b2 = await boot(t, { source: s2.source, extractor: e2.extractor });
+  b2.switches.setEnabled('skill.admission', true); addSleepEvidenceSource(b2, 'sleep-getter-source');
   const out = await b2.sleep.run({ trigger: 'manual' });
   assert.equal(out.status, 'succeeded'); assert.equal(out.items.created, 2); assert.equal(out.items.failed, 1);
   assert.equal((await b2.graph.listNodes({ typeId: 'memory.fact' })).length, 1);

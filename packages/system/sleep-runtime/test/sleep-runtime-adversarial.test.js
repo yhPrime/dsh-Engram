@@ -83,9 +83,12 @@ function mem(text, extra = {}) { return { kind: 'memory', data: { text, title: '
 function exp(text, extra = {}) {
   return { kind: 'experience', data: { text, title: 'Sleep experience ' + text, conditions: ['windows'], ...extra } };
 }
-function skill(name = 'Sleep Skill') {
-  return { kind: 'skill', data: { name, description: 'Skill draft from sleep', body: '## Steps\nSleep body should remain a draft.\n', tags: ['sleep'] } };
+const ADV_SKILL_BODY = ['Use when reviewing a sleep-extracted skill candidate before human approval.', '1. Read the candidate checklist and confirm every prerequisite is listed.', '2. Run the verification steps and compare actual output with the expected result.', '3. Record the evidence and send the draft to a human reviewer.', '## 验证', '检查每一步输出与预期一致并保留核对记录；发现差异时停止发布并通知负责人。'].join('\n');
+function skill(name = 'Sleep Skill', evidenceSourceIds = undefined) {
+  return { kind: 'skill', data: { name, description: 'Skill checklist from sleep for reviewing extracted candidates', whenToUse: 'Use when reviewing a sleep-extracted skill candidate before human approval.', body: ADV_SKILL_BODY, tags: ['sleep'] }, ...(evidenceSourceIds === undefined ? {} : { evidenceSourceIds }) };
 }
+const ADV_EVIDENCE = { schema: 'engram.skill-execution-evidence.v1', kind: 'execution', outcome: 'succeeded', recordedBy: 'host-tool-observer', occurredAt: '2026-12-27T01:02:03.000Z', sourceRef: 'tool-call:adv-sleep-1', independenceKey: 'session-adv-sleep/tool-1', exitCode: 0, sandboxed: true, excerpt: 'Observed fixture output matched.' };
+function addAdvEvidenceSource(b, id) { b.governance.addSource({ id, kind: 'skill.execution', metadata: { ...ADV_EVIDENCE, independenceKey: 'session-adv-sleep/' + id }, uri: 'tool-call:' + id, occurredAt: ADV_EVIDENCE.occurredAt }); return id; }
 function result(items, extra = {}) { return { items, ...extra }; }
 
 function makeSource(list, options = {}) {
@@ -472,7 +475,7 @@ test('missing or malformed source/extractor show in status and fail run explicit
     triggers: SLEEP_TRIGGERS, lock: { held: false },
   });
   assert.ok(Object.isFrozen(SLEEP_DEFAULTS));
-  assert.deepEqual({ ...SLEEP_DEFAULTS }, { defaultLimit: 20, maxLimit: 100, leaseMs: 1800000 });
+  assert.deepEqual({ ...SLEEP_DEFAULTS }, { defaultLimit: 20, maxLimit: 100, leaseMs: 1800000, admissionMaxPerRun: 1, admissionMaxPendingDrafts: 20 });
   assert.deepEqual({ ...SLEEP_SWITCHES[0] }, {
     id: 'sleep.runtime', title: 'Sleep runtime', owner: 'sleep-runtime', default: true,
     effect: { frontend: 'controls.sleep.runtime', backend: 'sleep-runtime.enabled' },
@@ -523,6 +526,10 @@ test('missing or malformed source/extractor show in status and fail run explicit
     ['leaseMs float', { leaseMs: 1.5 }], ['leaseMs string', { leaseMs: '100' }],
     ['defaultLimit 0', { defaultLimit: 0 }], ['defaultLimit above max', { defaultLimit: 101 }],
     ['defaultLimit float', { defaultLimit: 1.5 }], ['defaultLimit string', { defaultLimit: '20' }],
+    ['admissionMaxPerRun 0', { admissionMaxPerRun: 0 }], ['admissionMaxPerRun negative', { admissionMaxPerRun: -1 }],
+    ['admissionMaxPerRun float', { admissionMaxPerRun: 1.5 }], ['admissionMaxPerRun string', { admissionMaxPerRun: '1' }],
+    ['admissionMaxPendingDrafts 0', { admissionMaxPendingDrafts: 0 }], ['admissionMaxPendingDrafts negative', { admissionMaxPendingDrafts: -1 }],
+    ['admissionMaxPendingDrafts float', { admissionMaxPendingDrafts: 2.5 }], ['admissionMaxPendingDrafts string', { admissionMaxPendingDrafts: '20' }],
   ];
   for (const [label, override] of badOptions) {
     assert.throws(() => new SleepRuntime({ ...baseDeps, ...override }), sErr('SLEEP_INVALID'), label);
@@ -532,6 +539,7 @@ test('missing or malformed source/extractor show in status and fail run explicit
     enabled: true, sourceConfigured: false, extractorConfigured: false, leaseMs: 1800000, defaultLimit: 20,
     triggers: SLEEP_TRIGGERS, lock: { held: false },
   });
+  assert.doesNotThrow(() => new SleepRuntime({ ...baseDeps, admissionMaxPerRun: 3, admissionMaxPendingDrafts: 7 }));
   const configured = new SleepRuntime({ ...baseDeps, indexEngine: null, leaseMs: 500, defaultLimit: 3 });
   assert.equal(configured.status().leaseMs, 500);
   assert.equal(configured.status().defaultLimit, 3);
@@ -646,8 +654,9 @@ test('per-item failures are isolated with failed ledger rows while siblings, cur
   assert.equal(out.status, 'succeeded');
   assert.equal(out.items.total, items.length);
   assert.equal(out.items.created, 2);
-  assert.equal(out.items.failed, badItems.length);
+  assert.equal(out.items.failed, badItems.length - 1);
   assert.equal(out.items.duplicates, 0);
+  assert.equal(out.admission.admitted, 0); assert.equal(out.admission.disabled, 1);
   assert.equal(out.cursorAfter, 'c1');
   assert.equal(b.sleep.getCursor(), 'c1');
   const nodes = await b.graph.listNodes({});
@@ -656,14 +665,22 @@ test('per-item failures are isolated with failed ledger rows while siblings, cur
   assert.equal(rows.length, items.length);
   assert.equal(rows[0].status, 'created');
   assert.equal(rows[rows.length - 1].status, 'created');
-  for (let i = 1; i < rows.length - 1; i += 1) {
+  for (let i = 1; i < rows.length - 2; i += 1) {
     assert.equal(rows[i].status, 'failed', 'item ' + i);
     assert.equal(rows[i].node_id, null, 'item ' + i);
     assert.ok(typeof rows[i].error_code === 'string' && rows[i].error_code.length > 0, 'item ' + i + ' error_code');
     assert.ok(typeof rows[i].error_message === 'string' && rows[i].error_message.length > 0, 'item ' + i + ' error_message');
   }
+  // M7.2b1: the structurally invalid skill item no longer hits draft(); admission is off by default, so it is a disabled report, not a failed item.
+  const admissionRow = rows[rows.length - 2];
+  assert.equal(admissionRow.kind, 'skill'); assert.equal(admissionRow.status, 'admission:disabled'); assert.equal(admissionRow.node_id, null);
+  assert.equal(admissionRow.error_code, 'SKILL_ADMISSION_DISABLED');
+  const admissionMessage = JSON.parse(admissionRow.error_message);
+  assert.deepEqual(admissionMessage.reasons, ['skill.admission-disabled']); assert.equal(admissionMessage.policyVersion, 'skill-admission-v1'); assert.equal(admissionMessage.policies.evidence, 'skill-execution-evidence-v1');
+  const report = b.store.all('SELECT decision, reasons_json, policy_version, policies_json, existing_id FROM engram_sleep_admission_reports');
+  assert.equal(report.length, 1); assert.equal(report[0].decision, 'disabled'); assert.deepEqual(JSON.parse(report[0].reasons_json), ['skill.admission-disabled']); assert.equal(report[0].policy_version, 'skill-admission-v1'); assert.equal(report[0].existing_id, null);
   const batchRow = b.store.get('SELECT items_total, items_created, items_duplicate, items_failed FROM engram_sleep_batches WHERE batch_id = ?', 'b1');
-  assert.deepEqual({ ...batchRow }, { items_total: items.length, items_created: 2, items_duplicate: 0, items_failed: badItems.length });
+  assert.deepEqual({ ...batchRow }, { items_total: items.length, items_created: 2, items_duplicate: 0, items_failed: badItems.length - 1 });
   assert.equal(b.store.all('SELECT * FROM engram_sleep_dedupe').length, 2);
   assert.equal(b.store.all('SELECT * FROM engram_sleep_locks').length, 0);
   const next = await b.sleep.run({ trigger: 'manual' });
@@ -671,15 +688,22 @@ test('per-item failures are isolated with failed ledger rows while siblings, cur
   assert.equal(next.batches.length, 0, 'the failed batch is not retried');
 });
 
-test('runtime only calls memoryPack.capture / experiencePack.capture / skillPack.draft; created nodes are candidate or draft and never active/verified', async (t) => {
+test('runtime only calls memoryPack.capture / experiencePack.capture / skillPack.admitCandidate; only an admitted skill becomes a draft and never active', async (t) => {
   const b = await boot(t, { source: makeSource([batch('b1', 'c1')]).source, extractor: makeExtractor(() => result([])).extractor });
+  b.switches.setEnabled('skill.admission', true);
+  const sourceId = addAdvEvidenceSource(b, 'adv-surface-source');
   const calls = [];
   const wrappedMemory = { capture(data) { calls.push(['memory.capture', data]); return b.memory.capture(data); } };
   const wrappedExperience = { capture(data) { calls.push(['experience.capture', data]); return b.experience.capture(data); } };
-  const wrappedSkill = { draft(data) { calls.push(['skill.draft', data]); return b.skill.draft(data); } };
+  const wrappedSkill = {
+    list(options) { calls.push(['skill.list', options]); return b.skill.list(options); },
+    admitCandidate(data, context) { calls.push(['skill.admitCandidate', data, context]); return b.skill.admitCandidate(data, context); },
+    draft() { calls.push(['skill.draft']); throw new Error('skillPack.draft must not be called by sleep runtime'); },
+    activate() { calls.push(['skill.activate']); throw new Error('skillPack.activate must not be called by sleep runtime'); },
+  };
   const memoryItem = mem('surface-memory');
   const experienceItem = exp('surface-experience');
-  const skillItem = skill('Surface Skill'); skillItem.data.actor = 'extractor-supplied-actor'; skillItem.data.reason = 'extractor-supplied-reason';
+  const skillItem = skill('Surface Skill', [sourceId]);
   const source = makeSource([batch('b1', 'c1')]);
   const extractor = makeExtractor(() => result([memoryItem, experienceItem, skillItem]));
   const rt = new SleepRuntime({
@@ -688,11 +712,14 @@ test('runtime only calls memoryPack.capture / experiencePack.capture / skillPack
     source: source.source, extractor: extractor.extractor,
   });
   const out = await rt.run({ trigger: 'manual' });
-  assert.equal(out.items.created, 3);
-  assert.deepEqual(calls.map((c) => c[0]), ['memory.capture', 'experience.capture', 'skill.draft']);
+  assert.equal(out.items.created, 3); assert.equal(out.admission.admitted, 1);
+  assert.deepEqual(calls.map((c) => c[0]), ['memory.capture', 'experience.capture', 'skill.list', 'skill.admitCandidate']);
   assert.deepEqual(calls[0][1], memoryItem.data);
   assert.deepEqual(calls[1][1], experienceItem.data);
-  assert.deepEqual(calls[2][1], { ...skillItem.data, actor: 'sleep-runtime', reason: 'sleep:session/b1#2' }, 'extractor-supplied actor/reason are overridden by sleep-runtime attribution');
+  assert.deepEqual(calls[3][1], { ...skillItem.data, evidenceSourceIds: [sourceId] }, 'only content fields and source ids reach admission');
+  assert.equal(calls[3][2].actor, 'sleep-runtime'); assert.equal(calls[3][2].reason, 'sleep:session/b1#2');
+  assert.deepEqual(calls[3][2].provenance, { sourceId: 'session', batchId: 'b1', itemIndex: 2 });
+  assert.equal(calls.some((c) => c[0] === 'skill.draft' || c[0] === 'skill.activate'), false, 'draft and activate are never called');
   const nodes = await b.graph.listNodes({});
   assert.equal(nodes.length, 3);
   const byType = new Map(nodes.map((n) => [n.typeId, n.state]));
@@ -700,6 +727,7 @@ test('runtime only calls memoryPack.capture / experiencePack.capture / skillPack
   assert.equal(byType.get('experience.lesson'), 'candidate');
   assert.equal(byType.get('skill.entry'), 'draft');
   for (const node of nodes) assert.ok(['candidate', 'draft'].includes(node.state), 'unexpected state ' + node.state);
+  assert.equal(b.governance.listEvidence({ nodeId: nodes.find((n) => n.typeId === 'skill.entry').id }).length, 1);
 });
 
 test('a per-item failure after partial writes is rolled back alone by its savepoint: no node or dedupe row leaks, siblings and cursor commit', async (t) => {
@@ -989,12 +1017,14 @@ test('[REGRESSION] governance audit records trigger/sourceId plus per-batch and 
     const id = req.batch.id;
     if (id === 'b1') return { items: [mem('audit-one'), mem('audit-one')], model: 'model-a', usage: usageByBatch.b1 };
     if (id === 'b2') return { items: [exp('audit-two')], model: 'model-b', usage: usageByBatch.b2 };
-    return { items: [skill('Audit Skill')], model: 'model-a', usage: usageByBatch.b3 };
+    return { items: [skill('Audit Skill', ['adv-audit-source'])], model: 'model-a', usage: usageByBatch.b3 };
   });
   const b = await boot(t, { source: s.source, extractor: e.extractor });
+  b.switches.setEnabled('skill.admission', true); addAdvEvidenceSource(b, 'adv-audit-source');
   const out = await b.sleep.run({ trigger: 'silence', sourceId: 'sess-audit' });
   assert.equal(out.status, 'succeeded');
-  assert.deepEqual(Object.keys(out).sort(), ['batches', 'cursorAfter', 'cursorBefore', 'index', 'items', 'models', 'runId', 'sourceId', 'status', 'trigger', 'usage'].sort());
+  assert.deepEqual(Object.keys(out).sort(), ['batches', 'cursorAfter', 'cursorBefore', 'index', 'items', 'admission', 'models', 'runId', 'sourceId', 'status', 'trigger', 'usage'].sort());
+  assert.equal(out.admission.admitted, 1); assert.equal(out.admission.disabled, 0); assert.deepEqual(out.admission, { admitted: 1, rejected: 0, needsEvidence: 0, duplicate: 0, grayBand: 0, semanticUnavailable: 0, disabled: 0, parked: 0 });
   assert.equal(out.trigger, 'silence');
   assert.equal(out.sourceId, 'sess-audit');
   assert.equal(out.cursorBefore, null);
@@ -1015,10 +1045,16 @@ test('[REGRESSION] governance audit records trigger/sourceId plus per-batch and 
   assert.deepEqual(stats.batches, out.batches);
   assert.deepEqual(stats.items, { total: 4, created: 3, duplicates: 1, failed: 0 });
   assert.deepEqual(stats.items, out.items);
-  assert.deepEqual(stats.batches.map((x) => ({ batchId: x.batchId, cursor: x.cursor, model: x.model, items: x.items })), [
+  assert.deepEqual(stats.admission, out.admission);
+  assert.deepEqual(stats.batches.map((x) => ({ batchId: x.batchId, cursor: x.cursor, model: x.model, items: { total: x.items.total, created: x.items.created, duplicates: x.items.duplicates, failed: x.items.failed } })), [
     { batchId: 'b1', cursor: 'c1', model: 'model-a', items: { total: 2, created: 1, duplicates: 1, failed: 0 } },
     { batchId: 'b2', cursor: 'c2', model: 'model-b', items: { total: 1, created: 1, duplicates: 0, failed: 0 } },
     { batchId: 'b3', cursor: 'c3', model: 'model-a', items: { total: 1, created: 1, duplicates: 0, failed: 0 } },
+  ]);
+  assert.deepEqual(stats.batches.map((x) => x.admission), [
+    { admitted: 0, rejected: 0, needsEvidence: 0, duplicate: 0, grayBand: 0, semanticUnavailable: 0, disabled: 0, parked: 0 },
+    { admitted: 0, rejected: 0, needsEvidence: 0, duplicate: 0, grayBand: 0, semanticUnavailable: 0, disabled: 0, parked: 0 },
+    { admitted: 1, rejected: 0, needsEvidence: 0, duplicate: 0, grayBand: 0, semanticUnavailable: 0, disabled: 0, parked: 0 },
   ]);
   assert.equal(stats.usage.inputTokens, 17);
   assert.equal(stats.usage.outputTokens, 7);

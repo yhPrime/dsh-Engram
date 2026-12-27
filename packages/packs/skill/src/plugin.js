@@ -14,11 +14,14 @@ export function registerSkillDefinition(schemaRegistry, switches) {
 export const skillPackPlugin = {
   name: 'skill-pack',
   inject: ['writeGate', 'schemaRegistry', 'featureSwitches', 'gamGraph', 'governance', 'sqliteStore', 'contentFs'],
+  // Optional and late-bound: without embeddingLocal, admitCandidate fails closed as semantic-unavailable.
+  optional: ['embeddingLocal'],
   apply(ctx) {
     registerSkillDefinition(ctx.schemaRegistry, ctx.featureSwitches);
     ctx.provide(SKILL_PACK_SERVICE, new SkillPack({
       gate: ctx.writeGate, schemaRegistry: ctx.schemaRegistry, graph: ctx.gamGraph, governance: ctx.governance,
       switches: ctx.featureSwitches, store: ctx.sqliteStore, contentFs: ctx.contentFs,
+      embeddingLocal: () => (typeof ctx.get === 'function' ? ctx.get('embeddingLocal') : ctx.embeddingLocal),
     }));
   },
 };
