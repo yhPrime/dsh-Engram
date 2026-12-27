@@ -1,4 +1,4 @@
-// plan: K7a ui-shell adversarial tests. Read-only against src. Covers the 13 UI switches and
+// plan: K7a ui-shell adversarial tests. Read-only against src. Covers the 15 UI switches and
 // their dependency cascade, bootstrap/listContributions shapes and freezing, getView gating
 // before every viewApi call (master + each workbench + labels flag), read-once options/definition
 // snapshots, registerContribution validation/duplicates/custom views/unknown switches,
@@ -39,6 +39,7 @@ const EXPECTED_WORKBENCHES = [
 ];
 const EXPECTED_SWITCH_DEFS = [
   ['ui.shell', true, undefined],
+  ['ui.nav.mode', true, ['ui.shell']],
   ['ui.home', true, ['ui.shell']],
   ['ui.star-map', true, ['ui.shell']],
   ['ui.knowledge-tree', true, ['ui.shell']],
@@ -84,9 +85,9 @@ function spyOnViewApi(t, views) {
   return calls;
 }
 
-test('[REGRESSION] 13 UI switches: exact ids/titles/owners/defaults/dependencies/effects, hub registration, cascade and idempotent re-registration', async (t) => {
+test('[REGRESSION] 15 UI switches: exact ids/titles/owners/defaults/dependencies/effects, hub registration, cascade and idempotent re-registration', async (t) => {
   const { switches } = await boot(t);
-  assert.equal(UI_SWITCHES.length, 14);
+  assert.equal(UI_SWITCHES.length, 15);
   assert.equal(UI_WORKBENCHES.length, 7);
   assert.deepEqual(UI_SWITCHES.map((entry) => entry.id), EXPECTED_SWITCH_DEFS.map(([id]) => id));
   for (let index = 0; index < EXPECTED_SWITCH_DEFS.length; index += 1) {
@@ -113,7 +114,7 @@ test('[REGRESSION] 13 UI switches: exact ids/titles/owners/defaults/dependencies
   assert.ok(Object.isFrozen(UI_SWITCHES));
   assert.ok(Object.isFrozen(UI_WORKBENCHES));
   for (const entry of UI_WORKBENCHES) assert.ok(Object.isFrozen(entry));
-  assert.equal(new Set(UI_SWITCHES.map((entry) => entry.id)).size, 14);
+  assert.equal(new Set(UI_SWITCHES.map((entry) => entry.id)).size, 15);
 
   for (const [id, expectedDefault] of EXPECTED_SWITCH_DEFS) assert.equal(switches.isEnabled(id), expectedDefault, 'default effective ' + id);
   for (const id of ['ui.star-map.labels']) assert.equal(switches.isEnabled(id), false, 'labels default off');
@@ -160,7 +161,7 @@ test('[REGRESSION] 13 UI switches: exact ids/titles/owners/defaults/dependencies
   // re-registering the identical definitions is idempotent
   assert.doesNotThrow(() => registerUiDefinition(switches));
   assert.doesNotThrow(() => registerUiDefinition(switches));
-  assert.equal(switches.snapshot().filter((entry) => entry.owner === 'ui-shell').length, 14);
+  assert.equal(switches.snapshot().filter((entry) => entry.owner === 'ui-shell').length, 15);
 
   // UI_WORKBENCHES consistency with contracts and switches
   assert.equal(new Set(UI_WORKBENCHES.map((entry) => entry.id)).size, 7);
@@ -201,8 +202,8 @@ test('bootstrap/listContributions: complete switch manifest (other domains inclu
 
   const snapshot = switches.snapshot();
   assert.deepEqual(bootstrap.switchManifest, snapshot, 'switchManifest is the full hub snapshot');
-  assert.ok(bootstrap.switchManifest.length >= 14);
-  assert.equal(bootstrap.switchManifest.filter((entry) => entry.owner === 'ui-shell').length, 14);
+  assert.ok(bootstrap.switchManifest.length >= 15);
+  assert.equal(bootstrap.switchManifest.filter((entry) => entry.owner === 'ui-shell').length, 15);
   assert.ok(bootstrap.switchManifest.some((entry) => entry.id === 'memory.pack' && entry.owner === 'memory-pack'), 'other domains stay visible');
   const labels = bootstrap.switchManifest.find((entry) => entry.id === 'ui.star-map.labels');
   assert.equal(labels.default, false);

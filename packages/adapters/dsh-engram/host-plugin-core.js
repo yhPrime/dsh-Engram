@@ -198,6 +198,17 @@ export function createViewResource({ getRuntime, external = {} }) {
           viewOut = { ...view, starSwitches: switches };
         }
       }
+      // m8-P4: every view (enabled or disabled) carries the read-only UI switch list so the client can gate
+      // navigation without an extra request. Hub missing or failing is tolerated: the field is simply omitted.
+      if (viewOut && typeof viewOut === 'object') {
+        try {
+          const uiHub = rt.services.featureSwitches;
+          if (uiHub && typeof uiHub.snapshot === 'function') {
+            const uiSwitches = uiHub.snapshot().filter((entry) => entry && typeof entry.id === 'string' && entry.id.startsWith('ui.')).map((entry) => ({ id: entry.id, enabled: entry.enabled === true }));
+            viewOut = { ...viewOut, uiSwitches };
+          }
+        } catch { /* optional UI switch manifest never fails the view */ }
+      }
       return json(200, { ok: true, view: viewOut });
     } catch (error) {
       return json(500, { ok: false, error: 'ENGRAM_VIEW_FAILED' });

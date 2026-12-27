@@ -6,9 +6,10 @@ UI shell foundation for Engram v5. It owns the UI feature-switch manifest and th
 
 Plugin: `uiShellPlugin` → `uiShell`; injects `viewApi, featureSwitches`; local contract `engram.ui.shell`, 4 methods: `bootstrap, getView, listContributions, registerContribution`. `UiShellError` codes: `UI_INVALID`, `UI_UNKNOWN_VIEW`, `UI_CONTRIBUTION_CONFLICT`.
 
-## Switch manifest (14)
+## Switch manifest (15)
 
 - master `ui.shell` (default true)
+- navigation (`ui.nav.mode`, title 导航形态与位置, group `界面与星图/导航`, default true, dependsOn `ui.shell`): gates the dual-form navigation shell (top bar / side rail, position top|left|right, expand/collapse). Position and expanded state are client-side shell preferences under the localStorage key `engram:ui.nav`, not hub switches; the switch is enforced only by the client adapter.
 - workbenches (each dependsOn `ui.shell`): `ui.home`, `ui.star-map`, `ui.knowledge-tree`, `ui.inbox`, `ui.skill-manager`, `ui.runtime-trace`, `ui.controls`
 - star-map front-end flags (each dependsOn `ui.star-map`): `ui.star-map.labels` (default **false**), `ui.star-map.layers`, `ui.star-map.relations`, `ui.star-map.motion`, `ui.star-map.breathing`, `ui.star-map.stardust` (others default true)
 

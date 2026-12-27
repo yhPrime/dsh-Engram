@@ -49,6 +49,8 @@ dsh plugin --profile desktop add <dsh-engram 包目录或打包产物>
 
 Engram 使用 DSH 原生主题令牌，支持浅色／深色与中英文。星图默认是深空星海视图，可切换上下分层；每类知识显示自己的标签与可辨认字形（记忆、经验、技能、规则）。工作台是只读视图，写动作统一经受鉴权的命令接口进入领域包，不直接操作数据库。
 
+- **导航双形态与位置**：顶部横栏与左侧/右侧窄栏是同一组七个页签的两种形态；位置（顶部/左侧/右侧）由「导航位置」分段控件切换，窄栏另有展开/收起钮。整段导航形态由开关 `ui.nav.mode`（界面与星图/导航，默认开）门控：关闭时只显示顶部横栏基线，不读写偏好。位置与展开是客户端外壳偏好，存于宿主 localStorage 键 `engram:ui.nav`（`{v:1,position:'top'|'left'|'right',expanded:boolean}`，默认 `{top,false}`），不是 hub 开关；读写失败或值非法时回退顶部横栏并显示状态提示，坏值不会被静默覆盖。每个视图响应附带只读 `uiSwitches`（`ui.*` 的 `{id,enabled}` 清单）供客户端门控，不新增请求。左上角固定预留 36×36 星图槽位（当前为空占位，不属于页签序列）。
+
 ![Engram 分层视图](../../../docs/operations/assets/v5-ui-rework/star-sea-layers-dark.png)
 
 ## 运行时结构

@@ -19,6 +19,7 @@ function switchEntry(id, title, dependsOn, extra = {}) {
 }
 export const UI_SWITCHES = Object.freeze([
   switchEntry('ui.shell', '界面外壳', [], { group: '界面与星图/界面外壳' }),
+  switchEntry('ui.nav.mode', '导航形态与位置', ['ui.shell'], { group: '界面与星图/导航' }),
   switchEntry('ui.home', '概览', ['ui.shell'], { group: '界面与星图/工作台' }),
   switchEntry('ui.star-map', '星图', ['ui.shell'], { group: '界面与星图/工作台' }),
   switchEntry('ui.knowledge-tree', '知识树', ['ui.shell'], { group: '界面与星图/工作台' }),

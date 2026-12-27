@@ -25,9 +25,9 @@ const ALL_SWITCHES = [
 ];
 const NON_ASCII = /[^\x00-\x7f]/;
 
-test('all 58 registered switches have Chinese titles and 1-3 level Chinese group paths', () => {
-  assert.equal(ALL_SWITCHES.length, 58);
-  assert.equal(new Set(ALL_SWITCHES.map((sw) => sw.id)).size, 58, 'switch ids are unique');
+test('all 59 registered switches have Chinese titles and 1-3 level Chinese group paths', () => {
+  assert.equal(ALL_SWITCHES.length, 59);
+  assert.equal(new Set(ALL_SWITCHES.map((sw) => sw.id)).size, 59, 'switch ids are unique');
   for (const sw of ALL_SWITCHES) {
     assert.equal(typeof sw.title, 'string', sw.id + ' title type');
     assert.ok(NON_ASCII.test(sw.title), sw.id + ' title must be Chinese/non-ASCII: ' + sw.title);
@@ -43,7 +43,7 @@ test('all 58 registered switches have Chinese titles and 1-3 level Chinese group
   }
   const byTop = {};
   for (const sw of ALL_SWITCHES) { const top = sw.group.split('/')[0]; byTop[top] = (byTop[top] ?? 0) + 1; }
-  assert.deepEqual(byTop, { 知识处理: 35, 采集: 5, 检索与披露: 3, 运行支撑: 1, 界面与星图: 14 });
+  assert.deepEqual(byTop, { 知识处理: 35, 采集: 5, 检索与披露: 3, 运行支撑: 1, 界面与星图: 15 });
   assert.deepEqual(ALL_SWITCHES.filter((sw) => sw.group.split('/').length === 3).map((sw) => sw.id).sort(),
     ['capture.tool-call', 'capture.tool-result', 'skill.external.fork', 'skill.external.overlay']);
 });
@@ -53,7 +53,7 @@ test('hub snapshot preserves the exact Chinese title and group of every register
   const hub = new FeatureSwitchHub({ store, manifest: new FeatureSwitchManifest() });
   for (const sw of ALL_SWITCHES) hub.register(sw);
   const snapshot = hub.snapshot();
-  assert.equal(snapshot.length, 58);
+  assert.equal(snapshot.length, 59);
   for (const item of snapshot) {
     const source = ALL_SWITCHES.find((sw) => sw.id === item.id); assert.ok(source, item.id);
     assert.equal(item.title, source.title, item.id + ' title is not translated or rewritten by the hub');

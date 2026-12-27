@@ -32,6 +32,7 @@ function fakeCtx(initial = 'en') {
   return { ctx, regs, locale, effects, dicts };
 }
 function walk(node) { if (Array.isArray(node)) return node.flatMap(walk); if (!node || typeof node !== 'object') return []; return [node, ...walk(node.children ?? [])]; }
+function text(node) { if (node === null || node === undefined || node === false || node === true) return ''; if (typeof node === 'string' || typeof node === 'number') return String(node); if (Array.isArray(node)) return node.map(text).join(''); if (typeof node === 'object') return text(node.children ?? []); return ''; }
 
 test('client factory registers sidebar entry and same-id main panel through slots', () => {
   const react = { createElement(type, props, ...children) { return { type, props: props ?? {}, children }; }, useState(v) { return [v, () => {}]; } };
@@ -44,7 +45,7 @@ test('client factory registers sidebar entry and same-id main panel through slot
   assert.deepEqual(icon.children.map((child) => child.type), ['path', 'path', 'circle'], 'sidebar uses the legacy Engram spiral mark instead of a text E');
   assert.equal(icon.children[0].props.d, 'M8 2.6A5.4 5.4 0 1 1 3.07 10.7'); assert.equal(icon.children[1].props.d, 'M8 5.2A2.8 2.8 0 1 1 5.44 9.4');
   assert.equal(icon.children[2].props.fill, 'currentColor');
-  const page = byOwner.main.component(); const tree = walk(page); const tabs = tree.filter((n) => n.props && n.props.role === 'tab'); assert.equal(tabs.length, 7); assert.deepEqual(tabs.map((t) => t.children.join('')), ['Overview','Star map','Knowledge map','Inbox','Skills','Runtime trace','Controls']); assert.ok(tree.some((n) => n.props && n.props.role === 'tabpanel'));
+  const page = byOwner.main.component(); const tree = walk(page); const tabs = tree.filter((n) => n.props && n.props.role === 'tab'); assert.equal(tabs.length, 7); assert.deepEqual(tabs.map((t) => text(t)), ['Overview','Star map','Knowledge map','Inbox','Skills','Runtime trace','Controls']); assert.ok(tree.some((n) => n.props && n.props.role === 'tabpanel'));
 });
 
 
@@ -220,7 +221,7 @@ test('client registers bilingual copy through the Client locale service, updates
   assert.ok(Object.values(table.zh).every((value) => typeof value === 'string' && value.length > 0));
   assert.strictEqual(locale.bind('engram'), locale.bind('engram'));
   const byOwner = Object.fromEntries(regs.map((r) => [r.owner, r.value])); const page = byOwner.main.component;
-  const labels = (tree) => tree.filter((n) => n.props && n.props.role === 'tab').map((t) => t.children.join(''));
+  const labels = (tree) => tree.filter((n) => n.props && n.props.role === 'tab').map((t) => text(t));
   let tree = walk(page());
   assert.deepEqual(labels(tree), ['Overview', 'Star map', 'Knowledge map', 'Inbox', 'Skills', 'Runtime trace', 'Controls']);
   assert.equal(tree.find((n) => n.type === 'p').children.join(''), 'Host-connected workbench shell.');
@@ -403,7 +404,7 @@ test('inbox landing stays lazy; ported star map mounts on demand with legacy orb
   let rafCalls = 0; const frames = []; let clock = Date.now() + 1000; const raf = { requestAnimationFrame(fn) { rafCalls += 1; frames.push(fn); return rafCalls; }, cancelAnimationFrame() {} };
   const harness = uiHarness('inbox', { enabled: true, view: 'inbox', data: { total: 0, items: [], experience: { total: 0, items: [], sources: [] } } }, raf);
   const home = harness.renderPage(); assert.equal(home.some((n) => n.type && n.type.name === 'StarMapPanel'), false); assert.equal(home.some((n) => n.type === 'canvas'), false); assert.equal(rafCalls, 0, 'no animation frame is scheduled by the landing workbench');
-  const tab = home.find((n) => n.props && n.props.role === 'tab' && n.children.join('') === 'Star map'); assert.ok(tab); tab.props.onClick();
+  const tab = home.find((n) => n.props && n.props.role === 'tab' && text(n) === 'Star map'); assert.ok(tab); tab.props.onClick();
   assert.equal(harness.states[0], 'star-map'); harness.states[1] = { status: 'ready', view: starView(), error: null };
   const tree = harness.renderPage(); const host = tree.find((n) => n.type && n.type.name === 'StarMapPanel'); assert.ok(host);
   const richHost = { ...host, props: { ...host.props, switchMap: { ...host.props.switchMap, 'ui.star-map.stardust': true, 'ui.star-map.relations': true, 'ui.star-map.motion': true, 'ui.star-map.breathing': true } } };
@@ -753,7 +754,7 @@ test('skill studio reviewer is explicit session state shared with the inbox', as
   const label = t.find((n) => n.type === 'label' && walk(n).some((c) => c.props && c.props['data-engram-reviewer'] !== undefined)); assert.ok(label); assert.match(JSON.stringify(label), /kept for this session/);
   t.find((n) => n.props && n.props['data-engram-skill-row'] === 'manual-1').props.onClick(); t = await settleStudio(harness, host2);
   assert.equal(t.find((n) => n.props && n.props['data-engram-reviewer'] !== undefined).props.value, 'alice', 'session reviewer persists across items by design');
-  const outer = harness.renderPage(); const inboxTab = outer.find((n) => n.props && n.props.role === 'tab' && n.children.join('') === 'Inbox'); assert.ok(inboxTab); inboxTab.props.onClick();
+  const outer = harness.renderPage(); const inboxTab = outer.find((n) => n.props && n.props.role === 'tab' && text(n) === 'Inbox'); assert.ok(inboxTab); inboxTab.props.onClick();
   assert.equal(harness.states[0], 'inbox'); assert.equal(harness.states[5], null, 'manual tab switches clear the inbox focus target');
   harness.states.length = 7; // React unmounts the studio and its local hooks when the tab changes
   harness.states[1] = { status: 'ready', view: { enabled: true, view: 'inbox', data: { generatedAt: '2026-12-24T04:00:00.000Z', total: 1, items: [{ id: 'm-1', typeId: 'memory.fact', state: 'candidate', revision: 1, title: 'Candidate', theme: 'ops', excerpt: 'Review me', updatedAt: '2026-12-23T00:00:00.000Z', actions: ['promote'] }], experience: { total: 0, items: [], sources: [] } } }, error: null };
@@ -847,10 +848,10 @@ test('controls marks dependency-blocked switches, toggles the requested value, a
 test('skill dirty guard holds top tab switches and header refresh; busy disables both entry paths', async () => {
   const {harness,host,tree}=await openSkillStudio();
   tree.find(n=>n.props&&n.props['data-engram-skill-action']==='revise').props.onClick(); let t=harness.renderChild(host); const body=t.find(n=>n.props&&n.props['data-engram-skill-editor-field']==='body'); assert.ok(body); body.props.onChange({target:{value:'## Dirty edit'}}); t=harness.renderChild(host);
-  let root=harness.renderPage(); let controlsTab=root.find(n=>n.props&&n.props.role==='tab'&&n.children.join('')==='Controls'); assert.ok(controlsTab); controlsTab.props.onClick();
+  let root=harness.renderPage(); let controlsTab=root.find(n=>n.props&&n.props.role==='tab'&&text(n)==='Controls'); assert.ok(controlsTab); controlsTab.props.onClick();
   assert.equal(harness.states[0],'skill-manager','dirty skill editor blocks top-tab switch'); assert.equal(harness.states[6].kind,'tab'); assert.equal(harness.states[6].id,'controls');
   root=harness.renderPage(); assert.ok(root.some(n=>n.props&&n.props['data-engram-nav-guard']==='tab'));
-  const guardTabs=root.filter(n=>n.props&&n.props.role==='tab'); const activeGuardTab=guardTabs.find(n=>n.children.join('')==='Skills'); assert.ok(activeGuardTab); assert.equal(activeGuardTab.props['aria-selected'],'true'); assert.equal(activeGuardTab.props.disabled,false,'the current tab stays legible during the guard'); assert.equal(guardTabs.filter(n=>n!==activeGuardTab).length,6); assert.ok(guardTabs.filter(n=>n!==activeGuardTab).every(n=>n.props.disabled===true));
+  const guardTabs=root.filter(n=>n.props&&n.props.role==='tab'); const activeGuardTab=guardTabs.find(n=>text(n)==='Skills'); assert.ok(activeGuardTab); assert.equal(activeGuardTab.props['aria-selected'],'true'); assert.equal(activeGuardTab.props.disabled,false,'the current tab stays legible during the guard'); assert.equal(guardTabs.filter(n=>n!==activeGuardTab).length,6); assert.ok(guardTabs.filter(n=>n!==activeGuardTab).every(n=>n.props.disabled===true));
   const guardDiscard=root.find(n=>n.props&&n.props['data-engram-nav-discard-yes']!==undefined); assert.ok(guardDiscard); assert.equal(guardDiscard.props.className.split(' ').includes('ew-btn-primary'),false); assert.ok(guardDiscard.props.className.split(' ').includes('ew-btn-danger'));
   const guardKeep=root.find(n=>n.props&&n.props['data-engram-nav-discard-no']!==undefined); assert.ok(guardKeep); assert.equal(guardKeep.props.autoFocus,true,'the safe cancel action receives initial focus'); assert.ok(guardKeep.props.className.split(' ').includes('ew-btn-primary')); guardKeep.props.onClick();
   assert.equal(harness.states[6],null); assert.equal(harness.states[0],'skill-manager');
@@ -860,7 +861,7 @@ test('skill dirty guard holds top tab switches and header refresh; busy disables
   assert.equal(harness.states[6],null); assert.equal(harness.states[4],refreshKeyBefore+1,'confirmed refresh proceeds'); t=harness.renderChild(host); assert.equal(t.some(n=>n.props&&n.props['data-engram-skill-editor']!==undefined),false,'confirmed refresh drops the discarded editor');
   const view={enabled:true,view:'controls',data:{generatedAt:'x',enabled:1,disabled:0,switches:[{id:'memory.pack',title:'Memory pack',owner:'memory-pack',default:true,enabled:true,override:null,dependsOn:[],effect:{frontend:'controls.memory.pack',backend:'memory-pack.enabled'}}]}};
   const busy=uiHarness('controls',view); let busyRoot=busy.renderPage(); busy.states[2]={status:'running',message:'working'}; busyRoot=busy.renderPage();
-  const tabs=busyRoot.filter(n=>n.props&&n.props.role==='tab'); assert.equal(tabs.length,7); assert.ok(tabs.every(n=>n.props.disabled===true)); tabs.find(n=>n.children.join('')==='Inbox').props.onClick(); assert.equal(busy.states[0],'controls','busy blocks top-tab switch even via stale click handler');
+  const tabs=busyRoot.filter(n=>n.props&&n.props.role==='tab'); assert.equal(tabs.length,7); assert.ok(tabs.every(n=>n.props.disabled===true)); tabs.find(n=>text(n)==='Inbox').props.onClick(); assert.equal(busy.states[0],'controls','busy blocks top-tab switch even via stale click handler');
   const refresh=busyRoot.find(n=>n.props&&n.props['data-engram-refresh']!==undefined); assert.equal(refresh.props.disabled,true); refresh.props.onClick(); assert.equal(busy.states[4],0);
 });
 
@@ -1074,7 +1075,7 @@ test("a ready workbench marked refreshing blocks top navigation, refresh retry a
   const harness = uiHarness("controls", view, { fetch }); let root = harness.renderPage(); root.find((n) => hasTestAttr(n, "data-engram-refresh")).props.onClick(); assert.equal(harness.states[4], 1);
   harness.states[1] = { ...harness.states[1], refreshing: true, refreshError: null }; root = harness.renderPage(); assert.equal(harness.states[1].refreshing, true); assert.ok(root.some((n) => hasTestAttr(n, "data-engram-refreshing")));
   assert.equal(root.find((n) => hasTestAttr(n, "data-engram-client")).props["aria-busy"], "true");
-  const tabs = root.filter((n) => n.props && n.props.role === "tab"); assert.equal(tabs.length, 7); assert.ok(tabs.every((n) => n.props.disabled === true)); const inboxTab = tabs.find((n) => n.children.join("") === "Inbox"); inboxTab.props.onClick(); assert.equal(harness.states[0], "controls", "tabs are locked while the current view refreshes");
+  const tabs = root.filter((n) => n.props && n.props.role === "tab"); assert.equal(tabs.length, 7); assert.ok(tabs.every((n) => n.props.disabled === true)); const inboxTab = tabs.find((n) => text(n) === "Inbox"); inboxTab.props.onClick(); assert.equal(harness.states[0], "controls", "tabs are locked while the current view refreshes");
   const refresh = root.find((n) => hasTestAttr(n, "data-engram-refresh")); assert.equal(refresh.props.disabled, true); refresh.props.onClick(); assert.equal(harness.states[4], 1, "refresh cannot stack another load while refreshing");
   const host = root.find((n) => n.type && n.type.name === "ControlsPanel"); let tree = harness.renderChild(host); const sw = tree.find((n) => n.props && n.props["data-engram-command"] === "controls.setEnabled:memory.pack"); assert.ok(sw); assert.equal(sw.props.disabled, true); await sw.props.onClick(); await new Promise((r) => setTimeout(r, 0)); assert.equal(posts, 0, "a stale child click cannot post while refreshing"); assert.equal(harness.states[2].status, "idle");
   harness.states[1] = { ...harness.states[1], refreshing: false }; root = harness.renderPage(); const readyHost = root.find((n) => n.type && n.type.name === "ControlsPanel"); tree = harness.renderChild(readyHost); assert.equal(tree.find((n) => n.props && n.props["data-engram-command"] === "controls.setEnabled:memory.pack").props.disabled, false);

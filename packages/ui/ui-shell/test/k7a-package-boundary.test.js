@@ -65,7 +65,7 @@ const ITEMS = [
       'UI_INVALID', 'UI_UNKNOWN_VIEW', 'UI_CONTRIBUTION_CONFLICT',
       'ui.shell', 'ui.home', 'ui.star-map', 'ui.knowledge-tree', 'ui.inbox', 'ui.skill-manager', 'ui.runtime-trace', 'ui.controls',
       'ui.star-map.labels', 'default **false**', 'dependsOn', 'Client Adapter', 'No DB access here',
-      'kebab-case', 'No persistence', 'Switch manifest (14)', 'DOM/canvas',
+      'kebab-case', 'No persistence', 'Switch manifest (15)', 'DOM/canvas',
     ],
   },
 ];
@@ -297,7 +297,7 @@ test('public K7a export surfaces resolve by package name, match by-path imports,
   assert.equal(uiError.message, 'msg');
   assert.deepEqual(uiError.details, { a: 1 });
   assert.equal(new uiShell.UiShellError('UI_UNKNOWN_VIEW').details, undefined);
-  assert.equal(uiShell.UI_SWITCHES.length, 14);
+  assert.equal(uiShell.UI_SWITCHES.length, 15);
   assert.equal(uiShell.UI_WORKBENCHES.length, 7);
   assert.ok(Object.isFrozen(uiShell.UI_SWITCHES) && Object.isFrozen(uiShell.UI_WORKBENCHES));
   for (const entry of [...uiShell.UI_SWITCHES, ...uiShell.UI_WORKBENCHES]) assert.ok(Object.isFrozen(entry));
