@@ -49,7 +49,7 @@ test('engram-graph-organize is an MIT new-package workspace member with local-on
   assert.deepEqual([...pkg.files].sort(), ['LICENSE', 'README.md', 'src']);
   for (const entry of pkg.files) assert.ok(fs.existsSync(path.join(PKG_ROOT, entry)), 'files entry exists: ' + entry);
   const srcFiles = walk(path.join(PKG_ROOT, 'src')).map((file) => toPosix(path.relative(path.join(PKG_ROOT, 'src'), file))).sort();
-  assert.deepEqual(srcFiles, ['errors.js', 'graph-organize.js', 'index.js', 'plugin.js', 'policy.js']);
+  assert.deepEqual(srcFiles, ['errors.js', 'graph-organize.js', 'index.js', 'legacy-adopt.js', 'plugin.js', 'policy.js']);
   const testFiles = walk(path.join(PKG_ROOT, 'test')).map((file) => path.basename(file)).sort();
   for (const required of ['graph-organize.test.js', 'k-m2b1-package-boundary.test.js']) assert.ok(testFiles.includes(required), required + ' exists');
   assert.ok(fs.existsSync(path.join(PKG_ROOT, 'README.md')));
@@ -67,7 +67,7 @@ test('engram-graph-organize is an MIT new-package workspace member with local-on
     'GRAPH_ORGANIZE_THRESHOLD_INVALID', 'GRAPH_ORGANIZE_TYPE_UNAVAILABLE',
     'engram_graph_organize_items', 'engram_graph_organize_audit',
     '零副作用', 'Workspace linkage, including the root `package-lock.json`', 'graph-organize.organize-due', 'no startup replay',
-    'optional background-jobs',
+    'optional background-jobs', 'graph-organize.legacy-adopt', 'graph-organize.legacy-retire-source',
   ]) assert.ok(readme.includes(phrase), 'README must document: ' + phrase);
 });
 
@@ -80,7 +80,7 @@ test('src imports only Node built-ins and package-local modules; no kernel, cont
     assert.equal(/sleep-runtime|sleepRuntime|engram-contracts|engram-kernel|engram-memory-pack|engram-experience-pack|engram-skill-pack|engram-auto-production|engram-index-engine/.test(source), false, path.basename(file) + ' must not reference frozen/out-of-scope packages');
   }
   assert.deepEqual([...new Set(specifiers.map((item) => item.specifier))].sort(), [
-    './errors.js', './graph-organize.js', './plugin.js', './policy.js', 'node:crypto',
+    './errors.js', './graph-organize.js', './legacy-adopt.js', './plugin.js', './policy.js', 'node:crypto',
   ].sort());
   for (const { file, specifier } of specifiers) {
     if (specifier.startsWith('node:')) { assert.equal(specifier, 'node:crypto', file + ' -> ' + specifier); continue; }
@@ -99,14 +99,22 @@ test('src imports only Node built-ins and package-local modules; no kernel, cont
   assert.equal(module.DEFAULT_POLICY_VERSION, 'graph-organize-v0');
   assert.deepEqual(module.GRAPH_ORGANIZE_DEFAULTS, { defaultLimit: 20, maxLimit: 100, policyVersion: 'graph-organize-v0' });
   assert.deepEqual(module.GRAPH_ORGANIZE_DECISIONS, ['active', 'dormant', 'reject', 'draft']);
-  assert.deepEqual(module.GRAPH_ORGANIZE_SWITCHES.map((entry) => entry.id), ['graph.organize', 'graph-organize.organize-due']);
+  assert.deepEqual(module.GRAPH_ORGANIZE_SWITCHES.map((entry) => entry.id), [
+    'graph.organize', 'graph-organize.organize-due', 'graph-organize.legacy-adopt', 'graph-organize.legacy-retire-source',
+  ]);
   assert.equal(module.GRAPH_ORGANIZE_SWITCHES[0].owner, 'graph-organize');
   assert.equal(module.GRAPH_ORGANIZE_SWITCHES[0].default, true);
   assert.equal(module.GRAPH_ORGANIZE_SWITCHES[1].owner, 'graph-organize');
   assert.equal(module.GRAPH_ORGANIZE_SWITCHES[1].default, true);
+  assert.equal(module.GRAPH_ORGANIZE_SWITCHES[2].owner, 'graph-organize');
+  assert.equal(module.GRAPH_ORGANIZE_SWITCHES[2].default, false);
+  assert.equal(module.GRAPH_ORGANIZE_SWITCHES[3].owner, 'graph-organize');
+  assert.equal(module.GRAPH_ORGANIZE_SWITCHES[3].default, false);
   assert.equal(Object.isFrozen(module.GRAPH_ORGANIZE_SWITCHES), true);
   assert.equal(Object.isFrozen(module.GRAPH_ORGANIZE_SWITCHES[0]), true);
   assert.equal(Object.isFrozen(module.GRAPH_ORGANIZE_SWITCHES[1]), true);
+  assert.equal(Object.isFrozen(module.GRAPH_ORGANIZE_SWITCHES[2]), true);
+  assert.equal(Object.isFrozen(module.GRAPH_ORGANIZE_SWITCHES[3]), true);
   assert.deepEqual(Object.getOwnPropertyNames(module.GraphOrganizer.prototype), ['constructor']);
   assert.equal(typeof module.registerGraphOrganizeDefinition, 'function');
 });

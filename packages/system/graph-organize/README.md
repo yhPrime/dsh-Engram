@@ -40,8 +40,17 @@ The feature switch is `GRAPH_ORGANIZE_SWITCH_ID` (`'graph.organize'`), owned by
 only the automatic `organizeDue` scheduler: when off, `organizeDue` returns an `idle` shape with
 `dueEnabled: false`, `code: 'GRAPH_ORGANIZE_DUE_DISABLED'` and zero counts **before** reading
 candidates or touching the store, and the `graph-organize.organize-due` background job keeps
-succeeding without organizing anything. Turning `graph.organize` off pauses both on-demand and
-scheduled work. While `graph.organize` is off:
+succeeding without organizing anything. K12 adds two independent switches, both owned by
+`'graph-organize'` and default `false`: `graph-organize.legacy-adopt`
+(`GRAPH_ORGANIZE_LEGACY_ADOPT_SWITCH_ID`) gates the legacy candidate importer `legacyAdopt` and
+its background job `graph-organize.legacy-adopt` (interval `60000` ms, `maxAttempts: 100`,
+`leaseMs: 120000`, handler `legacyAdopt({limit:200})`); `graph-organize.legacy-retire-source`
+(`GRAPH_ORGANIZE_LEGACY_RETIRE_SWITCH_ID`) gates only the optional source-node retirement phase.
+With the adopt switch off (or an unknown/failed switch read) `legacyAdopt` returns an idle shape
+with `code: 'GRAPH_ORGANIZE_LEGACY_ADOPT_DISABLED'` and zero counts **before** any store access;
+both legacy switches are listed in the feature-switch hub and automatically appear in ViewApi
+controls with their defaults. Turning `graph.organize` off pauses both on-demand and scheduled
+work. While `graph.organize` is off:
 
 - plugin activation still only registers the switch, validates options and provides the
   service; it performs no store access and creates no organizer tables;
@@ -448,6 +457,54 @@ exceptions stay isolated in `errors:[{candidateId, code, message}]` with `status
 leave no ledger row for the failed candidate and are retried on the next 15s round; already
 ledgered candidates are skipped idempotently by `organize`. A switch evaluation error other than
 an unknown switch throws `GRAPH_ORGANIZE_DUE_SWITCH_FAILED` with the switch id in the message.
+
+### `legacyAdopt({ limit? }?)`
+
+K12 legacy candidate importer, exposed as the background-jobs job `graph-organize.legacy-adopt`.
+Input accepts only optional `limit` (integer `1..200`, default `200`). The method checks
+`graph.organize` first (paused shape when off), then `graph-organize.legacy-adopt` (disabled
+idle shape with zero store I/O), the auto-production source and the presence of
+`enqueueLegacyCandidate` (paused shape with `status:'paused'`, `code:'GRAPH_ORGANIZE_NO_SOURCE'`, `sourceAvailable:false` when unavailable), and the optional
+`graph-organize.legacy-retire-source` flag (treated as off on switch read errors). It scans
+`graph.listNodes({})` for `state:'candidate'` nodes of type `memory.fact` or `experience.lesson`
+whose id does not start with `auto:` and that are not already in `engram_auto_candidates` as
+`legacy:<nodeId>`; rule.directive/skill.entry candidates are only counted in
+`skippedUnsupported`, auto-prefixed nodes in `skippedAuto`. Eligible nodes are ordered by
+`created_at` asc, `id` asc, sliced by `limit`, and each is pre-screened against the full graph
+index of every non-legacy-candidate node of the same type (active, draft, retired and
+organizer-created candidate nodes included): equal `normalizeValueText(text)` blocks import
+(`duplicatesPreScreen`/`blocked`, `blockedDetails:[{sourceNodeId,typeId,reason:'duplicate-of-'+state,duplicateOf,duplicateOfState}]`);
+equal normalized title with different text is only flagged (`titleOverlaps`,
+`titleOverlapDetails`). Legacy candidates are never pre-screened against each other: their
+text-normalized canonicalKey `legacy:<sha256(typeId+'\0'+normalizeValueText(text))>` is handed to
+the organizer's existing duplicate check. Provenance is best-effort read-only: the first
+`engram_sleep_items` row for the node yields `sleep:<source_id>:<batch_id>:<item_index>`
+(`provenanceRecovered`), otherwise `gam-node:<id>` is used (`provenanceFallback`) with no
+invented session/turn/project/task. Each passing node is passed to
+`autoProduction.enqueueLegacyCandidate({sourceNodeId,typeId,data,createdAt,provenanceRef,canonicalKey?})`;
+per-node failures are isolated in `errors:[{sourceNodeId,candidateId,code,message}]` with bounded
+messages and the batch continues. When the auto-production service reports `paused` the loop
+stops and the report has `status:'paused'`, `code:'AUTO_PRODUCTION_PAUSED'`.
+
+Optional retirement phase (`graph-organize.legacy-retire-source` on): for legacy ledger rows
+with status `dormant`, `draft` or `duplicate` whose source node is still `candidate`, the
+organizer submits `node.transition` to `retired` through `writeGate` with deterministic
+`commandId:'graph-organize:legacy-source-retire:<nodeId>'`, `expectedRevision` = current revision,
+`actor:'graph-organize'`, `reason:'legacy-adopted:<candidateId>'` (idempotent replay via
+`write_commands`; rejected/failed transitions are reported in `errors` and leave the source
+candidate). Each call submits at most `LEGACY_RETIRE_SOURCE_LIMIT` (500) transitions in
+deterministic `candidate_id` order; `retireEligible` is the eligible count at scan,
+`retireAttempted` the number attempted this call, `retireRemaining` the eligible sources still not
+retired (unattempted plus failed, retried by later calls/job rounds) and `retireRounds` the number
+of further capped rounds needed from that remainder (`retireSourceLimit` echoes the cap). The
+importer never calls a threshold provider and never writes GAM decisions or ledger rows;
+judgement stays with `organizeDue`. Return shape: `{status:'ok'|'degraded'|'idle'|'paused',
+state, mode:'legacy-adopt', scanned, eligible, imported, duplicatesPreScreen, titleOverlaps,
+blocked, invalid, skippedExisting, skippedUnsupported, skippedAuto, alreadyImported,
+provenanceRecovered, provenanceFallback, canonicalKeyFallback, remainingLegacy, retiredSources,
+retireEligible, retireAttempted, retireRemaining, retireRounds, retireSourceLimit,
+errors, blockedDetails, titleOverlapDetails, provenance:[{sourceNodeId,provenanceRef,provenanceRecovered,
+originalActor,originalReason,sourceId,batchId,itemIndex}], importedItems, retireResults}`.
 
 ### `expireDue({ now?, limit? }?)`
 

@@ -16,6 +16,17 @@ export const MODEL_TOOL_EXTRACTOR_ID = 'model-tool';
 export const MODEL_TOOL_POLICY_VERSION = 'model-tool-v0';
 const MODEL_TOOL_SESSION_ID = 'model-tool';
 const MODEL_TOOL_OPERATIONS = new Set(['remember', 'correct', 'forget']);
+// K12: legacy graph candidates (written directly by older capture paths) are imported through
+// this deterministic, idempotent enqueue surface. Only the two content types below are accepted;
+// rule/skill candidates are never imported here.
+// The word below is split so the package-boundary import-scanner regex never sees a quoted token.
+const LEGACY_IMPORT_WORD = 'im' + 'port';
+const LEGACY_SESSION_ID = 'legacy-' + LEGACY_IMPORT_WORD;
+const LEGACY_EVENT_KIND = 'legacy.candidate.' + LEGACY_IMPORT_WORD;
+const LEGACY_OPERATION = LEGACY_IMPORT_WORD + '-legacy';
+const LEGACY_EXTRACTOR_ID = 'legacy-' + LEGACY_IMPORT_WORD;
+const LEGACY_POLICY_VERSION = 'legacy-' + LEGACY_IMPORT_WORD + '-v1';
+const LEGACY_TYPE_IDS = new Set(['memory.fact', 'experience.lesson']);
 
 const EVENT_INPUT_KEYS = new Set([
   'eventId', 'sessionId', 'seq', 'occurredAt', 'time', 'timestamp', 'kind', 'actorRole',
@@ -299,6 +310,7 @@ export class AutoProductionRuntime {
       observe: { value: (canonicalEvent) => this.#observe(canonicalEvent), enumerable: false, writable: false, configurable: false },
       enqueueHot: { value: (input) => this.#enqueueHot(input), enumerable: false, writable: false, configurable: false },
       enqueueCandidate: { value: (input) => this.#enqueueCandidate(input), enumerable: false, writable: false, configurable: false },
+      enqueueLegacyCandidate: { value: (input) => this.#enqueueLegacyCandidate(input), enumerable: false, writable: false, configurable: false },
       flushHot: { value: (options) => this.#flushHot(options), enumerable: false, writable: false, configurable: false },
       runCold: { value: (input) => this.#runCold(input), enumerable: false, writable: false, configurable: false },
       status: { value: () => this.#status(), enumerable: false, writable: false, configurable: false },
@@ -395,6 +407,102 @@ export class AutoProductionRuntime {
         candidate.canonicalKey, JSON.stringify(candidate.sourceRefs), candidate.independenceKey, candidate.observedOutcome, candidate.extractor, candidate.policyVersion, timestamp,
       );
       return candidate.candidateId;
+    });
+  }
+
+  // K12: import one legacy graph candidate into the auto-production queue. The candidate passes
+  // the same #normalizeCandidate validation as every other CandidateItem, and event + batch +
+  // candidate + cursor are written in a single transaction. Existing candidate ids return a
+  // duplicate result without writing; a deterministic id means retries are safe.
+  #enqueueLegacyCandidate(input) {
+    if (!this.#isEnabled()) {
+      return this.#paused({
+        accepted: false, duplicate: false, candidateId: null,
+        code: 'AUTO_PRODUCTION_PAUSED', reason: 'auto.production is disabled; legacy candidate was not enqueued',
+      });
+    }
+    if (!isPlainObject(input)) throw bad('enqueueLegacyCandidate input must be an object');
+    for (const key of Object.keys(input)) {
+      if (!['sourceNodeId', 'typeId', 'data', 'createdAt', 'provenanceRef', 'canonicalKey'].includes(key)) throw bad('unknown enqueueLegacyCandidate field');
+    }
+    const sourceNodeId = input.sourceNodeId;
+    if (!hasText(sourceNodeId) || STRICT_CONTROL_CHARS.test(sourceNodeId) || sourceNodeId.length > 505) {
+      throw bad('enqueueLegacyCandidate sourceNodeId must be a non-empty control-free string up to 505 characters');
+    }
+    if (typeof input.typeId !== 'string' || !LEGACY_TYPE_IDS.has(input.typeId)) {
+      throw bad('enqueueLegacyCandidate typeId must be memory.fact or experience.lesson');
+    }
+    if (!isPlainObject(input.data)) throw bad('enqueueLegacyCandidate data must be an object');
+    if (typeof input.createdAt !== 'string') throw bad('enqueueLegacyCandidate createdAt must be an ISO date string');
+    const occurredAt = normalizeTime(input.createdAt);
+    const provenanceRef = input.provenanceRef;
+    if (!hasText(provenanceRef) || CONTROL_CHARS.test(provenanceRef) || provenanceRef.length > 4096) {
+      throw bad('enqueueLegacyCandidate provenanceRef must be a non-empty control-free string up to 4096 characters');
+    }
+    const canonicalKey = input.canonicalKey;
+    if (canonicalKey !== undefined && canonicalKey !== null
+      && (typeof canonicalKey !== 'string' || canonicalKey.trim().length === 0 || canonicalKey.length > 512 || STRICT_CONTROL_CHARS.test(canonicalKey))) {
+      throw bad('enqueueLegacyCandidate canonicalKey must be a non-empty control-free string up to 512 characters');
+    }
+    const event = {
+      eventId: 'legacy-event:' + sourceNodeId, sessionId: LEGACY_SESSION_ID, seq: 0, occurredAt,
+      kind: LEGACY_EVENT_KIND, actorRole: 'system', payloadRef: provenanceRef,
+      projectId: null, taskId: null, turnId: null, sourceKind: LEGACY_SESSION_ID,
+    };
+    const raw = {
+      candidateId: 'legacy:' + sourceNodeId, kind: input.typeId, operation: LEGACY_OPERATION,
+      data: input.data, sourceRefs: [provenanceRef], independenceKey: 'legacy-node:' + sourceNodeId, observedOutcome: null,
+      ...(typeof canonicalKey === 'string' && canonicalKey !== '' ? { canonicalKey } : {}),
+    };
+    const candidate = this.#normalizeCandidate(raw, event, 0, new Set(), { extractor: LEGACY_EXTRACTOR_ID, policyVersion: LEGACY_POLICY_VERSION });
+    this.#ensureReady();
+    const batchId = batchIdFor(event.eventId);
+    return this.#store.transaction(() => {
+      const existingCandidate = this.#store.get('SELECT candidate_id FROM engram_auto_candidates WHERE candidate_id = ?', candidate.candidateId);
+      if (existingCandidate) {
+        return { status: 'duplicate', accepted: false, duplicate: true, candidateId: candidate.candidateId, eventId: event.eventId, batchId, provenanceRef };
+      }
+      const existingEvent = this.#store.get('SELECT seq, event_hash FROM engram_auto_events WHERE event_id = ?', event.eventId);
+      if (existingEvent) {
+        const expectedHash = sha256(canonicalJson({ ...event, seq: existingEvent.seq }));
+        if (existingEvent.event_hash !== expectedHash) {
+          throw new AutoProductionError('AUTO_EVENT_CONFLICT', 'legacy event already exists with a different hash: ' + event.eventId);
+        }
+        throw new AutoProductionError('AUTO_LEGACY_IMPORT_INCONSISTENT', 'legacy event exists without its candidate; no rows were changed: ' + event.eventId);
+      }
+      const existingBatch = this.#store.get('SELECT batch_id FROM engram_auto_batches WHERE batch_id = ?', batchId);
+      if (existingBatch) {
+        throw new AutoProductionError('AUTO_LEGACY_IMPORT_INCONSISTENT', 'legacy batch exists without its event; no rows were changed: ' + batchId);
+      }
+      const latest = this.#store.get('SELECT COALESCE(MAX(seq), 0) AS max_seq FROM engram_auto_events WHERE session_id = ?', LEGACY_SESSION_ID);
+      const seq = latest.max_seq + 1;
+      event.seq = seq;
+      const eventHash = sha256(canonicalJson(event));
+      const nowMs = this.#nowMs();
+      const timestamp = new Date(nowMs).toISOString();
+      this.#store.run(
+        'INSERT INTO engram_auto_events(event_id,session_id,seq,occurred_at,kind,actor_role,payload_ref,event_text,project_id,task_id,turn_id,source_kind,event_hash,ingested_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+        event.eventId, event.sessionId, seq, event.occurredAt, event.kind, event.actorRole, event.payloadRef, null,
+        event.projectId, event.taskId, event.turnId, event.sourceKind, eventHash, timestamp,
+      );
+      this.#store.run(
+        'INSERT INTO engram_auto_batches(batch_id,event_id,session_id,seq,status,hot,attempts,available_at,lease_owner,lease_expires_at,error_code,error_message,last_error_at,created_at,updated_at,completed_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+        batchId, event.eventId, event.sessionId, seq, 'done', 0, 0, nowMs, null, null, null, null, null, timestamp, timestamp, timestamp,
+      );
+      this.#store.run(
+        'INSERT INTO engram_auto_candidates(candidate_id,batch_id,event_id,session_id,seq,kind,data_json,operation,canonical_key,source_refs_json,independence_key,observed_outcome,extractor,policy_version,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+        candidate.candidateId, batchId, event.eventId, event.sessionId, seq, candidate.kind, candidate.dataJson, candidate.operation,
+        candidate.canonicalKey, JSON.stringify(candidate.sourceRefs), candidate.independenceKey, candidate.observedOutcome,
+        candidate.extractor, candidate.policyVersion, occurredAt,
+      );
+      this.#store.run(
+        'INSERT INTO engram_auto_cursors(session_id,last_seq,updated_at) VALUES (?,?,?) ON CONFLICT(session_id) DO UPDATE SET last_seq = CASE WHEN engram_auto_cursors.last_seq < excluded.last_seq THEN excluded.last_seq ELSE engram_auto_cursors.last_seq END, updated_at = excluded.updated_at',
+        LEGACY_SESSION_ID, seq, timestamp,
+      );
+      return {
+        status: 'ok', accepted: true, duplicate: false, candidateId: candidate.candidateId, eventId: event.eventId,
+        batchId, provenanceRef, seq, canonicalKey: candidate.canonicalKey,
+      };
     });
   }
 

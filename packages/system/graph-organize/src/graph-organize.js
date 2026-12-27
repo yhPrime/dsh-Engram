@@ -11,10 +11,18 @@ import {
   callThresholdProvider, createDefaultDormantThreshold, findTransitionPath,
   intervalOverlaps,
 } from './policy.js';
+import {
+  LEGACY_ADOPT_DEFAULT_LIMIT, LEGACY_ADOPT_MAX_LIMIT, LEGACY_ADOPT_SWITCH_ID, LEGACY_RETIRE_SWITCH_ID, LEGACY_RETIRE_SOURCE_LIMIT,
+  buildLegacyIndex, gamNodeProvenanceRef, isAutoNodeId, isLegacyCandidateKind, legacyCandidateId,
+  legacyCanonicalKey, legacyRetireCommandId, legacyRetireReason, preScreenLegacyCandidate,
+  sleepProvenanceRef, validateLegacyData,
+} from './legacy-adopt.js';
 
 export const GRAPH_ORGANIZE_SERVICE = 'graphOrganize';
 export const GRAPH_ORGANIZE_SWITCH_ID = 'graph.organize';
 export const GRAPH_ORGANIZE_DUE_SWITCH_ID = 'graph-organize.organize-due';
+export const GRAPH_ORGANIZE_LEGACY_ADOPT_SWITCH_ID = LEGACY_ADOPT_SWITCH_ID;
+export const GRAPH_ORGANIZE_LEGACY_RETIRE_SWITCH_ID = LEGACY_RETIRE_SWITCH_ID;
 export const GRAPH_ORGANIZE_SWITCHES = Object.freeze([
   Object.freeze({
     id: GRAPH_ORGANIZE_SWITCH_ID,
@@ -29,6 +37,20 @@ export const GRAPH_ORGANIZE_SWITCHES = Object.freeze([
     owner: 'graph-organize',
     default: true,
     effect: Object.freeze({ frontend: 'controls.graph.organize-due', backend: 'graph-organize.organize-due.enabled' }),
+  }),
+  Object.freeze({
+    id: GRAPH_ORGANIZE_LEGACY_ADOPT_SWITCH_ID,
+    title: 'Graph organize legacy candidate adopt',
+    owner: 'graph-organize',
+    default: false,
+    effect: Object.freeze({ frontend: 'controls.graph-organize.legacy-adopt', backend: 'graph-organize.legacy-adopt.enabled' }),
+  }),
+  Object.freeze({
+    id: GRAPH_ORGANIZE_LEGACY_RETIRE_SWITCH_ID,
+    title: 'Graph organize legacy source retire',
+    owner: 'graph-organize',
+    default: false,
+    effect: Object.freeze({ frontend: 'controls.graph-organize.legacy-retire-source', backend: 'graph-organize.legacy-retire-source.enabled' }),
   }),
 ]);
 export const GRAPH_ORGANIZE_DEFAULTS = Object.freeze({
@@ -370,6 +392,7 @@ export class GraphOrganizer {
       supersedeChain: { value: (nodeId) => this.#supersedeChain(nodeId), enumerable: false, writable: false, configurable: false },
       expireDue: { value: (input) => this.#expireDue(input), enumerable: false, writable: false, configurable: false },
       organizeDue: { value: () => this.#organizeDue(), enumerable: false, writable: false, configurable: false },
+      legacyAdopt: { value: (input) => this.#legacyAdopt(input), enumerable: false, writable: false, configurable: false },
     });
   }
 
@@ -602,6 +625,252 @@ export class GraphOrganizer {
   #finishReport(report) {
     report.pending = this.#pendingCount();
     report.status = report.errors.length > 0 ? 'degraded' : 'ok';
+    report.state = report.status;
+    return report;
+  }
+
+  #emptyLegacyCounts() {
+    return {
+      scanned: 0, eligible: 0, imported: 0, duplicatesPreScreen: 0, titleOverlaps: 0, blocked: 0,
+      invalid: 0, skippedExisting: 0, skippedUnsupported: 0, skippedAuto: 0, alreadyImported: 0,
+      provenanceRecovered: 0, provenanceFallback: 0, canonicalKeyFallback: 0,
+      remainingLegacy: 0, retiredSources: 0, errors: [], blockedDetails: [], titleOverlapDetails: [],
+      retireEligible: 0, retireAttempted: 0, retireRemaining: 0, retireRounds: 0, retireSourceLimit: LEGACY_RETIRE_SOURCE_LIMIT,
+      provenance: [], importedItems: [], retireResults: [],
+    };
+  }
+
+  // K12: copy legacy graph candidates (candidate-state memory.fact / experience.lesson nodes that
+  // were written directly to GAM by older capture paths) into the auto-production queue. The
+  // organizer still decides every candidate later through organize-due; this method only feeds
+  // the queue and optionally retires source nodes through writeGate once a ledger exists.
+  #legacyAdopt(input) {
+    if (input === undefined || input === null) input = {};
+    if (!isPlainObject(input)) throw new GraphOrganizeError('GRAPH_ORGANIZE_INVALID', 'legacyAdopt input must be an object');
+    for (const key of Object.keys(input)) if (key !== 'limit') throw new GraphOrganizeError('GRAPH_ORGANIZE_INVALID', 'unknown legacyAdopt field: ' + key);
+    let limit = LEGACY_ADOPT_DEFAULT_LIMIT;
+    if (input.limit !== undefined) {
+      if (!Number.isSafeInteger(input.limit) || input.limit < 1 || input.limit > LEGACY_ADOPT_MAX_LIMIT) {
+        throw new GraphOrganizeError('GRAPH_ORGANIZE_INVALID', 'limit must be an integer 1..' + LEGACY_ADOPT_MAX_LIMIT);
+      }
+      limit = input.limit;
+    }
+    const counts = this.#emptyLegacyCounts();
+    let masterEnabled = false;
+    let switchError = null;
+    try {
+      masterEnabled = this.#isEnabled();
+    } catch (error) {
+      masterEnabled = false;
+      switchError = errorReport(error, 'GRAPH_ORGANIZE_LEGACY_ADOPT_SWITCH_FAILED');
+    }
+    if (!masterEnabled) {
+      return {
+        ...this.#pausedBase(), mode: 'legacy-adopt',
+        ...(switchError ? { switchError } : {}),
+        ...counts,
+      };
+    }
+    let adoptEnabled = false;
+    try {
+      adoptEnabled = this.#switches.isEnabled(GRAPH_ORGANIZE_LEGACY_ADOPT_SWITCH_ID) === true;
+    } catch (error) {
+      return {
+        status: 'idle', state: 'idle', enabled: true, adoptedEnabled: false, mode: 'legacy-adopt',
+        code: 'GRAPH_ORGANIZE_LEGACY_ADOPT_DISABLED',
+        reason: 'graph-organize.legacy-adopt switch evaluation failed; treated as disabled',
+        switchId: GRAPH_ORGANIZE_LEGACY_ADOPT_SWITCH_ID,
+        switchError: errorReport(error, 'GRAPH_ORGANIZE_LEGACY_ADOPT_SWITCH_FAILED'), ...counts,
+      };
+    }
+    if (!adoptEnabled) {
+      return {
+        status: 'idle', state: 'idle', enabled: true, adoptedEnabled: false, mode: 'legacy-adopt',
+        code: 'GRAPH_ORGANIZE_LEGACY_ADOPT_DISABLED', reason: 'graph-organize.legacy-adopt is disabled',
+        switchId: GRAPH_ORGANIZE_LEGACY_ADOPT_SWITCH_ID, ...counts,
+      };
+    }
+    const source = this.#sourceState();
+    if (!source.available) {
+      return { ...this.#noSourceBase(source.reason), mode: 'legacy-adopt', ...counts };
+    }
+    const service = source.service;
+    if (!service || typeof service.enqueueLegacyCandidate !== 'function') {
+      return { ...this.#noSourceBase('autoProduction.enqueueLegacyCandidate is unavailable'), mode: 'legacy-adopt', ...counts };
+    }
+    let retireEnabled = false;
+    let retireSwitchError = null;
+    try {
+      retireEnabled = this.#switches.isEnabled(GRAPH_ORGANIZE_LEGACY_RETIRE_SWITCH_ID) === true;
+    } catch (error) {
+      retireEnabled = false;
+      retireSwitchError = errorReport(error, 'GRAPH_ORGANIZE_LEGACY_RETIRE_SWITCH_FAILED');
+    }
+    let nodes;
+    try {
+      nodes = this.#graph.listNodes({});
+    } catch (error) {
+      throw new GraphOrganizeError('GRAPH_ORGANIZE_LEGACY_SCAN_FAILED', 'legacy adopt could not list graph nodes: ' + messageOf(error, 'unknown error'));
+    }
+    if (!Array.isArray(nodes)) throw new GraphOrganizeError('GRAPH_ORGANIZE_LEGACY_SCAN_FAILED', 'legacy adopt graph.listNodes did not return an array');
+    let existingRows;
+    try {
+      existingRows = this.#store.all(`SELECT candidate_id FROM ${CANDIDATE_TABLE} WHERE candidate_id LIKE 'legacy:%'`);
+    } catch (error) {
+      throw new GraphOrganizeError('GRAPH_ORGANIZE_LEGACY_SCAN_FAILED', 'legacy adopt could not read the auto candidate queue: ' + messageOf(error, 'unknown error'));
+    }
+    const existing = new Set();
+    for (const row of existingRows) if (row && typeof row.candidate_id === 'string') existing.add(row.candidate_id);
+    const report = counts;
+    if (retireSwitchError) report.retireSwitchError = retireSwitchError;
+    // Legacy candidates wait in the same queue and are judged by the organizer's canonicalKey;
+    // the pre-screen index covers every other graph node (active/draft/retired and organizer
+    // candidate nodes), never the legacy candidates themselves.
+    const index = buildLegacyIndex(nodes.filter((node) => node && !(node.state === 'candidate'
+      && isLegacyCandidateKind(node.typeId) && !isAutoNodeId(node.id))));
+    const legacy = [];
+    for (const node of nodes) {
+      if (!node || typeof node.id !== 'string') continue;
+      if (node.state !== 'candidate') continue;
+      if (isAutoNodeId(node.id)) { report.skippedAuto += 1; continue; }
+      if (!isLegacyCandidateKind(node.typeId)) { report.skippedUnsupported += 1; continue; }
+      if (existing.has(legacyCandidateId(node.id))) { report.alreadyImported += 1; continue; }
+      legacy.push(node);
+    }
+    legacy.sort((a, b) => String(a.createdAt ?? '').localeCompare(String(b.createdAt ?? '')) || String(a.id).localeCompare(String(b.id)));
+    report.eligible = legacy.length;
+    const batch = legacy.slice(0, limit);
+    report.scanned = batch.length;
+    let sleepItemsAvailable = false;
+    try {
+      sleepItemsAvailable = Boolean(this.#store.get("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?", 'engram_sleep_items'));
+    } catch { sleepItemsAvailable = false; }
+    let autoPaused = false;
+    for (const node of batch) {
+      const data = node.data;
+      const candidateId = legacyCandidateId(node.id);
+      const validation = validateLegacyData(node.typeId, data);
+      if (!validation.ok) {
+        report.invalid += 1;
+        report.errors.push({ sourceNodeId: node.id, candidateId, code: validation.code, message: validation.message });
+        continue;
+      }
+      const preScreen = preScreenLegacyCandidate(index, node);
+      if (preScreen.blocked) {
+        report.duplicatesPreScreen += 1;
+        report.blocked += 1;
+        report.blockedDetails.push(preScreen.blocked);
+        continue;
+      }
+      if (preScreen.titleOverlaps.length > 0) {
+        report.titleOverlaps += 1;
+        report.titleOverlapDetails.push({ sourceNodeId: node.id, typeId: node.typeId, titleOverlapWith: preScreen.titleOverlaps });
+      }
+      let sleepRow = null;
+      if (sleepItemsAvailable) {
+        try {
+          sleepRow = this.#store.get('SELECT source_id, batch_id, item_index FROM engram_sleep_items WHERE node_id = ? ORDER BY created_at ASC, rowid ASC LIMIT 1', node.id);
+        } catch { sleepRow = null; }
+      }
+      const sleepRef = sleepRow ? sleepProvenanceRef(sleepRow) : null;
+      const provenanceRef = sleepRef ?? gamNodeProvenanceRef(node.id);
+      const provenanceRecovered = sleepRef !== null;
+      const canonicalKey = legacyCanonicalKey(node.typeId, data.text);
+      let result;
+      try {
+        result = service.enqueueLegacyCandidate({
+          sourceNodeId: node.id, typeId: node.typeId, data, createdAt: node.createdAt, provenanceRef,
+          ...(canonicalKey !== null ? { canonicalKey } : {}),
+        });
+      } catch (error) {
+        const info = errorReport(error, 'GRAPH_ORGANIZE_LEGACY_ENQUEUE_FAILED');
+        report.errors.push({ sourceNodeId: node.id, candidateId, code: info.code, message: info.message });
+        continue;
+      }
+      if (result && result.status === 'paused') {
+        autoPaused = true;
+        report.errors.push({ sourceNodeId: node.id, candidateId, code: typeof result.code === 'string' ? result.code : 'AUTO_PRODUCTION_PAUSED', message: 'auto.production is disabled; legacy candidate was not enqueued' });
+        break;
+      }
+      if (!result || result.accepted !== true) {
+        if (result && result.duplicate === true) { report.skippedExisting += 1; continue; }
+        report.errors.push({ sourceNodeId: node.id, candidateId, code: 'GRAPH_ORGANIZE_LEGACY_ENQUEUE_FAILED', message: 'auto-production did not accept the legacy candidate' });
+        continue;
+      }
+      report.imported += 1;
+      if (canonicalKey === null) report.canonicalKeyFallback += 1;
+      if (provenanceRecovered) report.provenanceRecovered += 1; else report.provenanceFallback += 1;
+      report.provenance.push({
+        sourceNodeId: node.id, provenanceRef, provenanceRecovered,
+        originalActor: typeof node.actor === 'string' ? node.actor : null,
+        originalReason: typeof node.reason === 'string' ? node.reason : null,
+        sourceId: provenanceRecovered ? sleepRow.source_id : null,
+        batchId: provenanceRecovered ? sleepRow.batch_id : null,
+        itemIndex: provenanceRecovered ? sleepRow.item_index : null,
+      });
+      report.importedItems.push({ sourceNodeId: node.id, candidateId, typeId: node.typeId, canonicalKey: canonicalKey ?? null, provenanceRef, provenanceRecovered });
+    }
+    report.remainingLegacy = Math.max(0, legacy.length - report.imported - report.duplicatesPreScreen);
+    if (retireEnabled) {
+      let ledgerExists = false;
+      try {
+        ledgerExists = Boolean(this.#store.get("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?", LEDGER_TABLE));
+      } catch { ledgerExists = false; }
+      if (ledgerExists) {
+        let ledgerRows = [];
+        try {
+          ledgerRows = this.#store.all(
+            `SELECT candidate_id, status FROM ${LEDGER_TABLE} WHERE candidate_id LIKE 'legacy:%' AND status IN ('dormant','draft','duplicate') ORDER BY candidate_id ASC`,
+          );
+        } catch (error) {
+          const info = errorReport(error, 'GRAPH_ORGANIZE_LEGACY_RETIRE_FAILED');
+          report.errors.push({ sourceNodeId: null, candidateId: null, code: info.code, message: 'legacy retire phase could not read organizer ledger: ' + info.message });
+          ledgerRows = [];
+        }
+        const nodeById = new Map();
+        for (const node of nodes) if (node && typeof node.id === 'string') nodeById.set(node.id, node);
+        const eligible = [];
+        for (const row of ledgerRows) {
+          if (!row || typeof row.candidate_id !== 'string' || !row.candidate_id.startsWith('legacy:')) continue;
+          const sourceNodeId = row.candidate_id.slice('legacy:'.length);
+          if (sourceNodeId.length === 0 || isAutoNodeId(sourceNodeId)) continue;
+          const currentNode = nodeById.get(sourceNodeId);
+          if (!currentNode || currentNode.state !== 'candidate' || !isLegacyCandidateKind(currentNode.typeId)) continue;
+          eligible.push({ row, currentNode });
+        }
+        // The retire phase is capped per call (deterministic candidate_id order). Remaining eligible
+        // sources are retried by later rounds; each commandId stays deterministic and idempotent.
+        const retireBatch = eligible.slice(0, LEGACY_RETIRE_SOURCE_LIMIT);
+        report.retireEligible = eligible.length;
+        report.retireAttempted = retireBatch.length;
+        for (const { row, currentNode } of retireBatch) {
+          const sourceNodeId = row.candidate_id.slice('legacy:'.length);
+          const commandId = legacyRetireCommandId(sourceNodeId);
+          try {
+            const retired = this.#gate.submit({
+              kind: 'node.transition', commandId, nodeId: currentNode.id, expectedRevision: currentNode.revision,
+              toState: 'retired', actor: 'graph-organize', reason: legacyRetireReason(row.candidate_id),
+            });
+            report.retiredSources += 1;
+            report.retireResults.push({
+              sourceNodeId, candidateId: row.candidate_id, ledgerStatus: row.status, status: 'retired', commandId,
+              revision: retired && retired.revision !== undefined ? retired.revision : null,
+            });
+          } catch (error) {
+            const info = errorReport(error, 'GRAPH_ORGANIZE_LEGACY_RETIRE_FAILED');
+            report.errors.push({ sourceNodeId, candidateId: row.candidate_id, code: info.code, message: info.message });
+            report.retireResults.push({ sourceNodeId, candidateId: row.candidate_id, ledgerStatus: row.status, status: 'failed', code: info.code });
+          }
+        }
+        report.retireRemaining = Math.max(0, eligible.length - report.retiredSources);
+        report.retireRounds = Math.ceil(report.retireRemaining / LEGACY_RETIRE_SOURCE_LIMIT);
+      }
+    }
+    if (autoPaused) {
+      return { ...report, status: 'paused', state: 'paused', enabled: false, code: 'AUTO_PRODUCTION_PAUSED' };
+    }
+    report.status = report.errors.length > 0 ? 'degraded'
+      : (report.imported > 0 || report.retiredSources > 0 || report.titleOverlaps > 0 || report.duplicatesPreScreen > 0 || report.invalid > 0 ? 'ok' : 'idle');
     report.state = report.status;
     return report;
   }
