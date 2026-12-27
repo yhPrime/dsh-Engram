@@ -905,12 +905,23 @@ export class DisclosureGate {
         const filters = { asOf: new Date(asOfMs).toISOString() };
         if (request.scope !== undefined) filters.scope = request.scope;
         if (request.environment !== undefined) filters.environment = request.environment;
-        const ruleCacheKey = 'rule-recall-v1:' + sha256Hex(JSON.stringify([requestedPositions, request.scope ?? null, request.environment ?? null, asOfMs, audit.sessionId, this.#ruleRecallOptions.maxRulesPerCall]));
+        // The selection result depends on the current visible witnesses and on the ledger's
+        // evidence generation (pending/committed/checked/dropped). A bare content hash or epoch
+        // is not enough: clipping a witness changes the answer without changing the snapshot.
+        const witnessSignature = visibleAvailable
+          ? witnesses.map((w) => [w.ruleId, w.revision, w.contentDigest].join('|')).sort().join(';')
+          : 'unknown|' + contextEpoch;
+        const evidenceVersion = typeof ledger.evidenceVersion === 'function' ? ledger.evidenceVersion(sessionId) : 0;
+        const ruleCacheKey = 'rule-recall-v2:' + sha256Hex(JSON.stringify([requestedPositions, request.scope ?? null, request.environment ?? null, asOfMs, audit.sessionId, this.#ruleRecallOptions.maxRulesPerCall, witnessSignature, evidenceVersion, visibleAvailable ? 'available' : 'unknown']));
+        // Retrieve a wider semantic pool than the per-call output budget: already-visible
+        // committed rules and committed-missing reinjections consume the call budget first, so
+        // a rule that fell outside the old top-N must remain discoverable without new evidence.
+        const selectionLimit = Math.max(this.#ruleRecallOptions.maxRulesPerCall * 8, 64);
         const step = this.#index.semanticStep({
           cacheKey: ruleCacheKey,
           compute: (snap) => selectSemanticCandidates({
             snapshot: snap, index: this.#index, describeCandidate: described,
-            maxItems: this.#ruleRecallOptions.maxRulesPerCall, materialKinds: ['rule'], filters,
+            maxItems: selectionLimit, materialKinds: ['rule'], filters,
           }),
         });
         if (!step || typeof step !== 'object') retrieval = { kind: 'unavailable', items: [], code: 'SEMANTIC_FIELD_UNAVAILABLE', reason: 'semanticStep returned no result' };

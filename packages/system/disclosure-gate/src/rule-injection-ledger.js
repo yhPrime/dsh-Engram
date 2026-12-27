@@ -56,12 +56,14 @@ export class RuleInjectionLedger {
       this.sessions.set(sessionId, state);
       return state;
     }
-    state = { pending: [], committed: [], turns: new Map(), evaluated: new Map(), epoch: null, epochTokens: 0, audit: [], nextAuditSeq: 1, nextMessageId: 1 };
+    state = { pending: [], committed: [], turns: new Map(), evaluated: new Map(), epoch: null, epochTokens: 0, audit: [], nextAuditSeq: 1, nextMessageId: 1, evidenceVersion: 0 };
     this.sessions.set(sessionId, state);
     while (this.sessions.size > this.options.maxSessions) this.sessions.delete(this.sessions.keys().next().value);
     return state;
   }
 
+  evidenceVersion(sessionId) { const state = this.#peek(sessionId); return state ? state.evidenceVersion : 0; }
+  #bumpEvidence(state) { state.evidenceVersion += 1; }
   nextMessageId(sessionId) {
     const state = this.#touch(sessionId);
     const id = 'rule-recall-message-' + String(state.nextMessageId);
@@ -105,6 +107,7 @@ export class RuleInjectionLedger {
     const pending = pickEntry(entry);
     if (typeof pending.ruleId !== 'string' || pending.ruleId.length === 0) throw new TypeError('pending rule entry needs ruleId');
     state.pending.push(pending);
+    this.#bumpEvidence(state);
     while (state.pending.length > this.options.maxPendingPerSession) state.pending.shift();
     return freezeClone(pending);
   }
@@ -121,8 +124,12 @@ export class RuleInjectionLedger {
       injectedEpoch: info.contextEpoch ?? info.epoch ?? pending.epoch ?? pending.injectedEpoch ?? null,
       committedAt: info.at ?? Date.now(), lastCheckedAt: info.at ?? Date.now(),
     });
+    // A visible witness commit starts a fresh check generation: old unknown/checked keys must
+    // never mask a later missing-witness decision for the same visible surface.
+    delete committed.lastCheckKey;
     state.committed = state.committed.filter((entry) => entry.ruleId !== ruleId);
     state.committed.push(committed);
+    this.#bumpEvidence(state);
     while (state.committed.length > this.options.maxEntriesPerSession) state.committed.shift();
     return freezeClone(committed);
   }
@@ -140,6 +147,7 @@ export class RuleInjectionLedger {
         if (committed) out.committed.push(committed);
       } else if (pending.turnId === undefined || turnId === null || pending.turnId !== turnId) {
         state.pending = state.pending.filter((entry) => entry.ruleId !== pending.ruleId);
+        this.#bumpEvidence(state);
         out.droppedPending.push(freezeClone(pending));
       }
     }
@@ -151,7 +159,9 @@ export class RuleInjectionLedger {
     const entry = state.committed.find((item) => item.ruleId === ruleId);
     if (!entry) return null;
     entry.visibilityRetryEpoch = contextEpoch;
+    delete entry.lastCheckKey;
     entry.lastCheckedAt = at;
+    this.#bumpEvidence(state);
     entry.lastDecision = 'visibility-unavailable';
     return freezeClone(entry);
   }
@@ -159,7 +169,7 @@ export class RuleInjectionLedger {
     const state = this.#peek(sessionId);
     if (!state) return [];
     const dropped = state.pending.filter((entry) => entry.turnId === undefined || turnId === null || entry.turnId !== turnId);
-    if (dropped.length > 0) state.pending = state.pending.filter((entry) => !dropped.includes(entry));
+    if (dropped.length > 0) { state.pending = state.pending.filter((entry) => !dropped.includes(entry)); this.#bumpEvidence(state); }
     return dropped.map(freezeClone);
   }
   markChecked(sessionId, ruleId, { at = Date.now(), decision = undefined, checkKey = undefined } = {}) {
@@ -169,7 +179,10 @@ export class RuleInjectionLedger {
     if (!entry) return null;
     entry.lastCheckedAt = at;
     if (decision !== undefined) entry.lastDecision = decision;
-    if (checkKey !== undefined) entry.lastCheckKey = checkKey;
+    if (checkKey === undefined) delete entry.lastCheckKey;
+    else entry.lastCheckKey = checkKey;
+    // Check marks are observations only; they do not change candidate availability and must not
+    // defeat caching for an unchanged visible surface. Real evidence changes bump elsewhere.
     return freezeClone(entry);
   }
   markPendingDecision(sessionId, ruleId, { at = Date.now(), decision = undefined, checkKey = undefined } = {}) {
@@ -198,6 +211,7 @@ export class RuleInjectionLedger {
     const removed = [...state.committed, ...state.pending].filter((entry) => entry.ruleId === ruleId).map(freezeClone);
     state.committed = state.committed.filter((entry) => entry.ruleId !== ruleId);
     state.pending = state.pending.filter((entry) => entry.ruleId !== ruleId);
+    if (removed.length > 0) this.#bumpEvidence(state);
     return removed;
   }
   budgetCounts(sessionId, { turnId = 'session-turn', contextEpoch = '0' } = {}) {

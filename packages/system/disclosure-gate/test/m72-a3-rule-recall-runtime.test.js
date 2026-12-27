@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DisclosureGate, RULE_RECALL_DEFAULTS, RULE_RECALL_REASONS, ruleRecallEligible } from '../src/index.js';
+import { RuleInjectionLedger } from '../src/rule-injection-ledger.js';
 import { ruleConfirmationDigest } from 'engram-contracts';
 
 const NOW = Date.parse('2026-12-20T12:00:00.000Z');
@@ -37,7 +38,7 @@ function harness(t, { nodes = [], switches = {}, gateOptions = {}, ruleRecall = 
     now: () => NOW, secret: 'a3-runtime-test-secret', ...gateOptions,
     ...(ruleRecall === undefined ? {} : { ruleRecall }),
   });
-  return { gate, map, behavior };
+  return { gate, map, behavior, index };
 }
 const auditAt = (turn = 't1', epoch = 'dsh-compaction-v1:0', sessionId = 'session-A') => ({ sessionId, turnId: turn, contextEpoch: epoch });
 const request = (extra = {}) => ({ position: 'topic-hit', snapshot: { latestUserIntent: 'alpha trigger' }, visible: { status: 'available', messages: [] }, ...extra });
@@ -341,4 +342,37 @@ test('a3-runtime-14 a digest-mismatched or user-forged witness is not trusted an
   assert.equal(r2.messages.length, 1, 'a forged user-source message never becomes the witness');
   assert.equal(r2.items[0].action, 'reinject');
   assert.equal(r2.items[0].reason, 'missing-witness');
+});
+
+test('a3fix-P1-1 ledger commit and markChecked clear stale lastCheckKey', () => {
+  const ledger = new RuleInjectionLedger();
+  ledger.addPending('s', { ruleId: 'r', revision: 1, contentDigest: 'd', lastCheckKey: 'stale-check-key', turnId: 't1', messageId: 'm1' });
+  const committed = ledger.commit('s', 'r', { messageId: 'm1', seq: 1, contextEpoch: 'e0', at: NOW });
+  assert.equal(Object.hasOwn(committed, 'lastCheckKey'), false, 'visible commit starts a fresh check generation');
+  ledger.markChecked('s', 'r', { at: NOW, decision: 'already-visible', checkKey: 'k1' });
+  assert.equal(ledger.findCommitted('s', 'r').lastCheckKey, 'k1');
+  ledger.markChecked('s', 'r', { at: NOW, decision: 'unknown-already-retried' });
+  assert.equal(Object.hasOwn(ledger.findCommitted('s', 'r'), 'lastCheckKey'), false, 'unknown retry clears the old check key');
+});
+test('a3fix-P1-2 evidence-version cache and wide pool give evicted D reinjection opportunities without new semantic events', (t) => {
+  const nodes = ['A','B','C','D'].map((id) => ruleNode(id));
+  const h = harness(t, { nodes });
+  let cacheKey = null; let cached = null; let computes = 0;
+  h.index.semanticStep = (opts) => { if (opts.cacheKey !== cacheKey) { cacheKey = opts.cacheKey; cached = opts.compute({ latestUserIntent: 'alpha trigger' }); computes += 1; } return { status: 'ok', result: cached }; };
+  const first = h.gate.resolveRuleRecall(auditAt('t1','dsh-compaction-v1:0'), request());
+  assert.equal(first.messages.length, 3); assert.deepEqual(first.items.map((i) => i.ruleId), ['A','B','C']);
+  const m = first.messages.map((msg, i) => hostMessage(msg, 'host-' + i, i + 1));
+  const c2 = h.gate.resolveRuleRecall(auditAt('t2','dsh-compaction-v1:0'), request({ visible: { status: 'available', messages: m } }));
+  assert.equal(c2.messages.length, 1, 'after the three visible committed rules, D is still discoverable without new evidence');
+  assert.equal(c2.items[0].ruleId, 'D'); assert.equal(c2.items[0].action, 'first-inject'); assert.equal(c2.items[0].reason, 'position-hit');
+  assert.ok(computes >= 2, 'commit/pending evidence version advances the cache key');
+  const dmsg = hostMessage(c2.messages[0], 'host-d', 10);
+  const c3 = h.gate.resolveRuleRecall(auditAt('t3','dsh-compaction-v1:0'), request({ visible: { status: 'available', messages: [...m, dmsg] } }));
+  assert.equal(c3.messages.length, 0); assert.equal(h.gate.ruleRecallAudit(auditAt('t3')).committed.length, 4);
+  const trimC = h.gate.resolveRuleRecall(auditAt('t4','dsh-compaction-v1:0'), request({ visible: { status: 'available', messages: m.slice(0,2) } }));
+  assert.ok(trimC.items.some((i) => i.ruleId === 'C' && i.action === 'reinject')); assert.ok(trimC.items.some((i) => i.ruleId === 'D' && i.action === 'reinject'), 'D keeps its reinjection opportunity when C is trimmed');
+  const restoreC = h.gate.resolveRuleRecall(auditAt('t5','dsh-compaction-v1:0'), request({ visible: { status: 'available', messages: [m[0], m[1], m[2]] } }));
+  assert.ok(restoreC.items.some((i) => i.ruleId === 'D' && i.action === 'reinject'), 'restoring C again does not lock D out');
+  assert.equal(restoreC.items.some((i) => i.ruleId === 'C' || i.ruleId === 'A' || i.ruleId === 'B'), false, 'visible rules never enter T3 reinjection');
+  assert.ok(computes >= 3, 'clip/commit changes witness set and evidence version');
 });
