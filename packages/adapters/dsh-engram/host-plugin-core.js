@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { ServerAdapter } from 'engram-server-adapter';
 import { createEngramRuntime } from './src/index.js';
-import { createPreStepHandler, createDshSessionCompletionSource, createDshLlmSleepExtractor, createCompactionEpochTracker, createHostExperienceTracker, experienceLessonsFromMaterials, experienceToolResultEnvelope, experienceSessionEndEnvelope } from './host-hooks.js';
+import { createPreStepHandler, createDshSessionCompletionSource, createDshSessionCaptureObserver, createDshLlmSleepExtractor, createCompactionEpochTracker, createHostExperienceTracker, experienceLessonsFromMaterials, experienceToolResultEnvelope, experienceSessionEndEnvelope, CAPTURE_CATEGORY_SWITCH_IDS } from './host-hooks.js';
 import { createEngramSkillProvider } from './host-skill-provider.js';
 import { externalStateFor, executeExternalSkillCommand, isExternalSkillAction, ExternalSkillError, EXTERNAL_SKILL_ACTIONS, readExternalState, writeExternalState } from './external-skill-manager.js';
 export { externalStateFor, executeExternalSkillCommand, isExternalSkillAction, ExternalSkillError, EXTERNAL_SKILL_ACTIONS, readExternalState, writeExternalState };
@@ -282,8 +282,25 @@ export function createHostPlugin({ defineTool, createUserMessage, isAgentLoopReq
     inject: ['tools', 'skills'],
     apply(ctx, config = {}) {
       let readyRuntime = null; let liveRuntime = null;
+      // K11 L0 capture switch gate: each category reads its own registered capture switch from the
+      // live runtime hub (which already includes persisted overrides). Before the runtime is ready
+      // there is no authoritative switch value, so the startup window fails closed for every
+      // category (including capture.assistant, whose default is on) until the hub is readable.
+      const captureCategoryEnabled = (category) => {
+        const switchId = CAPTURE_CATEGORY_SWITCH_IDS[category];
+        if (switchId === undefined) return false;
+        const sw = liveRuntime && liveRuntime.services ? liveRuntime.services.featureSwitches : null;
+        if (!sw || typeof sw.isEnabled !== 'function') return false;
+        try { return sw.isEnabled(switchId) === true; }
+        catch (error) {
+          if (error && error.code === 'SWITCH_UNKNOWN') return false;
+          try { ctx.logger?.warn?.('dsh-engram capture switch unavailable', { switchId, category, code: error && typeof error.code === 'string' ? error.code : null }); } catch { /* logging must not break host events */ }
+          return false;
+        }
+      };
+      const captureObserver = createDshSessionCaptureObserver({ getRuntime: async () => readyRuntime, isEnabled: captureCategoryEnabled, logger: ctx.logger });
       const externalOptions = { roots: config.externalSkillRoots, disabledSkills: config.disabledExternalSkills, maxDepth: config.externalSkillMaxDepth, stateFile: Array.isArray(config.externalSkillRoots) && config.externalSkillRoots.length > 0 && typeof config.dataRoot === 'string' && config.dataRoot.length > 0 ? path.join(config.dataRoot, 'external-skill-state.json') : undefined, acceptChanges: config.externalAcceptChanges === true };
-      const sessionSource = createDshSessionCompletionSource();
+      const sessionSource = createDshSessionCompletionSource({ isCaptureEnabled: captureCategoryEnabled });
       let sleepExtractor = null; let autoSleepBusy = false; let shuttingDown = false; const autoSleepTasks = new Set();
       const customSleep = config.sleepConfig && typeof config.sleepConfig === 'object' && !Array.isArray(config.sleepConfig) ? config.sleepConfig : null;
       const autoSleep = config.autoSleep !== false;
@@ -299,7 +316,13 @@ export function createHostPlugin({ defineTool, createUserMessage, isAgentLoopReq
           runtime = rt; liveRuntime = rt; return undefined;
         }, (error) => { if (!disposed) ctx.logger?.error?.('dsh-engram runtime failed', error); });
         readyRuntime = ready.then(() => runtime);
-        return async () => { disposed = true; shuttingDown = true; await Promise.allSettled([...autoSleepTasks]); liveRuntime = null; if (runtime) await runtime.dispose(); else await ready.catch(() => {}); };
+        return async () => {
+          disposed = true; shuttingDown = true;
+          await Promise.allSettled([...autoSleepTasks]);
+          try { captureObserver.close(); await captureObserver.drain(); } catch (error) { ctx.logger?.warn?.('dsh-engram session capture drain failed', error); }
+          liveRuntime = null;
+          if (runtime) await runtime.dispose(); else await ready.catch(() => {});
+        };
       });
       const lazyAdapter = Object.create(ServerAdapter.prototype);
       const agentAuditContexts = new WeakMap();
@@ -417,6 +440,10 @@ export function createHostPlugin({ defineTool, createUserMessage, isAgentLoopReq
       ctx.on('session/event', (session, event) => {
         try { observeExperienceTelemetry(session, event); }
         catch (error) { ctx.logger?.warn?.('dsh-engram experience telemetry observer failed', error); }
+      });
+      ctx.on('session/event', (session, event) => {
+        try { captureObserver.observe(session, event); }
+        catch (error) { ctx.logger?.warn?.('dsh-engram session capture observer failed', error); }
       });
       ctx.on('session/disposed', (session) => {
         try {

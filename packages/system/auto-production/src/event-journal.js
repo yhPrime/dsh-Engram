@@ -23,6 +23,25 @@ export const AUTO_PRODUCTION_SWITCHES = Object.freeze([
     effect: Object.freeze({ frontend: 'controls.auto.production', backend: 'auto-production.enabled' }),
   }),
 ]);
+// K11: L0 capture-scope switches. Each category is independent and registered in the feature
+// switch hub so the console lists it. Tool calls, slash commands, tool results and task-state
+// events are default-off; visible assistant output (text blocks only, never hidden reasoning)
+// is default-on. These flags are a separate registry on purpose: AUTO_PRODUCTION_SWITCHES above
+// keeps its historical single-entry shape for existing callers and tests.
+export const CAPTURE_SWITCH_IDS = Object.freeze({
+  toolCall: 'capture.tool-call',
+  command: 'capture.command',
+  toolResult: 'capture.tool-result',
+  assistant: 'capture.assistant',
+  taskState: 'capture.task-state',
+});
+export const AUTO_PRODUCTION_CAPTURE_SWITCHES = Object.freeze([
+  Object.freeze({ id: CAPTURE_SWITCH_IDS.toolCall, title: 'Capture tool calls', owner: 'auto-production', default: false, effect: Object.freeze({ frontend: 'controls.capture.tool-call', backend: 'l0-capture.tool-call' }) }),
+  Object.freeze({ id: CAPTURE_SWITCH_IDS.command, title: 'Capture commands', owner: 'auto-production', default: false, effect: Object.freeze({ frontend: 'controls.capture.command', backend: 'l0-capture.command' }) }),
+  Object.freeze({ id: CAPTURE_SWITCH_IDS.toolResult, title: 'Capture tool results', owner: 'auto-production', default: false, effect: Object.freeze({ frontend: 'controls.capture.tool-result', backend: 'l0-capture.tool-result' }) }),
+  Object.freeze({ id: CAPTURE_SWITCH_IDS.assistant, title: 'Capture visible assistant output', owner: 'auto-production', default: true, effect: Object.freeze({ frontend: 'controls.capture.assistant', backend: 'l0-capture.assistant' }) }),
+  Object.freeze({ id: CAPTURE_SWITCH_IDS.taskState, title: 'Capture task state', owner: 'auto-production', default: false, effect: Object.freeze({ frontend: 'controls.capture.task-state', backend: 'l0-capture.task-state' }) }),
+]);
 export const AUTO_PRODUCTION_TRIGGERS = Object.freeze(['manual', 'silence', 'session-end', 'scheduled', 'timer', 'startup']);
 export const AUTO_PRODUCTION_DEFAULTS = Object.freeze({
   leaseMs: 30000,

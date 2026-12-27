@@ -5,7 +5,7 @@ import {
   AutoProductionRuntime, AUTO_PRODUCTION_CONFIG_KEYS,
 } from './capture-runtime.js';
 import {
-  AutoProductionError, AUTO_PRODUCTION_SWITCHES, AUTO_PRODUCTION_SWITCH_ID, AUTO_PRODUCTION_DEFAULTS, isPlainObject,
+  AutoProductionError, AUTO_PRODUCTION_SWITCHES, AUTO_PRODUCTION_CAPTURE_SWITCHES, AUTO_PRODUCTION_SWITCH_ID, AUTO_PRODUCTION_DEFAULTS, isPlainObject,
 } from './event-journal.js';
 import { ExperienceOutcomeObserver } from './experience-outcome-observer.js';
 
@@ -15,6 +15,7 @@ export const EXPERIENCE_OUTCOME_OBSERVER_SERVICE = 'experienceOutcomeObserver';
 export function registerAutoProductionDefinition(switches) {
   if (!switches || typeof switches.register !== 'function') throw new AutoProductionError('AUTO_INVALID', 'featureSwitches must expose register()');
   for (const entry of AUTO_PRODUCTION_SWITCHES) switches.register(entry);
+  for (const entry of AUTO_PRODUCTION_CAPTURE_SWITCHES) switches.register(entry);
 }
 
 const CONFIG_KEYS = new Set(AUTO_PRODUCTION_CONFIG_KEYS);
