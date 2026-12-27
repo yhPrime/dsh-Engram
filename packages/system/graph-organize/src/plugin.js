@@ -1,7 +1,8 @@
 // plan: mount graph-organize beside write-gate/GAM/governance/schemaRegistry.
 // autoProduction is optional and looked up live (it may arrive later or leave);
 // thresholdProvider is supplied through plugin options, never a kernel service. backgroundJobs
-// is an optional late-bound scheduler dependency used only to register the expireDue job (M5-5).
+// is an optional late-bound scheduler dependency: M5-5 registers expire-due, K10 registers
+// organize-due (15s automatic candidate scheduler with its own feature switch).
 import { GraphOrganizeError } from './errors.js';
 import {
   GraphOrganizer, GRAPH_ORGANIZE_SERVICE, registerGraphOrganizeDefinition,
@@ -38,13 +39,27 @@ export const graphOrganizePlugin = {
     registerGraphOrganizeDefinition(ctx.featureSwitches);
     if (typeof ctx.provide !== 'function') throw new GraphOrganizeError('GRAPH_ORGANIZE_INVALID', 'graph-organize plugin requires ctx.provide');
     ctx.provide(GRAPH_ORGANIZE_SERVICE, organizer);
-    registerExpireDueJob(ctx, organizer);
+    registerOptionalJob(ctx, organizer, EXPIRE_DUE_JOB);
+    registerOptionalJob(ctx, organizer, ORGANIZE_DUE_JOB);
   },
 };
 
 const BACKGROUND_JOB_INTERVAL_MS = 60000;
+const ORGANIZE_DUE_INTERVAL_MS = 15000;
+const ORGANIZE_DUE_MAX_ATTEMPTS = 100;
+// One round may run 20 candidates through an async thresholdProvider and governance writes;
+// 120000ms leaves ~6s per candidate and stays 4x above the scheduler's 30s default lease.
+const ORGANIZE_DUE_LEASE_MS = 120000;
+const EXPIRE_DUE_JOB = Object.freeze({
+  id: 'graph-organize.expire-due', intervalMs: BACKGROUND_JOB_INTERVAL_MS,
+  extra: Object.freeze({}), run: (organizer) => organizer.expireDue({}),
+});
+const ORGANIZE_DUE_JOB = Object.freeze({
+  id: 'graph-organize.organize-due', intervalMs: ORGANIZE_DUE_INTERVAL_MS,
+  extra: Object.freeze({ maxAttempts: ORGANIZE_DUE_MAX_ATTEMPTS, leaseMs: ORGANIZE_DUE_LEASE_MS }), run: (organizer) => organizer.organizeDue(),
+});
 
-function registerExpireDueJob(ctx, organizer) {
+function registerOptionalJob(ctx, organizer, job) {
   let attachment = null;
   const attach = () => {
     if (attachment !== null) return;
@@ -54,12 +69,13 @@ function registerExpireDueJob(ctx, organizer) {
     const token = { active: true, jobs };
     const handler = async () => {
       if (!token.active) return { stats: { status: 'detached' } };
-      return { stats: organizer.expireDue({}) };
+      const stats = await job.run(organizer);
+      return { stats };
     };
     try {
       jobs.schedule({
-        id: 'graph-organize.expire-due', intervalMs: BACKGROUND_JOB_INTERVAL_MS,
-        dueAt: Date.now() + BACKGROUND_JOB_INTERVAL_MS, enabled: true, handler,
+        id: job.id, intervalMs: job.intervalMs, ...job.extra,
+        dueAt: Date.now() + job.intervalMs, enabled: true, handler,
       });
       attachment = token;
     } catch (error) {
@@ -73,7 +89,7 @@ function registerExpireDueJob(ctx, organizer) {
     token.active = false;
     try {
       token.jobs.schedule({
-        id: 'graph-organize.expire-due', intervalMs: BACKGROUND_JOB_INTERVAL_MS, enabled: false,
+        id: job.id, intervalMs: job.intervalMs, ...job.extra, enabled: false,
         handler: async () => ({ stats: { status: 'detached' } }),
       });
     } catch { /* provider or switch already gone; the inactive token is a no-op */ }

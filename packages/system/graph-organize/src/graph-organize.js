@@ -14,6 +14,7 @@ import {
 
 export const GRAPH_ORGANIZE_SERVICE = 'graphOrganize';
 export const GRAPH_ORGANIZE_SWITCH_ID = 'graph.organize';
+export const GRAPH_ORGANIZE_DUE_SWITCH_ID = 'graph-organize.organize-due';
 export const GRAPH_ORGANIZE_SWITCHES = Object.freeze([
   Object.freeze({
     id: GRAPH_ORGANIZE_SWITCH_ID,
@@ -21,6 +22,13 @@ export const GRAPH_ORGANIZE_SWITCHES = Object.freeze([
     owner: 'graph-organize',
     default: true,
     effect: Object.freeze({ frontend: 'controls.graph.organize', backend: 'graph-organize.enabled' }),
+  }),
+  Object.freeze({
+    id: GRAPH_ORGANIZE_DUE_SWITCH_ID,
+    title: 'Graph organize due scheduler',
+    owner: 'graph-organize',
+    default: true,
+    effect: Object.freeze({ frontend: 'controls.graph.organize-due', backend: 'graph-organize.organize-due.enabled' }),
   }),
 ]);
 export const GRAPH_ORGANIZE_DEFAULTS = Object.freeze({
@@ -48,6 +56,7 @@ const STATE_PRIORITY = new Map([
   ['active', 0], ['contested', 1], ['verified', 2], ['weakened', 3], ['stale', 4], ['candidate', 5],
 ]);
 const SEMANTIC_DUPLICATE_THRESHOLD = 0.97;
+const ORGANIZE_DUE_LIMIT = 20;
 const RULE_GRAY_CONFLICT_THRESHOLD = 0.55;
 const RULE_PROPOSAL_COOLDOWN_MS = 30 * 24 * 60 * 60 * 1000;
 const RULE_TERMINAL_STATES = new Set(['retired', 'superseded', 'rejected']);
@@ -360,6 +369,7 @@ export class GraphOrganizer {
       status: { value: () => this.#status(), enumerable: false, writable: false, configurable: false },
       supersedeChain: { value: (nodeId) => this.#supersedeChain(nodeId), enumerable: false, writable: false, configurable: false },
       expireDue: { value: (input) => this.#expireDue(input), enumerable: false, writable: false, configurable: false },
+      organizeDue: { value: () => this.#organizeDue(), enumerable: false, writable: false, configurable: false },
     });
   }
 
@@ -369,6 +379,16 @@ export class GraphOrganizer {
     } catch (error) {
       if (error && error.code === 'SWITCH_UNKNOWN') return false;
       throw error;
+    }
+  }
+
+  #isDueEnabled() {
+    try {
+      return this.#switches.isEnabled(GRAPH_ORGANIZE_DUE_SWITCH_ID) === true;
+    } catch (error) {
+      if (error && error.code === 'SWITCH_UNKNOWN') return false;
+      const detail = error && typeof error.message === 'string' && error.message.length > 0 ? error.message : 'unknown switch error';
+      throw new GraphOrganizeError('GRAPH_ORGANIZE_DUE_SWITCH_FAILED', 'organize-due switch evaluation failed for ' + GRAPH_ORGANIZE_DUE_SWITCH_ID + ': ' + detail);
     }
   }
 
@@ -445,6 +465,15 @@ export class GraphOrganizer {
       `SELECT COUNT(*) AS n FROM ${CANDIDATE_TABLE} c LEFT JOIN ${LEDGER_TABLE} i ON i.candidate_id = c.candidate_id WHERE i.candidate_id IS NULL`,
     );
     return row.n;
+  }
+
+  #pendingCountReadOnly() {
+    let ledgerExists = false;
+    try {
+      ledgerExists = Boolean(this.#store.get("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?", LEDGER_TABLE));
+    } catch { ledgerExists = false; }
+    if (!ledgerExists) return this.#store.get(`SELECT COUNT(*) AS n FROM ${CANDIDATE_TABLE}`).n;
+    return this.#pendingCount();
   }
 
   #status() {
@@ -537,6 +566,39 @@ export class GraphOrganizer {
     return step(0);
   }
 
+  #organizeDue() {
+    if (!this.#isEnabled()) {
+      return { ...this.#pausedReport(), mode: 'organize-due', switchId: GRAPH_ORGANIZE_DUE_SWITCH_ID };
+    }
+    if (!this.#isDueEnabled()) {
+      return {
+        status: 'idle', state: 'idle', enabled: true, dueEnabled: false, mode: 'organize-due',
+        switchId: GRAPH_ORGANIZE_DUE_SWITCH_ID, code: 'GRAPH_ORGANIZE_DUE_DISABLED',
+        reason: 'graph-organize.organize-due is disabled',
+        ...this.#emptyCounts(),
+      };
+    }
+    const source = this.#sourceState();
+    if (!source.available) {
+      return { ...this.#noSourceReport(source.reason), mode: 'organize-due', dueEnabled: true, switchId: GRAPH_ORGANIZE_DUE_SWITCH_ID };
+    }
+    const pending = this.#pendingCountReadOnly();
+    if (pending === 0) {
+      return {
+        status: 'idle', state: 'idle', enabled: true, dueEnabled: true, mode: 'organize-due',
+        switchId: GRAPH_ORGANIZE_DUE_SWITCH_ID, pending: 0, ...this.#emptyCounts(),
+      };
+    }
+    const limit = Math.min(ORGANIZE_DUE_LIMIT, this.#maxLimit);
+    const decorate = (report) => ({
+      ...report, mode: 'organize-due', dueEnabled: true,
+      switchId: GRAPH_ORGANIZE_DUE_SWITCH_ID, pendingBefore: pending, limit,
+    });
+    const report = this.#organize({ limit });
+    if (isThenable(report)) return Promise.resolve(report).then(decorate);
+    return decorate(report);
+  }
+
   #finishReport(report) {
     report.pending = this.#pendingCount();
     report.status = report.errors.length > 0 ? 'degraded' : 'ok';
@@ -575,7 +637,8 @@ export class GraphOrganizer {
       threshold = callThresholdProvider(this.#thresholdProvider, this.#thresholdContext(prepared));
     } catch (error) {
       if (error instanceof GraphOrganizeError) throw error;
-      throw new GraphOrganizeError('GRAPH_ORGANIZE_THRESHOLD_FAILED', 'thresholdProvider failed while evaluating a candidate');
+      const detail = error && typeof error.message === 'string' && error.message.length > 0 ? ': ' + error.message : '';
+      throw new GraphOrganizeError('GRAPH_ORGANIZE_THRESHOLD_FAILED', 'thresholdProvider failed while evaluating candidate ' + candidate.candidateId + detail, { candidateId: candidate.candidateId });
     }
     if (isThenable(threshold)) return Promise.resolve(threshold).then((resolved) => this.#applyDecision(prepared, resolved));
     return this.#applyDecision(prepared, threshold);

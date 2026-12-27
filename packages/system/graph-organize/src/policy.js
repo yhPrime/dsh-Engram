@@ -209,13 +209,22 @@ export function normalizeThresholdProvider(provider) {
 
 export function callThresholdProvider(info, context) {
   if (!info) return createDefaultDormantThreshold();
+  const failureContext = (error) => {
+    const candidateId = context && typeof context.candidateId === 'string' && context.candidateId.length > 0 ? context.candidateId : null;
+    const raw = error instanceof Error ? String(error.message || error.name) : '';
+    const detail = raw.replace(/[\u0000-\u001f\u007f]/gu, ' ').slice(0, 300);
+    return {
+      candidateId,
+      detail: detail.length > 0 ? ': ' + detail : '',
+      details: { cause: error instanceof Error ? error.name : 'Error', ...(candidateId ? { candidateId } : {}) },
+    };
+  };
   let raw;
   try {
     raw = info.fn.call(info.thisArg, context, context);
   } catch (error) {
-    throw new GraphOrganizeError('GRAPH_ORGANIZE_THRESHOLD_FAILED', 'thresholdProvider threw while evaluating a candidate', {
-      cause: error instanceof Error ? error.name : 'Error',
-    });
+    const failure = failureContext(error);
+    throw new GraphOrganizeError('GRAPH_ORGANIZE_THRESHOLD_FAILED', 'thresholdProvider threw while evaluating candidate ' + (failure.candidateId ?? 'unknown') + failure.detail, failure.details);
   }
   const parseOrInvalid = (value) => {
     try {
@@ -235,9 +244,8 @@ export function callThresholdProvider(info, context) {
     return Promise.resolve(raw).then(
       (value) => parseOrInvalid(value),
       (error) => {
-        throw new GraphOrganizeError('GRAPH_ORGANIZE_THRESHOLD_FAILED', 'thresholdProvider rejected while evaluating a candidate', {
-          cause: error instanceof Error ? error.name : 'Error',
-        });
+        const failure = failureContext(error);
+        throw new GraphOrganizeError('GRAPH_ORGANIZE_THRESHOLD_FAILED', 'thresholdProvider rejected while evaluating candidate ' + (failure.candidateId ?? 'unknown') + failure.detail, failure.details);
       },
     );
   }

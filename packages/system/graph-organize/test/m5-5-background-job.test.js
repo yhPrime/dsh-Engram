@@ -19,6 +19,7 @@ import { registerExperienceDefinition } from '../../../packs/experience/src/inde
 import { GRAPH_ORGANIZE_SERVICE, graphOrganizePlugin } from '../src/index.js';
 
 const JOB_ID = 'graph-organize.expire-due';
+const DUE_JOB_ID = 'graph-organize.organize-due';
 
 test('M5-5 graph-organize registers expire-due only when backgroundJobs arrives and its scheduled drain runs the real TTL sweep', async (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'engram-graph-m55-job-'));
@@ -63,20 +64,32 @@ test('M5-5 graph-organize registers expire-due only when backgroundJobs arrives 
   assert.equal(job.enabled, true);
   assert.equal(job.status, 'pending');
   assert.equal(job.intervalMs, 60000);
+  const dueJob = scheduler.status().jobs.find((entry) => entry.jobId === DUE_JOB_ID);
+  assert.ok(dueJob, 'graph-organize also registers its organize-due job when backgroundJobs arrives late');
+  assert.equal(dueJob.enabled, true);
+  assert.equal(dueJob.status, 'pending');
+  assert.equal(dueJob.intervalMs, 15000);
+  assert.equal(dueJob.maxAttempts, 100);
   const deferralMs = Date.parse(job.nextRunAt) - Date.parse(job.createdAt);
   assert.ok(deferralMs >= 59999 && deferralMs <= 60001, 'first TTL sweep is deferred by one cadence interval: ' + deferralMs);
+  const dueDeferralMs = Date.parse(dueJob.nextRunAt) - Date.parse(dueJob.createdAt);
+  assert.ok(dueDeferralMs >= 14999 && dueDeferralMs <= 15001, 'first organize sweep is deferred by one 15s cadence interval: ' + dueDeferralMs);
   assert.equal(job.lastStats, null);
   assert.equal(job.cursor, null);
 
-  const due = Date.parse(job.nextRunAt);
-  assert.equal((await scheduler.drain({ now: due - 1 })).selected, 0, 'first sweep is deferred by one cadence interval');
+  const earliest = Math.min(Date.parse(job.nextRunAt), Date.parse(dueJob.nextRunAt));
+  assert.equal((await scheduler.drain({ now: earliest - 1 })).selected, 0, 'first sweeps are deferred by one cadence interval');
   assert.equal(graph.getNode(node.id).state, 'active');
 
+  const due = Date.parse(job.nextRunAt);
   const drained = await scheduler.drain({ now: due });
   assert.equal(drained.status, 'ok');
-  assert.equal(drained.succeeded, 1);
-  assert.equal(drained.results[0].jobId, JOB_ID);
-  assert.equal(drained.results[0].outcome, 'ok');
+  assert.equal(drained.succeeded, 2);
+  const expireResult = drained.results.find((result) => result.jobId === JOB_ID);
+  const dueResult = drained.results.find((result) => result.jobId === DUE_JOB_ID);
+  assert.equal(expireResult.outcome, 'ok');
+  assert.equal(dueResult.outcome, 'ok');
+  assert.equal(dueResult.stats.mode, 'organize-due');
   const after = scheduler.status().jobs.find((entry) => entry.jobId === JOB_ID);
   assert.equal(after.enabled, true);
   assert.equal(after.status, 'pending');
@@ -103,7 +116,11 @@ test('M5-5 graph-organize registers expire-due only when backgroundJobs arrives 
   // The same handler sees graph.organize paused as a successful job result with paused stats.
   switches.setEnabled('graph.organize', false);
   const paused = await scheduler.drain({ now: due + 60000 });
-  assert.equal(paused.results[0].outcome, 'ok');
+  const pausedExpire = paused.results.find((result) => result.jobId === JOB_ID);
+  const pausedDue = paused.results.find((result) => result.jobId === DUE_JOB_ID);
+  assert.equal(pausedExpire.outcome, 'ok');
+  assert.equal(pausedDue.outcome, 'ok');
+  assert.equal(pausedDue.stats.status, 'paused');
   const pausedJob = scheduler.status().jobs.find((entry) => entry.jobId === JOB_ID);
   assert.equal(pausedJob.lastStats.status, 'paused');
   assert.equal(pausedJob.lastStats.enabled, false);
@@ -180,15 +197,17 @@ test('M5-5 detach on backgroundJobs provider loss disables the persisted TTL job
   assert.equal(reattached.nextRunAt, initial.nextRunAt, 'remount preserves the persisted schedule row');
   const remountDrain = await second.drain({ now: due });
   assert.equal(remountDrain.status, 'ok');
-  assert.equal(remountDrain.selected, 1);
-  assert.equal(remountDrain.succeeded, 1);
-  assert.equal(remountDrain.results[0].jobId, JOB_ID);
-  assert.equal(remountDrain.results[0].outcome, 'ok');
-  assert.equal(remountDrain.results[0].stats.status, 'ok');
-  assert.equal(remountDrain.results[0].stats.transitioned, 1);
-  assert.equal(remountDrain.results[0].stats.expired, 1);
-  assert.equal(remountDrain.results[0].stats.results[0].nodeId, node.id);
-  assert.equal(remountDrain.results[0].stats.results[0].fromState, 'active');
-  assert.equal(remountDrain.results[0].stats.results[0].toState, 'expired');
+  assert.equal(remountDrain.selected, 2);
+  assert.equal(remountDrain.succeeded, 2);
+  const remountExpire = remountDrain.results.find((result) => result.jobId === JOB_ID);
+  const remountDue = remountDrain.results.find((result) => result.jobId === DUE_JOB_ID);
+  assert.equal(remountExpire.outcome, 'ok');
+  assert.equal(remountDue.outcome, 'ok');
+  assert.equal(remountExpire.stats.status, 'ok');
+  assert.equal(remountExpire.stats.transitioned, 1);
+  assert.equal(remountExpire.stats.expired, 1);
+  assert.equal(remountExpire.stats.results[0].nodeId, node.id);
+  assert.equal(remountExpire.stats.results[0].fromState, 'active');
+  assert.equal(remountExpire.stats.results[0].toState, 'expired');
   assert.equal(graph.getNode(node.id).state, 'expired', 'the reattached real handler swept the retained pending TTL transition');
 });

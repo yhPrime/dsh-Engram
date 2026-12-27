@@ -168,11 +168,14 @@ test('plugin publishes the frozen-period own service surface, exact injections, 
   assert.equal(GraphOrganizeRuntime, GraphOrganizer);
   assert.equal(DEFAULT_POLICY_VERSION, 'graph-organize-v0');
   assert.deepEqual(GRAPH_ORGANIZE_DEFAULTS, { defaultLimit: 20, maxLimit: 100, policyVersion: 'graph-organize-v0' });
-  assert.deepEqual(GRAPH_ORGANIZE_SWITCHES.map((entry) => entry.id), [GRAPH_ORGANIZE_SWITCH_ID]);
+  assert.deepEqual(GRAPH_ORGANIZE_SWITCHES.map((entry) => entry.id), [GRAPH_ORGANIZE_SWITCH_ID, 'graph-organize.organize-due']);
   assert.equal(GRAPH_ORGANIZE_SWITCHES[0].owner, 'graph-organize');
   assert.equal(GRAPH_ORGANIZE_SWITCHES[0].default, true);
+  assert.equal(GRAPH_ORGANIZE_SWITCHES[1].owner, 'graph-organize');
+  assert.equal(GRAPH_ORGANIZE_SWITCHES[1].default, true);
   assert.equal(Object.isFrozen(GRAPH_ORGANIZE_SWITCHES), true);
   assert.equal(Object.isFrozen(GRAPH_ORGANIZE_SWITCHES[0]), true);
+  assert.equal(Object.isFrozen(GRAPH_ORGANIZE_SWITCHES[1]), true);
   assert.deepEqual(Object.getOwnPropertyNames(GraphOrganizer.prototype), ['constructor']);
   assert.throws(() => graphOrganizePlugin.apply(null, { unknown: true }), isGraphError('GRAPH_ORGANIZE_INVALID'));
   const dummyStore = { get() {}, all() {}, run() {}, exec() {}, transaction() {} };

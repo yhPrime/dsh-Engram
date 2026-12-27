@@ -66,7 +66,7 @@ test('engram-graph-organize is an MIT new-package workspace member with local-on
     'GRAPH_ORGANIZE_NO_SOURCE', 'GRAPH_ORGANIZE_FEATURE_DISABLED', 'GRAPH_ORGANIZE_THRESHOLD_FAILED',
     'GRAPH_ORGANIZE_THRESHOLD_INVALID', 'GRAPH_ORGANIZE_TYPE_UNAVAILABLE',
     'engram_graph_organize_items', 'engram_graph_organize_audit',
-    '零副作用', 'Workspace linkage, including the root `package-lock.json`', 'no automatic candidate scheduler or startup replay',
+    '零副作用', 'Workspace linkage, including the root `package-lock.json`', 'graph-organize.organize-due', 'no startup replay',
     'optional background-jobs',
   ]) assert.ok(readme.includes(phrase), 'README must document: ' + phrase);
 });
@@ -99,11 +99,14 @@ test('src imports only Node built-ins and package-local modules; no kernel, cont
   assert.equal(module.DEFAULT_POLICY_VERSION, 'graph-organize-v0');
   assert.deepEqual(module.GRAPH_ORGANIZE_DEFAULTS, { defaultLimit: 20, maxLimit: 100, policyVersion: 'graph-organize-v0' });
   assert.deepEqual(module.GRAPH_ORGANIZE_DECISIONS, ['active', 'dormant', 'reject', 'draft']);
-  assert.deepEqual(module.GRAPH_ORGANIZE_SWITCHES.map((entry) => entry.id), ['graph.organize']);
+  assert.deepEqual(module.GRAPH_ORGANIZE_SWITCHES.map((entry) => entry.id), ['graph.organize', 'graph-organize.organize-due']);
   assert.equal(module.GRAPH_ORGANIZE_SWITCHES[0].owner, 'graph-organize');
   assert.equal(module.GRAPH_ORGANIZE_SWITCHES[0].default, true);
+  assert.equal(module.GRAPH_ORGANIZE_SWITCHES[1].owner, 'graph-organize');
+  assert.equal(module.GRAPH_ORGANIZE_SWITCHES[1].default, true);
   assert.equal(Object.isFrozen(module.GRAPH_ORGANIZE_SWITCHES), true);
   assert.equal(Object.isFrozen(module.GRAPH_ORGANIZE_SWITCHES[0]), true);
+  assert.equal(Object.isFrozen(module.GRAPH_ORGANIZE_SWITCHES[1]), true);
   assert.deepEqual(Object.getOwnPropertyNames(module.GraphOrganizer.prototype), ['constructor']);
   assert.equal(typeof module.registerGraphOrganizeDefinition, 'function');
 });

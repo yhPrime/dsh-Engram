@@ -12,7 +12,7 @@ Scope:
   list or promotion thresholds. Target type definitions come from the injected
   `schemaRegistry`; promotion policy comes from the injected `thresholdProvider`.
 - It does not connect to or modify the skill pack. If no schema definition is registered for a candidate kind (for example `skill` when the skill pack is not mounted), that candidate is recorded as `skipped` with `GRAPH_ORGANIZE_TYPE_UNAVAILABLE`; no skill node is written.
-- The organizer is invoked on demand via `organize` / `organizeCandidate`; it owns no automatic candidate scheduler or startup replay. With optional `backgroundJobs` it only registers the due-expiry sweep described below.
+- The organizer is invoked on demand via `organize` / `organizeCandidate`, and also runs the bounded automatic candidate scheduler `organizeDue` described below. `organizeDue` is registered as the optional `backgroundJobs` job `graph-organize.organize-due` (every 15 seconds, at most 20 pending candidates per round, with no startup replay); with optional `backgroundJobs` the plugin also registers the due-expiry sweep `graph-organize.expire-due`.
 
 ## Service
 
@@ -30,12 +30,18 @@ returning the service, or `null`. Missing `embeddingLocal` never blocks exact de
 organizing; it only disables the optional semantic-dedupe pass (fail-closed).
 
 The provided service is named `GRAPH_ORGANIZE_SERVICE` (`'graphOrganize'`).
-It exposes five **own** non-enumerable, non-writable, non-configurable methods: `organize`, `organizeCandidate`, `status`, `supersedeChain` and `expireDue`.
+It exposes six **own** non-enumerable, non-writable, non-configurable methods: `organize`, `organizeCandidate`, `status`, `supersedeChain`, `expireDue` and `organizeDue`.
 `GraphOrganizer.prototype` has only `constructor`; `GraphOrganizeRuntime` is an alias of
 `GraphOrganizer`. Internal helpers are private fields, not enumerable public surface.
 
 The feature switch is `GRAPH_ORGANIZE_SWITCH_ID` (`'graph.organize'`), owned by
-`'graph-organize'`, default `true`. While it is off:
+`'graph-organize'`, default `true`. A second independent switch `GRAPH_ORGANIZE_DUE_SWITCH_ID`
+(`'graph-organize.organize-due'`), also owned by `'graph-organize'` and default `true`, controls
+only the automatic `organizeDue` scheduler: when off, `organizeDue` returns an `idle` shape with
+`dueEnabled: false`, `code: 'GRAPH_ORGANIZE_DUE_DISABLED'` and zero counts **before** reading
+candidates or touching the store, and the `graph-organize.organize-due` background job keeps
+succeeding without organizing anything. Turning `graph.organize` off pauses both on-demand and
+scheduled work. While `graph.organize` is off:
 
 - plugin activation still only registers the switch, validates options and provides the
   service; it performs no store access and creates no organizer tables;
@@ -422,6 +428,26 @@ with `enabled: true`, `sourceAvailable: false`, `code: 'GRAPH_ORGANIZE_NO_SOURCE
 
 `state` is `'pending'` while unprocessed auto candidates exist, otherwise `'ready'`.
 `status()` is synchronous; it only reads when enabled and the source is available.
+
+### `organizeDue()`
+
+Bounded automatic candidate scheduler entry, exposed as the background-jobs job
+`graph-organize.organize-due` (interval `15000` ms, first run deferred by one interval,
+`maxAttempts: 100` with background-jobs exponential backoff; lease/single-flight/detach and
+remount semantics are owned by background-jobs). Each call checks switches first in memory:
+`graph.organize` off returns the paused shape; `graph-organize.organize-due` off returns
+`{status:'idle', state:'idle', enabled:true, dueEnabled:false, mode:'organize-due',
+switchId:'graph-organize.organize-due', code:'GRAPH_ORGANIZE_DUE_DISABLED', ...zero counts,
+results:[], errors:[]}` without store access. Otherwise it checks the auto-production source and
+counts pending (unledgered) candidates with a read-only query: zero pending returns an `idle`
+shape (`pending: 0`, zero counts) without creating organizer tables or writing anything. With
+pending candidates it calls `organize({ limit: Math.min(20, maxLimit) })`, so at most 20
+candidates are judged per round, and decorates the report (or Promise for async providers) with
+`mode:'organize-due'`, `dueEnabled:true`, `switchId`, `pendingBefore` and `limit`. Per-candidate
+exceptions stay isolated in `errors:[{candidateId, code, message}]` with `status:'degraded'`,
+leave no ledger row for the failed candidate and are retried on the next 15s round; already
+ledgered candidates are skipped idempotently by `organize`. A switch evaluation error other than
+an unknown switch throws `GRAPH_ORGANIZE_DUE_SWITCH_FAILED` with the switch id in the message.
 
 ### `expireDue({ now?, limit? }?)`
 
