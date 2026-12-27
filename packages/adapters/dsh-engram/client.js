@@ -6,382 +6,382 @@ window.__ModuleLoader__.load({
     const h = React.createElement;
     const THEME = { text: 'var(--dsw-alias-label-primary)', muted: 'var(--dsw-alias-label-secondary)', caption: 'var(--dsw-alias-label-caption)', background: 'var(--dsw-alias-bg-base)', panel: 'var(--dsw-alias-bg-layer-1)', raised: 'var(--dsw-alias-bg-layer-2)', card: 'var(--dsw-alias-card-fill)', border: 'var(--dsw-alias-border-l2)', borderStrong: 'var(--dsw-alias-border-l3)', accent: 'var(--dsw-alias-label-primary-bluish)' };
     const THEME_CSS = [
-      '[data-engram-client] { color: var(--dsw-alias-label-primary); font-size: 14px; line-height: 1.5; }',
+      '[data-engram-client] { --eng-bg: var(--dsw-alias-bg-base); --eng-surface-1: var(--dsw-alias-bg-layer-1); --eng-surface-2: var(--dsw-alias-bg-layer-2); --eng-card: var(--dsw-alias-card-fill); --eng-hover: var(--dsw-alias-card-fill-hover); --eng-ink: var(--dsw-alias-label-primary); --eng-ink-2: var(--dsw-alias-label-secondary); --eng-ink-3: var(--dsw-alias-label-caption); --eng-accent: var(--dsw-alias-label-primary-bluish); --eng-on-accent: var(--dsw-alias-label-primary-foreground); --eng-line: color-mix(in srgb, var(--eng-ink) 8%, transparent); --eng-host-border-2: var(--dsw-alias-border-l2); --eng-host-border-3: var(--dsw-alias-border-l3); --eng-accent-soft: color-mix(in srgb, var(--eng-accent) 8%, transparent); --eng-s1: 4px; --eng-s2: 8px; --eng-s3: 16px; --eng-s4: 20px; --eng-s5: 24px; --eng-s6: 32px; --eng-r-xs: 6px; --eng-r-sm: 8px; --eng-r-md: 10px; --eng-r-lg: 12px; --eng-r-xl: 14px; --eng-r-2xl: 16px; --eng-r-full: 999px; --eng-fs-caption: 11px; --eng-fs-meta: 12px; --eng-fs-body: 13px; --eng-fs-base: 14px; --eng-fs-title-sm: 16px; --eng-fs-title: 18px; --eng-fs-page: 22px; --eng-fs-display: 26px; --eng-fw-regular: 400; --eng-fw-medium: 500; --eng-fw-semibold: 600; --eng-fw-bold: 700; --eng-dur-fast: 120ms; --eng-dur-base: 140ms; --eng-font-sans: Inter, "Segoe UI", "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei UI", "Noto Sans SC", sans-serif; color: var(--eng-ink); font-size: 14px; line-height: 1.5; font-family: var(--eng-font-sans); font-variant-numeric: tabular-nums; }',
       '[data-engram-client] *, [data-engram-client] *::before, [data-engram-client] *::after { box-sizing: border-box; }',
-      '.engram-shell { box-sizing: border-box; width: 100%; max-width: 1120px; margin: 0 auto; padding: 28px; color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-base); border: 1px solid var(--dsw-alias-border-l2); border-radius: 16px; }',
-      '.engram-hero { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 18px; }',
-      '.engram-title { margin: 0; font-size: 26px; line-height: 1.2; font-weight: 650; letter-spacing: -0.02em; }',
-      '.engram-subtitle { margin: 6px 0 0; color: var(--dsw-alias-label-secondary); }',
-      '.engram-overline { display: inline-flex; align-items: center; gap: 8px; color: var(--dsw-alias-label-caption); font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 6px; }',
-      '.engram-overview { display: flex; flex-wrap: wrap; gap: 18px; padding: 12px 0; margin-bottom: 8px; }',
+      '.engram-shell { box-sizing: border-box; width: 100%; max-width: 1120px; margin: 0 auto; padding: var(--eng-s6); color: var(--eng-ink); background: var(--eng-bg); border: 0; border-radius: var(--eng-r-2xl); }',
+      '.engram-hero { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: var(--eng-s3); margin-bottom: var(--eng-s4); }',
+      '.engram-title { margin: 0; font-size: var(--eng-fs-display); line-height: 1.2; font-weight: var(--eng-fw-bold); letter-spacing: -0.02em; }',
+      '.engram-subtitle { margin: var(--eng-s1) 0 0; color: var(--eng-ink-2); }',
+      '.engram-overline { display: inline-flex; align-items: center; gap: var(--eng-s2); color: var(--eng-ink-3); font-size: var(--eng-fs-caption); font-weight: var(--eng-fw-semibold); letter-spacing: 0;  margin-bottom: var(--eng-s1); }',
+      '.engram-overview { display: flex; flex-wrap: wrap; gap: var(--eng-s4); padding: var(--eng-s2) 0; margin-bottom: var(--eng-s2); }',
       '.engram-stat { display: flex; flex-direction: column; min-width: 74px; }',
-      '.engram-stat strong { font-size: 20px; font-weight: 600; line-height: 1.2; }',
-      '.engram-stat span { color: var(--dsw-alias-label-secondary); font-size: 11px; margin-top: 2px; }',
-      '.engram-tabs { display: flex; flex-wrap: wrap; gap: 2px; margin-bottom: 18px; border-bottom: 1px solid var(--dsw-alias-border-l2); }',
-      '.engram-workbench { padding-top: 2px; }',
-      '[data-engram-client] .engram-tab { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--dsw-alias-label-secondary); padding: 10px 14px; font-weight: 500; white-space: nowrap; }',
-      '[data-engram-client] .engram-tab:hover { background: transparent; color: var(--dsw-alias-label-primary); }',
-      '[data-engram-client] .engram-tab[aria-selected="true"] { color: var(--dsw-alias-label-primary); border-bottom-color: var(--dsw-alias-label-primary-bluish); font-weight: 600; }',
-      '.engram-panel-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 14px; }',
-      '.engram-section-title { margin: 0; font-size: 18px; line-height: 1.3; font-weight: 600; }',
-      '.engram-muted { color: var(--dsw-alias-label-secondary); font-size: 12px; }',
-      '.engram-caption { color: var(--dsw-alias-label-caption); font-size: 11px; }',
-      '.engram-stack { display: grid; gap: 14px; }',
-      '.engram-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }',
-      '.engram-card { padding: 14px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 12px; background: var(--dsw-alias-card-fill); }',
-      '.engram-card-title { font-weight: 600; font-size: 14px; margin: 0 0 4px; line-height: 1.4; }',
-      '.engram-row { display: flex; align-items: flex-start; gap: 10px; }',
+      '.engram-stat strong { font-size: var(--eng-fs-page); font-weight: var(--eng-fw-semibold); line-height: 1.2; }',
+      '.engram-stat span { color: var(--eng-ink-2); font-size: var(--eng-fs-caption); margin-top: var(--eng-s1); }',
+      '.engram-tabs { display: flex; flex-wrap: wrap; gap: var(--eng-s1); margin-bottom: var(--eng-s4); border-bottom: 1px solid var(--eng-line); }',
+      '.engram-workbench { padding-top: var(--eng-s1); }',
+      '[data-engram-client] .engram-tab { border: 0; border-bottom: 0; border-radius: 0; background: transparent; color: var(--eng-ink-2); padding: var(--eng-s2) var(--eng-s3); font-weight: var(--eng-fw-medium); white-space: nowrap; }',
+      '[data-engram-client] .engram-tab:hover { background: transparent; color: var(--eng-ink); }',
+      '[data-engram-client] .engram-tab[aria-selected="true"] { color: var(--eng-ink);  font-weight: var(--eng-fw-semibold); }',
+      '.engram-panel-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--eng-s2); margin-bottom: var(--eng-s3); }',
+      '.engram-section-title { margin: 0; font-size: var(--eng-fs-title); line-height: 1.3; font-weight: var(--eng-fw-semibold); }',
+      '.engram-muted { color: var(--eng-ink-2); font-size: var(--eng-fs-meta); }',
+      '.engram-caption { color: var(--eng-ink-3); font-size: var(--eng-fs-caption); }',
+      '.engram-stack { display: grid; gap: var(--eng-s3); }',
+      '.engram-grid { display: grid; gap: var(--eng-s2); grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }',
+      '.engram-card { padding: var(--eng-s3); border: 0; border-radius: var(--eng-r-lg); background: var(--eng-card); }',
+      '.engram-card-title { font-weight: var(--eng-fw-semibold); font-size: var(--eng-fs-base); margin: 0 0 var(--eng-s1); line-height: 1.4; }',
+      '.engram-row { display: flex; align-items: flex-start; gap: var(--eng-s2); }',
       '.engram-row-main { min-width: 0; flex: 1; }',
-      '.engram-badge { display: inline-flex; align-items: center; border: 1px solid var(--dsw-alias-border-l3); border-radius: 999px; padding: 1px 8px; color: var(--dsw-alias-label-secondary); font-size: 11px; line-height: 1.6; white-space: nowrap; }',
-      '.engram-badge-accent { color: var(--dsw-alias-label-primary-bluish); border-color: var(--dsw-alias-label-primary-bluish); }',
-      '.engram-dot { width: 8px; height: 8px; border-radius: 999px; display: inline-block; flex: none; margin-top: 6px; background: var(--dsw-alias-label-caption); }',
-      '.engram-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }',
-      '.engram-segmented { display: inline-flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--dsw-alias-bg-layer-2); border: 1px solid var(--dsw-alias-border-l2); }',
-      '[data-engram-client] .engram-segmented button { border-color: transparent; background: transparent; padding: 5px 10px; }',
-      '[data-engram-client] .engram-segmented button[aria-pressed="true"] { background: var(--dsw-alias-bg-layer-1); border-color: var(--dsw-alias-border-l3); font-weight: 600; }',
-      '.engram-chip-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }',
-      '.engram-canvas-wrap { overflow: hidden; border: 1px solid var(--dsw-alias-border-l2); border-radius: 12px; background: var(--dsw-alias-bg-layer-2); }',
+      '.engram-badge { display: inline-flex; align-items: center; border: 0; border-radius: var(--eng-r-full); padding: var(--eng-s1) var(--eng-s2); color: var(--eng-ink-2); font-size: var(--eng-fs-caption); line-height: 1.6; white-space: nowrap; }',
+      '.engram-badge-accent { color: var(--eng-ink);  }',
+      '.engram-dot { width: 8px; height: 8px; border-radius: var(--eng-r-full); display: inline-block; flex: none; margin-top: var(--eng-s1); background: var(--eng-ink-3); }',
+      '.engram-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--eng-s2); margin-bottom: var(--eng-s2); }',
+      '.engram-segmented { display: inline-flex; gap: var(--eng-s1); padding: var(--eng-s1); border-radius: var(--eng-r-md); background: var(--eng-surface-2); border: 0; }',
+      '[data-engram-client] .engram-segmented button {  background: transparent; padding: var(--eng-s1) var(--eng-s2); }',
+      '[data-engram-client] .engram-segmented button[aria-pressed="true"] { background: var(--eng-surface-1);  font-weight: var(--eng-fw-semibold); }',
+      '.engram-chip-row { display: flex; flex-wrap: wrap; gap: var(--eng-s2); margin: var(--eng-s2) 0 0; padding: 0; list-style: none; }',
+      '.engram-canvas-wrap { overflow: hidden; border: 0; border-radius: var(--eng-r-lg); background: var(--eng-surface-2); }',
       '.engram-canvas-wrap canvas { display: block; width: 100%; height: auto; touch-action: manipulation; }',
-      '.engram-legend { display: flex; flex-wrap: wrap; gap: 8px 14px; margin: 12px 0 0; padding: 0; list-style: none; font-size: 12px; }',
-      '.engram-swatch { width: 9px; height: 9px; border-radius: 999px; display: inline-block; margin-right: 5px; vertical-align: -1px; }',
-      '.engram-detail { margin-top: 12px; padding: 14px; border: 1px solid var(--dsw-alias-border-l3); border-radius: 12px; background: var(--dsw-alias-bg-layer-1); }',
+      '.engram-legend { display: flex; flex-wrap: wrap; gap: var(--eng-s2) var(--eng-s3); margin: var(--eng-s2) 0 0; padding: 0; list-style: none; font-size: var(--eng-fs-meta); }',
+      '.engram-swatch { width: 9px; height: 9px; border-radius: var(--eng-r-full); display: inline-block; margin-right: var(--eng-s1); vertical-align: -1px; }',
+      '.engram-detail { margin-top: var(--eng-s2); padding: var(--eng-s3); border: 0; border-radius: var(--eng-r-lg); background: var(--eng-surface-1); }',
       '.engram-timeline { position: relative; margin: 0; padding: 0; list-style: none; }',
-      '.engram-timeline-item { position: relative; padding: 0 0 14px 20px; border-left: 1px solid var(--dsw-alias-border-l3); margin-left: 6px; }',
+      '.engram-timeline-item { position: relative; padding: 0 0 var(--eng-s3) var(--eng-s4); border-left: 1px solid var(--eng-line); margin-left: var(--eng-s1); }',
       '.engram-timeline-item:last-child { padding-bottom: 0; }',
       '.engram-timeline-item .engram-dot { position: absolute; left: -4.5px; top: 6px; }',
-      '.engram-time { font-variant-numeric: tabular-nums; color: var(--dsw-alias-label-secondary); font-size: 12px; }',
-      '.engram-code { font-family: var(--ds-font-family-code, ui-monospace, monospace); font-size: 11px; color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere; }',
-      '.engram-form { display: grid; gap: 8px; margin: 10px 0; padding: 12px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 10px; background: var(--dsw-alias-bg-layer-2); }',
-      '.engram-divider { height: 1px; background: var(--dsw-alias-border-l2); margin: 16px 0; border: 0; }',
-      '.engram-empty { padding: 28px 16px; text-align: center; color: var(--dsw-alias-label-secondary); border: 1px dashed var(--dsw-alias-border-l3); border-radius: 12px; }',
-      '[data-engram-client] button { font: inherit; color: var(--dsw-alias-label-primary); background: var(--dsw-alias-card-fill); border: 1px solid var(--dsw-alias-border-l3); border-radius: 7px; padding: 5px 10px; cursor: pointer; }',
-      '[data-engram-client] button:hover:not(:disabled) { background: var(--dsw-alias-card-fill-hover); }',
+      '.engram-time { font-variant-numeric: tabular-nums; color: var(--eng-ink-2); font-size: var(--eng-fs-meta); }',
+      '.engram-code { font-family: var(--ds-font-family-code, ui-monospace, monospace); font-size: var(--eng-fs-caption); color: var(--eng-ink-2); overflow-wrap: anywhere; }',
+      '.engram-form { display: grid; gap: var(--eng-s2); margin: var(--eng-s2) 0; padding: var(--eng-s2); border: 0; border-radius: var(--eng-r-md); background: var(--eng-surface-2); }',
+      '.engram-divider { height: 1px; background: var(--eng-line); margin: var(--eng-s3) 0; border: 0; }',
+      '.engram-empty { padding: var(--eng-s6) var(--eng-s3); text-align: center; color: var(--eng-ink-2); border: 0; border-radius: var(--eng-r-lg); }',
+      '[data-engram-client] button { font: inherit; color: var(--eng-ink); background: var(--eng-card); border: 0; border-radius: var(--eng-r-sm); padding: var(--eng-s1) var(--eng-s2); cursor: pointer; }',
+      '[data-engram-client] button:hover:not(:disabled) { background: var(--eng-hover); }',
       '[data-engram-client] button:disabled { opacity: 0.5; cursor: not-allowed; }',
-      '[data-engram-client] button[aria-pressed="true"] { border-color: var(--dsw-alias-label-primary-bluish); color: var(--dsw-alias-label-primary-bluish); }',
-      '[data-engram-client] input, [data-engram-client] textarea, [data-engram-client] select { font: inherit; color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-layer-2); border: 1px solid var(--dsw-alias-border-l3); border-radius: 6px; }',
-      '[data-engram-client] input::placeholder, [data-engram-client] textarea::placeholder { color: var(--dsw-alias-label-caption); }',
-      '[data-engram-client] select option { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-layer-2); }',
-      '[data-engram-client] :focus-visible { outline: 2px solid var(--dsw-alias-label-primary-bluish); outline-offset: 2px; }',
-      '@media (max-width: 640px) { .engram-shell { padding: 16px; border-radius: 12px; } .engram-tabs { overflow-x: auto; flex-wrap: nowrap; } .engram-title { font-size: 22px; } }',
+      '[data-engram-client] button[aria-pressed="true"] {  color: var(--eng-ink); }',
+      '[data-engram-client] input, [data-engram-client] textarea, [data-engram-client] select { font: inherit; color: var(--eng-ink); background: var(--eng-surface-2); border: 0; border-radius: var(--eng-r-xs); }',
+      '[data-engram-client] input::placeholder, [data-engram-client] textarea::placeholder { color: var(--eng-ink-3); }',
+      '[data-engram-client] select option { color: var(--eng-ink); background: var(--eng-surface-2); }',
+      '[data-engram-client] :focus-visible { outline: 2px solid var(--eng-accent); outline-offset: 2px; }',
+      '@media (max-width: 640px) { .engram-shell { padding: var(--eng-s3); border-radius: var(--eng-r-lg); } .engram-tabs { overflow-x: auto; flex-wrap: nowrap; } .engram-title { font-size: var(--eng-fs-page); } }',
       /* Visual system refresh: matured legacy shell cues, implemented with host tokens only. */
-      '.engram-shell { max-width: 1240px; padding: 32px; border-radius: 20px; background: linear-gradient(180deg, color-mix(in srgb, var(--dsw-alias-bg-layer-1) 94%, var(--dsw-alias-label-primary-bluish)), var(--dsw-alias-bg-base) 260px); box-shadow: 0 1px 2px color-mix(in srgb, var(--dsw-alias-label-primary) 6%, transparent), 0 24px 56px -40px color-mix(in srgb, var(--dsw-alias-label-primary) 30%, transparent); }',
-      '.engram-hero { align-items: center; margin-bottom: 22px; }',
-      '.engram-overline { gap: 9px; margin-bottom: 8px; letter-spacing: 0.1em; }',
-      '.engram-overline > span:first-child { width: 28px !important; height: 28px !important; border: 0 !important; border-radius: 9px !important; color: var(--dsw-alias-label-on-color); background: linear-gradient(140deg, var(--dsw-alias-label-primary-bluish), color-mix(in srgb, var(--dsw-alias-label-primary-bluish) 55%, var(--dsw-alias-bg-base))); box-shadow: 0 6px 16px color-mix(in srgb, var(--dsw-alias-label-primary-bluish) 28%, transparent); font-size: 13px !important; letter-spacing: 0; }',
-      '.engram-title { font-size: 30px; line-height: 1.15; font-weight: 680; letter-spacing: -0.035em; }',
-      '.engram-subtitle { margin-top: 7px; font-size: 13px; line-height: 1.6; }',
-      '.engram-hero > button { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 6px 13px; border-radius: 10px; background: var(--dsw-alias-bg-layer-1); box-shadow: 0 1px 2px color-mix(in srgb, var(--dsw-alias-label-primary) 8%, transparent); }',
-      '.engram-hero > button::before { content: "↻"; font-size: 15px; line-height: 1; color: var(--dsw-alias-label-secondary); }',
-      '.engram-tabs { flex-wrap: nowrap; gap: 4px; margin-bottom: 22px; padding: 4px; overflow-x: auto; border: 1px solid color-mix(in srgb, var(--dsw-alias-border-l2) 72%, var(--dsw-alias-label-caption)); border-radius: 15px; background: color-mix(in srgb, var(--dsw-alias-bg-layer-1) 76%, transparent); backdrop-filter: blur(12px) saturate(1.12); scrollbar-width: thin; }',
-      '[data-engram-client] .engram-tab { flex: 1 1 0; min-height: 36px; padding: 8px 12px; border: 0; border-radius: 11px; font-size: 13px; transition: background 140ms ease, color 140ms ease, box-shadow 140ms ease; }',
-      '[data-engram-client] .engram-tab:hover { background: color-mix(in srgb, var(--dsw-alias-label-primary) 6%, transparent); }',
-      '[data-engram-client] .engram-tab[aria-selected="true"] { background: var(--dsw-alias-bg-layer-1); border-bottom-color: transparent; box-shadow: inset 0 0 0 1px var(--dsw-alias-border-l2), 0 2px 5px color-mix(in srgb, var(--dsw-alias-label-primary) 8%, transparent); font-weight: 620; }',
-      '.engram-panel-head { align-items: center; gap: 16px; margin-bottom: 18px; }',
-      '.engram-section-title { font-size: 18px; line-height: 1.35; font-weight: 660; letter-spacing: -0.012em; }',
-      '.engram-muted { font-size: 12.5px; line-height: 1.65; }',
-      '.engram-card { padding: 18px; border-color: color-mix(in srgb, var(--dsw-alias-border-l2) 82%, var(--dsw-alias-label-caption)); border-radius: 14px; background: color-mix(in srgb, var(--dsw-alias-card-fill) 82%, var(--dsw-alias-bg-layer-1)); box-shadow: 0 1px 2px color-mix(in srgb, var(--dsw-alias-label-primary) 4%, transparent); }',
-      '.engram-card-title { font-size: 14px; line-height: 1.45; font-weight: 630; }',
-      '.engram-badge { padding: 2px 9px; border-color: color-mix(in srgb, var(--dsw-alias-border-l3) 82%, transparent); background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 70%, transparent); font-size: 11px; font-weight: 550; letter-spacing: 0.01em; }',
-      '.engram-badge-accent { color: var(--dsw-alias-label-primary-bluish); border-color: color-mix(in srgb, var(--dsw-alias-label-primary-bluish) 42%, var(--dsw-alias-border-l2)); background: color-mix(in srgb, var(--dsw-alias-label-primary-bluish) 10%, transparent); }',
-      '.engram-toolbar { gap: 9px; margin-bottom: 14px; }',
-      '.engram-segmented { gap: 3px; padding: 3px; border-radius: 11px; background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 88%, var(--dsw-alias-bg-base)); }',
-      '[data-engram-client] .engram-segmented button { min-height: 28px; padding: 4px 12px; border-radius: 8px; font-size: 12px; color: var(--dsw-alias-label-secondary); }',
-      '[data-engram-client] .engram-segmented button[aria-pressed="true"] { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-layer-1); box-shadow: 0 1px 3px color-mix(in srgb, var(--dsw-alias-label-primary) 12%, transparent); font-weight: 620; }',
-      '.engram-canvas-wrap { border-radius: 16px; border-color: color-mix(in srgb, var(--dsw-alias-label-primary-bluish) 22%, var(--dsw-alias-border-l2)); background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--dsw-alias-label-primary-bluish) 7%, transparent), transparent 62%), var(--dsw-alias-bg-layer-2); box-shadow: inset 0 1px 0 color-mix(in srgb, var(--dsw-alias-label-primary) 5%, transparent); }',
-      '.engram-legend { gap: 8px 16px; padding-top: 2px; color: var(--dsw-alias-label-secondary); font-size: 12px; }',
-      '.engram-detail { margin-top: 14px; padding: 16px 18px; border-radius: 14px; border-color: color-mix(in srgb, var(--dsw-alias-label-primary-bluish) 26%, var(--dsw-alias-border-l2)); background: linear-gradient(135deg, color-mix(in srgb, var(--dsw-alias-label-primary-bluish) 5%, var(--dsw-alias-bg-layer-1)), var(--dsw-alias-bg-layer-1)); }',
-      '.engram-form { gap: 10px; margin: 12px 0; padding: 16px; border-radius: 12px; background: var(--dsw-alias-bg-layer-1); box-shadow: inset 0 1px 0 color-mix(in srgb, var(--dsw-alias-label-primary) 4%, transparent); }',
-      '.engram-code { padding: 1px 5px; border-radius: 5px; background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 82%, transparent); }',
-      '.engram-empty { padding: 36px 18px; border-radius: 14px; border-color: var(--dsw-alias-border-l3); background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 55%, transparent); line-height: 1.65; }',
-      '[data-engram-client] button { min-height: 30px; padding: 5px 12px; border-radius: 9px; font-size: 12px; font-weight: 550; background: color-mix(in srgb, var(--dsw-alias-card-fill) 90%, var(--dsw-alias-bg-layer-1)); box-shadow: 0 1px 2px color-mix(in srgb, var(--dsw-alias-label-primary) 5%, transparent); transition: background 120ms ease, border-color 120ms ease, color 120ms ease, box-shadow 120ms ease; }',
-      '[data-engram-client] button:hover:not(:disabled) { border-color: var(--dsw-alias-border-l4, var(--dsw-alias-border-l3)); }',
-      '[data-engram-client] button[aria-pressed="true"] { color: var(--dsw-alias-label-primary-bluish); border-color: color-mix(in srgb, var(--dsw-alias-label-primary-bluish) 58%, var(--dsw-alias-border-l3)); background: color-mix(in srgb, var(--dsw-alias-label-primary-bluish) 9%, var(--dsw-alias-bg-layer-1)); }',
-      '[data-engram-client] input, [data-engram-client] textarea, [data-engram-client] select { min-height: 32px; padding: 5px 9px; border-radius: 8px; transition: border-color 120ms ease, box-shadow 120ms ease; }',
-      '[data-engram-client] input:focus-visible, [data-engram-client] textarea:focus-visible, [data-engram-client] select:focus-visible { outline: none; border-color: var(--dsw-alias-label-primary-bluish); box-shadow: 0 0 0 3px color-mix(in srgb, var(--dsw-alias-label-primary-bluish) 18%, transparent); }',
-      '.engram-row { gap: 12px; }',
-      '.engram-stack { gap: 16px; }',
+      '.engram-shell { max-width: 1240px; padding: var(--eng-s6); border-radius: var(--eng-r-2xl); background: var(--eng-bg); }',
+      '.engram-hero { align-items: center; margin-bottom: var(--eng-s5); }',
+      '.engram-overline { gap: var(--eng-s2); margin-bottom: var(--eng-s2); letter-spacing: 0; }',
+      '.engram-overline > span:first-child { width: 28px !important; height: 28px !important; border: 0 !important; border-radius: var(--eng-r-md) !important; color: var(--eng-ink); background: var(--eng-surface-2); font-size: var(--eng-fs-caption) !important; letter-spacing: 0; }',
+      '.engram-title { font-size: var(--eng-fs-display); line-height: 1.15; font-weight: var(--eng-fw-bold); letter-spacing: -0.035em; }',
+      '.engram-subtitle { margin-top: var(--eng-s2); font-size: var(--eng-fs-body); line-height: 1.6; }',
+      '.engram-hero > button { display: inline-flex; align-items: center; gap: var(--eng-s1); min-height: 34px; padding: var(--eng-s1) var(--eng-s3); border-radius: var(--eng-r-md); background: var(--eng-surface-1);  }',
+      '.engram-tabs { flex-wrap: nowrap; gap: var(--eng-s1); margin-bottom: var(--eng-s4); padding: var(--eng-s1); overflow-x: auto; border: 0; border-bottom: 1px solid var(--eng-line); border-radius: 0; background: color-mix(in srgb, var(--eng-surface-1) 86%, transparent); backdrop-filter: blur(12px); scrollbar-width: thin; }',
+      '[data-engram-client] .engram-tab { flex: 1 1 0; min-height: 36px; padding: var(--eng-s2) var(--eng-s2); border: 0; border-radius: var(--eng-r-lg); font-size: var(--eng-fs-body); transition: background var(--eng-dur-base) ease, color var(--eng-dur-base) ease; }',
+      '[data-engram-client] .engram-tab:hover { background: color-mix(in srgb, var(--eng-ink) 6%, transparent); }',
+      '[data-engram-client] .engram-tab[aria-selected="true"] { background: var(--eng-surface-1); border-bottom: 2px solid var(--eng-accent); color: var(--eng-ink); font-weight: var(--eng-fw-semibold); }',
+      '.engram-panel-head { align-items: center; gap: var(--eng-s3); margin-bottom: var(--eng-s4); }',
+      '.engram-section-title { font-size: var(--eng-fs-title); line-height: 1.35; font-weight: var(--eng-fw-bold); letter-spacing: -0.012em; }',
+      '.engram-muted { font-size: var(--eng-fs-meta); line-height: 1.65; }',
+      '.engram-card { padding: var(--eng-s4);  border-radius: var(--eng-r-xl); background: color-mix(in srgb, var(--eng-card) 82%, var(--eng-surface-1));  }',
+      '.engram-card-title { font-size: var(--eng-fs-base); line-height: 1.45; font-weight: var(--eng-fw-semibold); }',
+      '.engram-badge { padding: var(--eng-s1) var(--eng-s2);  background: color-mix(in srgb, var(--eng-surface-2) 70%, transparent); font-size: var(--eng-fs-caption); font-weight: var(--eng-fw-medium); letter-spacing: 0; }',
+      '.engram-badge-accent { color: var(--eng-ink);  background: color-mix(in srgb, var(--eng-ink) 10%, transparent); }',
+      '.engram-toolbar { gap: var(--eng-s2); margin-bottom: var(--eng-s3); }',
+      '.engram-segmented { gap: var(--eng-s1); padding: var(--eng-s1); border-radius: var(--eng-r-lg); background: color-mix(in srgb, var(--eng-surface-2) 88%, var(--eng-bg)); }',
+      '[data-engram-client] .engram-segmented button { min-height: 28px; padding: var(--eng-s1) var(--eng-s2); border-radius: var(--eng-r-sm); font-size: var(--eng-fs-meta); color: var(--eng-ink-2); }',
+      '[data-engram-client] .engram-segmented button[aria-pressed="true"] { color: var(--eng-accent); background: var(--eng-surface-1); font-weight: var(--eng-fw-semibold); }',
+      '.engram-canvas-wrap { border-radius: var(--eng-r-2xl);  background: var(--eng-surface-2);  }',
+      '.engram-legend { gap: var(--eng-s2) var(--eng-s3); padding-top: var(--eng-s1); color: var(--eng-ink-2); font-size: var(--eng-fs-meta); }',
+      '.engram-detail { margin-top: var(--eng-s3); padding: var(--eng-s3) var(--eng-s4); border-radius: var(--eng-r-xl);  background: var(--eng-surface-1); }',
+      '.engram-form { gap: var(--eng-s2); margin: var(--eng-s2) 0; padding: var(--eng-s3); border-radius: var(--eng-r-lg); background: var(--eng-surface-1);  }',
+      '.engram-code { padding: var(--eng-s1) var(--eng-s1); border-radius: var(--eng-r-xs); background: color-mix(in srgb, var(--eng-surface-2) 82%, transparent); }',
+      '.engram-empty { padding: var(--eng-s6) var(--eng-s4); border-radius: var(--eng-r-xl);  background: color-mix(in srgb, var(--eng-surface-2) 55%, transparent); line-height: 1.65; }',
+      '[data-engram-client] button { min-height: 30px; padding: var(--eng-s1) var(--eng-s2); border-radius: var(--eng-r-md); font-size: var(--eng-fs-meta); font-weight: var(--eng-fw-medium); background: color-mix(in srgb, var(--eng-card) 90%, var(--eng-surface-1));  transition: background var(--eng-dur-fast) ease, border-color var(--eng-dur-fast) ease, color var(--eng-dur-fast) ease; }',
+      '[data-engram-client] button:hover:not(:disabled) {  }',
+      '[data-engram-client] button[aria-pressed="true"] { color: var(--eng-ink);  background: color-mix(in srgb, var(--eng-ink) 9%, var(--eng-surface-1)); }',
+      '[data-engram-client] input, [data-engram-client] textarea, [data-engram-client] select { min-height: 32px; padding: var(--eng-s1) var(--eng-s2); border-radius: var(--eng-r-sm); transition: border-color var(--eng-dur-fast) ease; }',
+      '[data-engram-client] input:focus-visible, [data-engram-client] textarea:focus-visible, [data-engram-client] select:focus-visible { outline-offset: 2px; }',
+      '.engram-row { gap: var(--eng-s2); }',
+      '.engram-stack { gap: var(--eng-s3); }',
       '.engram-hero > div:first-child { min-width: 0; }',
-      '@media (max-width: 760px) { .engram-shell { padding: 20px; border-radius: 16px; } .engram-title { font-size: 26px; } [data-engram-client] .engram-tab { flex: 0 0 auto; min-width: 88px; } .engram-hero { align-items: flex-start; } }',
+      '@media (max-width: 760px) { .engram-shell { padding: var(--eng-s4); border-radius: var(--eng-r-2xl); } .engram-title { font-size: var(--eng-fs-display); } [data-engram-client] .engram-tab { flex: 0 0 auto; min-width: 88px; } .engram-hero { align-items: flex-start; } }',
       /* Layout containment: header and tabs stay fixed; workbench content scrolls inside the host pane. */
       '.engram-shell { height: 100%; max-height: 100%; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }',
       '.engram-hero, .engram-tabs { flex: 0 0 auto; }',
-      '.engram-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; scrollbar-gutter: stable; padding: 2px 8px 32px 2px; margin-right: -8px; }',
+      '.engram-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; scrollbar-gutter: stable; padding: var(--eng-s1) var(--eng-s2) var(--eng-s6) var(--eng-s1); margin-right: calc(var(--eng-s2) * -1); }',
       '.engram-scroll::-webkit-scrollbar { width: 10px; }',
-      '.engram-scroll::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: 999px; background: color-mix(in srgb, var(--dsw-alias-label-caption) 48%, transparent); background-clip: padding-box; }',
+      '.engram-scroll::-webkit-scrollbar-thumb { border: 0; border-radius: var(--eng-r-full); background: color-mix(in srgb, var(--eng-ink-3) 48%, transparent); background-clip: padding-box; }',
       '.engram-scroll::-webkit-scrollbar-track { background: transparent; }',
-      '.engram-star-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }',
-      '.engram-star-types { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; color: var(--dsw-alias-label-secondary); font-size: 12px; }',
-      '.engram-type-legend { display: inline-flex; align-items: center; gap: 5px; }',
+      '.engram-star-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--eng-s2); }',
+      '.engram-star-types { display: flex; flex-wrap: wrap; align-items: center; gap: var(--eng-s1) var(--eng-s2); color: var(--eng-ink-2); font-size: var(--eng-fs-meta); }',
+      '.engram-type-legend { display: inline-flex; align-items: center; gap: var(--eng-s1); }',
       '.engram-canvas-wrap { position: relative; }',
-      '.engram-detail.engram-detail-overlay { position: absolute; right: 16px; bottom: 16px; z-index: 2; width: min(350px, calc(100% - 32px)); max-height: 54%; overflow: auto; margin: 0; background: color-mix(in srgb, var(--dsw-alias-bg-layer-1) 88%, transparent); backdrop-filter: blur(14px) saturate(1.1); box-shadow: 0 14px 38px color-mix(in srgb, var(--dsw-alias-label-primary) 18%, transparent); }',
-      '.engram-detail-empty { color: var(--dsw-alias-label-secondary); font-size: 12px; }',
-      '.engram-star-hint { margin: 8px 0 0; color: var(--dsw-alias-label-caption); font-size: 11px; }',
-      '@media (max-width: 640px) { .engram-detail.engram-detail-overlay { position: static; width: auto; max-height: none; margin-top: 12px; } .engram-shell { padding: 18px 14px; } .engram-scroll { padding-right: 4px; margin-right: -4px; } }',
+      '.engram-detail.engram-detail-overlay { position: absolute; right: 16px; bottom: 16px; z-index: 2; width: min(350px, calc(100% - 32px)); max-height: 54%; overflow: auto; margin: 0; background: color-mix(in srgb, var(--eng-surface-1) 88%, transparent);  }',
+      '.engram-detail-empty { color: var(--eng-ink-2); font-size: var(--eng-fs-meta); }',
+      '.engram-star-hint { margin: var(--eng-s2) 0 0; color: var(--eng-ink-3); font-size: var(--eng-fs-caption); }',
+      '.engram-detail.engram-detail-overlay { position: absolute; right: var(--eng-s3); bottom: var(--eng-s3); z-index: 2; width: min(350px, calc(100% - 32px)); max-height: 54%; overflow: auto; margin: 0; background: var(--eng-surface-1); }',
       '@media (prefers-reduced-motion: reduce) { [data-engram-client] button, [data-engram-client] input, [data-engram-client] textarea, [data-engram-client] select, [data-engram-client] .engram-tab { transition: none; } }',
     ].join('\n');
     const WORKBENCH_CSS = [
-      '[data-engram-client] .ew-studio { display: flex; flex-direction: column; gap: 18px; padding-bottom: 8px; }',
-      '[data-engram-client] .ew-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px; }',
-      '[data-engram-client] .ew-eyebrow { margin: 0 0 8px; color: var(--dsw-alias-label-caption); font-size: 12px; font-weight: 650; letter-spacing: .15em; text-transform: uppercase; }',
-      '[data-engram-client] .ew-title { margin: 0; font-size: 25px; line-height: 1.22; font-weight: 660; letter-spacing: -.025em; }',
-      '[data-engram-client] .ew-lead { margin: 7px 0 0; max-width: 650px; color: var(--dsw-alias-label-secondary); font-size: 13px; line-height: 1.65; }',
-      '[data-engram-client] .ew-segments { display: inline-flex; flex-wrap: wrap; gap: 2px; align-self: flex-start; padding: 3px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 12px; background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 76%, transparent); }',
-      '[data-engram-client] .ew-segment { min-height: 32px; padding: 5px 13px; border: 0; border-radius: 9px; background: transparent; color: var(--dsw-alias-label-secondary); font-size: 12px; font-weight: 580; }',
-      '[data-engram-client] .ew-segment:hover:not(:disabled) { background: color-mix(in srgb, var(--dsw-alias-bg-layer-1) 58%, transparent); border-color: transparent; }',
-      '[data-engram-client] .ew-segment[aria-selected="true"] { background: var(--dsw-alias-bg-layer-1); border-color: var(--dsw-alias-border-l3); color: var(--dsw-alias-label-primary); box-shadow: 0 1px 3px color-mix(in srgb, var(--dsw-alias-label-primary) 9%, transparent); }',
-      '[data-engram-client] .ew-count { margin-left: 5px; font-size: 12px; font-variant-numeric: tabular-nums; opacity: .62; }',
-      '[data-engram-client] .ew-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }',
-      '[data-engram-client] .ew-search { flex: 1 1 220px; max-width: 340px; min-width: 160px; padding-left: 11px; background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 55%, transparent); }',
-      '[data-engram-client] .ew-btn { min-height: 34px; padding: 6px 14px; border-radius: 10px; font-weight: 600; }',
-      '[data-engram-client] .ew-btn-primary { border-color: transparent; color: var(--dsw-alias-label-primary-foreground); background: var(--dsw-alias-label-primary-bluish); }',
-      '[data-engram-client] .ew-btn-primary:hover:not(:disabled) { border-color: transparent; filter: brightness(1.06); }',
-      '[data-engram-client] .ew-btn-quiet { border-color: transparent; background: transparent; color: var(--dsw-alias-label-secondary); padding-inline: 8px; }',
-      '[data-engram-client] .ew-btn-danger { color: var(--dsw-alias-label-primary); background: transparent; border-color: var(--dsw-alias-border-l3); }',
-      '[data-engram-client] .ew-split { display: grid; grid-template-columns: minmax(255px, 330px) minmax(0, 1fr); align-items: start; gap: 18px; }',
-      '[data-engram-client] .ew-list { overflow: hidden; border: 1px solid var(--dsw-alias-border-l2); border-radius: 16px; background: color-mix(in srgb, var(--dsw-alias-bg-layer-1) 72%, transparent); }',
-      '[data-engram-client] .ew-list-head { display: flex; justify-content: space-between; align-items: center; padding: 12px 15px 8px; color: var(--dsw-alias-label-caption); font-size: 12px; font-weight: 650; letter-spacing: .12em; text-transform: uppercase; }',
-      '[data-engram-client] .ew-list-head span:last-child { letter-spacing: 0; font-weight: 500; }',
-      '[data-engram-client] .ew-list-empty { padding: 24px 16px 28px; color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 1.7; }',
-      '[data-engram-client] .ew-row { position: relative; display: block; width: 100%; min-height: 0; padding: 13px 15px 13px 18px; text-align: left; border: 0; border-top: 1px solid var(--dsw-alias-border-l2); border-radius: 0; background: transparent; color: var(--dsw-alias-label-primary); transition: background-color .15s ease, color .15s ease; }',
-      '[data-engram-client] .ew-row:hover:not(:disabled) { border-color: var(--dsw-alias-border-l2); background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 62%, transparent); }',
-      '[data-engram-client] .ew-row[aria-pressed="true"] { background: color-mix(in srgb, var(--dsw-alias-label-primary-bluish) 7%, transparent); }',
-      '[data-engram-client] .ew-row[aria-pressed="true"]::before { content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 3px; border-radius: 0 3px 3px 0; background: var(--dsw-alias-label-primary-bluish); }',
-      '[data-engram-client] .ew-row-title { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 620; letter-spacing: -.01em; line-height: 1.45; }',
-      '[data-engram-client] .ew-row-desc { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; margin-top: 4px; color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 1.55; }',
-      '[data-engram-client] .ew-row-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 8px; color: var(--dsw-alias-label-caption); font-size: 12px; }',
-      '[data-engram-client] .ew-pill { display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 999px; color: var(--dsw-alias-label-secondary); background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 70%, transparent); font-size: 12px; line-height: 1.55; white-space: nowrap; }',
-      '[data-engram-client] .ew-pill::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: .65; }',
-      '[data-engram-client] .ew-pill-accent { color: var(--dsw-alias-label-primary-bluish); border-color: color-mix(in srgb, var(--dsw-alias-label-primary-bluish) 30%, transparent); background: color-mix(in srgb, var(--dsw-alias-label-primary-bluish) 7%, transparent); }',
-      '[data-engram-client] .ew-pill-strong { color: var(--dsw-alias-label-primary); background: color-mix(in srgb, var(--dsw-alias-label-primary) 6%, transparent); }',
-      '[data-engram-client] .ew-pill-quiet { color: var(--dsw-alias-label-caption); }',
+      '[data-engram-client] .ew-studio { display: flex; flex-direction: column; gap: var(--eng-s4); padding-bottom: var(--eng-s2); }',
+      '[data-engram-client] .ew-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: var(--eng-s3); }',
+      '[data-engram-client] .ew-eyebrow { margin: 0 0 var(--eng-s2); color: var(--eng-ink-3); font-size: var(--eng-fs-meta); font-weight: var(--eng-fw-bold); letter-spacing: 0;  }',
+      '[data-engram-client] .ew-title { margin: 0; font-size: var(--eng-fs-display); line-height: 1.22; font-weight: var(--eng-fw-bold); letter-spacing: -.025em; }',
+      '[data-engram-client] .ew-lead { margin: var(--eng-s2) 0 0; max-width: 650px; color: var(--eng-ink-2); font-size: var(--eng-fs-body); line-height: 1.65; }',
+      '[data-engram-client] .ew-segments { display: inline-flex; flex-wrap: wrap; gap: var(--eng-s1); align-self: flex-start; padding: var(--eng-s1); border: 0; border-radius: var(--eng-r-lg); background: color-mix(in srgb, var(--eng-surface-2) 76%, transparent); }',
+      '[data-engram-client] .ew-segment { min-height: 32px; padding: var(--eng-s1) var(--eng-s3); border: 0; border-radius: var(--eng-r-md); background: transparent; color: var(--eng-ink-2); font-size: var(--eng-fs-meta); font-weight: var(--eng-fw-semibold); }',
+      '[data-engram-client] .ew-segment:hover:not(:disabled) { background: color-mix(in srgb, var(--eng-surface-1) 58%, transparent);  }',
+      '[data-engram-client] .ew-segment[aria-selected="true"] { background: var(--eng-surface-1);  color: var(--eng-ink);  }',
+      '[data-engram-client] .ew-count { margin-left: var(--eng-s1); font-size: var(--eng-fs-meta); font-variant-numeric: tabular-nums; opacity: .62; }',
+      '[data-engram-client] .ew-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--eng-s2); }',
+      '[data-engram-client] .ew-search { flex: 1 1 220px; max-width: 340px; min-width: 160px; padding-left: var(--eng-s2); background: color-mix(in srgb, var(--eng-surface-2) 55%, transparent); }',
+      '[data-engram-client] .ew-btn { min-height: 34px; padding: var(--eng-s1) var(--eng-s3); border-radius: var(--eng-r-md); font-weight: var(--eng-fw-semibold); }',
+      '[data-engram-client] .ew-btn-primary { border: 0; color: var(--dsw-alias-label-primary-foreground); background: var(--eng-accent); }',
+      '[data-engram-client] .ew-btn-primary:hover:not(:disabled) { filter: brightness(1.06); }',
+      '[data-engram-client] .ew-btn-quiet {  background: transparent; color: var(--eng-ink-2); padding-inline: 8px; }',
+      '[data-engram-client] .ew-btn-danger { color: var(--eng-ink); background: transparent;  }',
+      '[data-engram-client] .ew-split { display: grid; grid-template-columns: minmax(255px, 330px) minmax(0, 1fr); align-items: start; gap: var(--eng-s4); }',
+      '[data-engram-client] .ew-list { overflow: hidden; border: 0; border-radius: var(--eng-r-2xl); background: color-mix(in srgb, var(--eng-surface-1) 72%, transparent); }',
+      '[data-engram-client] .ew-list-head { display: flex; justify-content: space-between; align-items: center; padding: var(--eng-s2) var(--eng-s3) var(--eng-s2); color: var(--eng-ink-3); font-size: var(--eng-fs-meta); font-weight: var(--eng-fw-bold); letter-spacing: 0;  }',
+      '[data-engram-client] .ew-list-head span:last-child { letter-spacing: 0; font-weight: var(--eng-fw-medium); }',
+      '[data-engram-client] .ew-list-empty { padding: var(--eng-s5) var(--eng-s3) var(--eng-s6); color: var(--eng-ink-2); font-size: var(--eng-fs-meta); line-height: 1.7; }',
+      '[data-engram-client] .ew-row { position: relative; display: block; width: 100%; min-height: 0; padding: var(--eng-s3) var(--eng-s3) var(--eng-s3) var(--eng-s4); text-align: left; border: 0; border-top: 1px solid var(--eng-line); border-radius: 0; background: transparent; color: var(--eng-ink); transition: background-color .15s ease, color .15s ease; }',
+      '[data-engram-client] .ew-row:hover:not(:disabled) {  background: color-mix(in srgb, var(--eng-surface-2) 62%, transparent); }',
+      '[data-engram-client] .ew-row[aria-pressed="true"] { background: color-mix(in srgb, var(--eng-ink) 7%, transparent); }',
+      '[data-engram-client] .ew-row[aria-pressed="true"]::before { content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 3px; border-radius: 0 var(--eng-r-xs) var(--eng-r-xs) 0; background: var(--eng-accent); }',
+      '[data-engram-client] .ew-row-title { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--eng-fs-body); font-weight: var(--eng-fw-semibold); letter-spacing: -.01em; line-height: 1.45; }',
+      '[data-engram-client] .ew-row-desc { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; margin-top: var(--eng-s1); color: var(--eng-ink-2); font-size: var(--eng-fs-meta); line-height: 1.55; }',
+      '[data-engram-client] .ew-row-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--eng-s1) var(--eng-s2); margin-top: var(--eng-s2); color: var(--eng-ink-3); font-size: var(--eng-fs-meta); }',
+      '[data-engram-client] .ew-pill { display: inline-flex; align-items: center; gap: var(--eng-s1); padding: var(--eng-s1) var(--eng-s2); border: 0; border-radius: var(--eng-r-full); color: var(--eng-ink-2); background: color-mix(in srgb, var(--eng-surface-2) 70%, transparent); font-size: var(--eng-fs-meta); line-height: 1.55; white-space: nowrap; }',
+      '[data-engram-client] .ew-pill::before { content: ""; width: 5px; height: 5px; border-radius: var(--eng-r-full); background: currentColor; opacity: .65; }',
+      '[data-engram-client] .ew-pill-accent { color: var(--eng-ink);  background: color-mix(in srgb, var(--eng-ink) 7%, transparent); }',
+      '[data-engram-client] .ew-pill-strong { color: var(--eng-ink); background: color-mix(in srgb, var(--eng-ink) 6%, transparent); }',
+      '[data-engram-client] .ew-pill-quiet { color: var(--eng-ink-3); }',
       '[data-engram-client] .ew-pill-quiet::before { display: none; }',
-      '[data-engram-client] .ew-review { min-width: 0; overflow: visible; border: 1px solid var(--dsw-alias-border-l2); border-radius: 16px; background: linear-gradient(180deg, color-mix(in srgb, var(--dsw-alias-bg-layer-1) 88%, transparent), color-mix(in srgb, var(--dsw-alias-bg-layer-2) 34%, var(--dsw-alias-bg-base))); box-shadow: 0 10px 32px color-mix(in srgb, var(--dsw-alias-label-primary) 5%, transparent); }',
-      '[data-engram-client] .ew-review-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 22px 24px 16px; }',
-      '[data-engram-client] .ew-review-title { margin: 8px 0 0; font-size: 22px; line-height: 1.3; font-weight: 660; letter-spacing: -.02em; overflow-wrap: anywhere; }',
-      '[data-engram-client] .ew-review-sub { margin: 6px 0 0; color: var(--dsw-alias-label-secondary); font-size: 13px; line-height: 1.6; }',
-      '[data-engram-client] .ew-review-body { padding: 0 24px 22px; }',
-      '[data-engram-client] .ew-when { margin: 2px 0 18px; padding: 11px 14px 11px 15px; border-left: 2px solid var(--dsw-alias-label-primary-bluish); border-radius: 0 10px 10px 0; background: color-mix(in srgb, var(--dsw-alias-label-primary-bluish) 6%, transparent); }',
-      '[data-engram-client] .ew-micro { display: block; margin-bottom: 4px; color: var(--dsw-alias-label-caption); font-size: 12px; font-weight: 650; letter-spacing: .12em; text-transform: uppercase; }',
-      '[data-engram-client] .ew-when p { margin: 0; font-size: 13px; line-height: 1.6; }',
-      '[data-engram-client] .ew-doc { color: var(--dsw-alias-label-primary); font-size: 13px; line-height: 1.72; overflow-wrap: anywhere; }',
-      '[data-engram-client] .ew-doc h3 { margin: 19px 0 5px; font-size: 16px; line-height: 1.4; font-weight: 650; letter-spacing: -.01em; }',
-      '[data-engram-client] .ew-doc h4 { margin: 15px 0 4px; font-size: 14px; line-height: 1.4; font-weight: 620; }',
-      '[data-engram-client] .ew-doc p { margin: 8px 0; white-space: pre-wrap; }',
-      '[data-engram-client] .ew-doc ul { margin: 7px 0 10px; padding-left: 18px; }',
-      '[data-engram-client] .ew-doc ol { margin: 7px 0 10px; padding-left: 20px; }',
-      '[data-engram-client] .ew-doc li { margin: 3px 0; padding-left: 2px; }',
-      '[data-engram-client] .ew-doc pre { margin: 12px 0; padding: 12px 14px; overflow: auto; border: 1px solid var(--dsw-alias-border-l2); border-radius: 10px; background: color-mix(in srgb, var(--dsw-alias-bg-base) 72%, var(--dsw-alias-bg-layer-2)); font: 12px/1.62 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre; }',
-      '[data-engram-client] .ew-meta-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px 24px; margin: 22px 24px 0; padding-top: 16px; border-top: 1px solid var(--dsw-alias-border-l2); }',
-      '[data-engram-client] .ew-meta-value { color: var(--dsw-alias-label-primary); font-size: 12px; line-height: 1.55; overflow-wrap: anywhere; }',
-      '[data-engram-client] .ew-actionbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 15px 24px; border-top: 1px solid var(--dsw-alias-border-l2); border-radius: 0 0 16px 16px; background: var(--dsw-alias-bg-layer-1); }',
-      '[data-engram-client] .ew-doc code { padding: 1px 5px; border-radius: 5px; background: color-mix(in srgb, var(--dsw-alias-label-primary) 7%, transparent); font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }',
-      '[data-engram-client] .ew-confirmer { margin: 0 24px 14px; border-color: color-mix(in srgb, var(--dsw-alias-label-primary-bluish) 30%, var(--dsw-alias-border-l2)); background: var(--dsw-alias-bg-layer-1); }',
-      '[data-engram-client] .ew-actionbar .ew-reviewer { display: inline-flex; align-items: center; gap: 7px; margin-right: 4px; color: var(--dsw-alias-label-secondary); font-size: 12px; }',
+      '[data-engram-client] .ew-review { min-width: 0; overflow: visible; border: 0; border-radius: var(--eng-r-2xl); background: var(--eng-surface-1);  }',
+      '[data-engram-client] .ew-review-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--eng-s3); padding: var(--eng-s5) var(--eng-s5) var(--eng-s3); }',
+      '[data-engram-client] .ew-review-title { margin: var(--eng-s2) 0 0; font-size: var(--eng-fs-page); line-height: 1.3; font-weight: var(--eng-fw-bold); letter-spacing: -.02em; overflow-wrap: anywhere; }',
+      '[data-engram-client] .ew-review-sub { margin: var(--eng-s1) 0 0; color: var(--eng-ink-2); font-size: var(--eng-fs-body); line-height: 1.6; }',
+      '[data-engram-client] .ew-review-body { padding: 0 var(--eng-s5) var(--eng-s5); }',
+      '[data-engram-client] .ew-when { margin: var(--eng-s1) 0 var(--eng-s4); padding: var(--eng-s2) var(--eng-s3) var(--eng-s2) var(--eng-s3); border-left: 0; border-radius: 0 var(--eng-r-md) var(--eng-r-md) 0; background: color-mix(in srgb, var(--eng-ink) 6%, transparent); }',
+      '[data-engram-client] .ew-micro { display: block; margin-bottom: var(--eng-s1); color: var(--eng-ink-3); font-size: var(--eng-fs-meta); font-weight: var(--eng-fw-bold); letter-spacing: 0;  }',
+      '[data-engram-client] .ew-when p { margin: 0; font-size: var(--eng-fs-body); line-height: 1.6; }',
+      '[data-engram-client] .ew-doc { color: var(--eng-ink); font-size: var(--eng-fs-body); line-height: 1.72; overflow-wrap: anywhere; }',
+      '[data-engram-client] .ew-doc h3 { margin: var(--eng-s4) 0 var(--eng-s1); font-size: var(--eng-fs-title-sm); line-height: 1.4; font-weight: var(--eng-fw-bold); letter-spacing: -.01em; }',
+      '[data-engram-client] .ew-doc h4 { margin: var(--eng-s3) 0 var(--eng-s1); font-size: var(--eng-fs-base); line-height: 1.4; font-weight: var(--eng-fw-semibold); }',
+      '[data-engram-client] .ew-doc p { margin: var(--eng-s2) 0; white-space: pre-wrap; }',
+      '[data-engram-client] .ew-doc ul { margin: var(--eng-s2) 0 var(--eng-s2); padding-left: var(--eng-s4); }',
+      '[data-engram-client] .ew-doc ol { margin: var(--eng-s2) 0 var(--eng-s2); padding-left: var(--eng-s4); }',
+      '[data-engram-client] .ew-doc li { margin: var(--eng-s1) 0; padding-left: var(--eng-s1); }',
+      '[data-engram-client] .ew-doc pre { margin: var(--eng-s2) 0; padding: var(--eng-s2) var(--eng-s3); overflow: auto; border: 0; border-radius: var(--eng-r-md); background: color-mix(in srgb, var(--eng-bg) 72%, var(--eng-surface-2)); font: var(--eng-fs-meta)/1.62 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre; }',
+      '[data-engram-client] .ew-meta-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--eng-s3) var(--eng-s5); margin: var(--eng-s5) var(--eng-s5) 0; padding-top: var(--eng-s3); border-top: 1px solid var(--eng-line); }',
+      '[data-engram-client] .ew-meta-value { color: var(--eng-ink); font-size: var(--eng-fs-meta); line-height: 1.55; overflow-wrap: anywhere; }',
+      '[data-engram-client] .ew-actionbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--eng-s2); padding: var(--eng-s3) var(--eng-s5); border-top: 1px solid var(--eng-line); border-radius: 0 0 var(--eng-r-2xl) var(--eng-r-2xl); background: var(--eng-surface-1); }',
+      '[data-engram-client] .ew-doc code { padding: var(--eng-s1) var(--eng-s1); border-radius: var(--eng-r-xs); background: color-mix(in srgb, var(--eng-ink) 7%, transparent); font: var(--eng-fs-meta)/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }',
+      '[data-engram-client] .ew-confirmer { margin: 0 var(--eng-s5) var(--eng-s3);  background: var(--eng-surface-1); }',
+      '[data-engram-client] .ew-actionbar .ew-reviewer { display: inline-flex; align-items: center; gap: var(--eng-s2); margin-right: var(--eng-s1); color: var(--eng-ink-2); font-size: var(--eng-fs-meta); }',
       '[data-engram-client] .ew-reviewer input { width: 128px; min-height: 30px; }',
-      '[data-engram-client] .ew-action-note { color: var(--dsw-alias-label-caption); font-size: 12px; margin-right: auto; }',
-      '[data-engram-client] .ew-block { margin: 0 24px 20px; padding-top: 15px; border-top: 1px solid var(--dsw-alias-border-l2); }',
-      '[data-engram-client] .ew-timeline { display: grid; gap: 10px; margin: 10px 0 0; padding: 0; list-style: none; }',
-      '[data-engram-client] .ew-timeline li { display: grid; grid-template-columns: 92px minmax(0,1fr); gap: 12px; font-size: 12px; line-height: 1.6; color: var(--dsw-alias-label-secondary); }',
-      '[data-engram-client] .ew-timeline time { color: var(--dsw-alias-label-caption); font-variant-numeric: tabular-nums; font-size: 12px; }',
-      '[data-engram-client] .ew-strong { color: var(--dsw-alias-label-primary); font-weight: 600; }',
-      '[data-engram-client] .ew-editor { padding: 18px 20px 16px; border: 1px solid color-mix(in srgb, var(--dsw-alias-label-primary-bluish) 28%, var(--dsw-alias-border-l2)); border-radius: 16px; background: color-mix(in srgb, var(--dsw-alias-bg-layer-1) 88%, transparent); }',
-      '[data-engram-client] .ew-editor-title { margin: 0 0 4px; font-size: 15px; font-weight: 650; }',
-      '[data-engram-client] .ew-editor-hint { margin: 0 0 14px; color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 1.6; }',
-      '[data-engram-client] .ew-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px 14px; }',
-      '[data-engram-client] .ew-field { display: grid; gap: 5px; min-width: 0; color: var(--dsw-alias-label-secondary); font-size: 12px; font-weight: 560; }',
+      '[data-engram-client] .ew-action-note { color: var(--eng-ink-3); font-size: var(--eng-fs-meta); margin-right: auto; }',
+      '[data-engram-client] .ew-block { margin: 0 var(--eng-s5) var(--eng-s4); padding-top: var(--eng-s3); border-top: 1px solid var(--eng-line); }',
+      '[data-engram-client] .ew-timeline { display: grid; gap: var(--eng-s2); margin: var(--eng-s2) 0 0; padding: 0; list-style: none; }',
+      '[data-engram-client] .ew-timeline li { display: grid; grid-template-columns: 92px minmax(0,1fr); gap: var(--eng-s2); font-size: var(--eng-fs-meta); line-height: 1.6; color: var(--eng-ink-2); }',
+      '[data-engram-client] .ew-timeline time { color: var(--eng-ink-3); font-variant-numeric: tabular-nums; font-size: var(--eng-fs-meta); }',
+      '[data-engram-client] .ew-strong { color: var(--eng-ink); font-weight: var(--eng-fw-semibold); }',
+      '[data-engram-client] .ew-editor { padding: var(--eng-s4) var(--eng-s4) var(--eng-s3); border: 0; border-radius: var(--eng-r-2xl); background: color-mix(in srgb, var(--eng-surface-1) 88%, transparent); }',
+      '[data-engram-client] .ew-editor-title { margin: 0 0 var(--eng-s1); font-size: var(--eng-fs-base); font-weight: var(--eng-fw-bold); }',
+      '[data-engram-client] .ew-editor-hint { margin: 0 0 var(--eng-s3); color: var(--eng-ink-2); font-size: var(--eng-fs-meta); line-height: 1.6; }',
+      '[data-engram-client] .ew-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: var(--eng-s2) var(--eng-s3); }',
+      '[data-engram-client] .ew-field { display: grid; gap: var(--eng-s1); min-width: 0; color: var(--eng-ink-2); font-size: var(--eng-fs-meta); font-weight: var(--eng-fw-medium); }',
       '[data-engram-client] .ew-field-wide { grid-column: 1 / -1; }',
       '[data-engram-client] .ew-field input, [data-engram-client] .ew-field textarea { width: 100%; min-width: 0; }',
       '[data-engram-client] .ew-field textarea { min-height: 150px; line-height: 1.6; resize: vertical; }',
-      '[data-engram-client] .ew-form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }',
-      '[data-engram-client] .ew-notice { padding: 13px 15px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 12px; color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 1.65; background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 46%, transparent); }',
-      '[data-engram-client] .ew-notice strong { display: block; margin-bottom: 4px; color: var(--dsw-alias-label-primary); }',
-      '[data-engram-client] .ew-skel { height: 11px; margin: 10px 0; border-radius: 5px; background: linear-gradient(90deg, color-mix(in srgb, var(--dsw-alias-label-primary) 7%, transparent), color-mix(in srgb, var(--dsw-alias-label-primary) 13%, transparent), color-mix(in srgb, var(--dsw-alias-label-primary) 7%, transparent)); }',
-      '[data-engram-client] .ew-row:focus-visible, [data-engram-client] .ew-segment:focus-visible, [data-engram-client] .ew-btn:focus-visible { outline: 2px solid var(--dsw-alias-label-primary-bluish); outline-offset: 2px; }',
+      '[data-engram-client] .ew-form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--eng-s2); margin-top: var(--eng-s3); }',
+      '[data-engram-client] .ew-notice { padding: var(--eng-s3) var(--eng-s3); border: 0; border-radius: var(--eng-r-lg); color: var(--eng-ink-2); font-size: var(--eng-fs-meta); line-height: 1.65; background: color-mix(in srgb, var(--eng-surface-2) 46%, transparent); }',
+      '[data-engram-client] .ew-notice strong { display: block; margin-bottom: var(--eng-s1); color: var(--eng-ink); }',
+      '[data-engram-client] .ew-skel { height: 11px; margin: var(--eng-s2) 0; border-radius: var(--eng-r-xs); background: var(--eng-surface-1); }',
+      '[data-engram-client] .ew-row:focus-visible, [data-engram-client] .ew-segment:focus-visible, [data-engram-client] .ew-btn:focus-visible { outline-offset: 2px; }',
       '@media (max-width: 980px) { [data-engram-client] .ew-split { grid-template-columns: minmax(0, 1fr); } [data-engram-client] .ew-list { max-height: 300px; overflow-y: auto; } }',
-      '@media (max-width: 640px) { [data-engram-client] .ew-form-grid { grid-template-columns: minmax(0, 1fr); } [data-engram-client] .ew-review-head, [data-engram-client] .ew-review-body { padding-left: 18px; padding-right: 18px; } [data-engram-client] .ew-actionbar { padding-left: 18px; padding-right: 18px; } [data-engram-client] .ew-meta-grid, [data-engram-client] .ew-block { margin-left: 18px; margin-right: 18px; } }',
+      '[data-engram-client] .ew-actionbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--eng-s2); padding: var(--eng-s3) var(--eng-s5); border-top: 1px solid var(--eng-line); border-radius: 0 0 var(--eng-r-2xl) var(--eng-r-2xl); background: var(--eng-surface-1); }',
       '@media (prefers-reduced-motion: reduce) { [data-engram-client] .ew-row, [data-engram-client] .ew-segment, [data-engram-client] .ew-btn { transition: none; } }',
-      '[data-engram-client] .ew-origin-summary { margin: 7px 0 0; color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 1.6; }',
-      "[data-engram-client] .wb-page { display: flex; flex-direction: column; gap: 18px; padding-bottom: 8px; min-width: 0; }",
-      "[data-engram-client] .wb-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 14px; }",
-      "[data-engram-client] .wb-eyebrow { margin: 0 0 7px; color: var(--dsw-alias-label-caption); font-size: 12px; font-weight: 650; letter-spacing: .12em; text-transform: uppercase; }",
-      "[data-engram-client] .wb-title { margin: 0; font-size: 25px; line-height: 1.22; font-weight: 660; letter-spacing: -.025em; }",
-      "[data-engram-client] .wb-lead { margin: 7px 0 0; max-width: 680px; color: var(--dsw-alias-label-secondary); font-size: 13px; line-height: 1.65; }",
-      "[data-engram-client] .wb-headmeta { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; color: var(--dsw-alias-label-secondary); font-size: 12px; }",
-      "[data-engram-client] .wb-pill { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 999px; color: var(--dsw-alias-label-secondary); background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 68%, transparent); font-size: 12px; line-height: 1.55; white-space: nowrap; max-width: 100%; overflow-wrap: anywhere; }",
-      "[data-engram-client] .wb-pill-accent { color: var(--dsw-alias-label-primary-bluish); border-color: color-mix(in srgb, var(--dsw-alias-label-primary-bluish) 34%, var(--dsw-alias-border-l2)); background: color-mix(in srgb, var(--dsw-alias-label-primary-bluish) 8%, transparent); }",
-      "[data-engram-client] .wb-pill-danger { color: var(--dsw-alias-label-primary); border-color: color-mix(in srgb, var(--dsw-alias-label-primary) 34%, var(--dsw-alias-border-l3)); background: color-mix(in srgb, var(--dsw-alias-label-primary) 8%, transparent); }",
-      "[data-engram-client] .wb-pill-quiet { color: var(--dsw-alias-label-caption); }",
-      "[data-engram-client] .wb-meta { color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }",
-      "[data-engram-client] .wb-meta-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 10px; color: var(--dsw-alias-label-secondary); font-size: 12px; }",
-      "[data-engram-client] .wb-mono { font-family: var(--ds-font-family-code, ui-monospace, monospace); font-size: 12px; color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere; }",
-      "[data-engram-client] .wb-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }",
-      "[data-engram-client] .wb-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }",
-      "[data-engram-client] .wb-chip { min-height: 28px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 560; color: var(--dsw-alias-label-secondary); background: transparent; box-shadow: none; }",
-      "[data-engram-client] .wb-chip[aria-pressed=\"true\"] { color: var(--dsw-alias-label-primary); border-color: color-mix(in srgb, var(--dsw-alias-label-primary-bluish) 55%, var(--dsw-alias-border-l3)); background: color-mix(in srgb, var(--dsw-alias-label-primary-bluish) 10%, transparent); }",
-      "[data-engram-client] .wb-search { flex: 1 1 240px; max-width: 360px; min-width: 160px; background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 55%, transparent); }",
-      "[data-engram-client] .wb-select { min-height: 32px; padding: 4px 9px; border-radius: 8px; border: 1px solid var(--dsw-alias-border-l3); background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); font-size: 12px; }",
-      "[data-engram-client] .wb-split { display: grid; grid-template-columns: minmax(250px, 320px) minmax(0, 1fr); gap: 18px; align-items: start; min-width: 0; }",
-      "[data-engram-client] .wb-list { overflow: hidden; min-width: 0; border: 1px solid var(--dsw-alias-border-l2); border-radius: 16px; background: color-mix(in srgb, var(--dsw-alias-bg-layer-1) 72%, transparent); }",
-      "[data-engram-client] .wb-list-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 12px 15px 8px; color: var(--dsw-alias-label-caption); font-size: 12px; font-weight: 650; letter-spacing: .1em; text-transform: uppercase; }",
-      "[data-engram-client] .wb-list-empty { padding: 22px 16px 26px; color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 1.7; }",
-      "[data-engram-client] .wb-row { position: relative; display: block; width: 100%; min-height: 0; padding: 12px 15px 12px 18px; text-align: left; border: 0; border-top: 1px solid var(--dsw-alias-border-l2); border-radius: 0; background: transparent; color: var(--dsw-alias-label-primary); }",
-      "[data-engram-client] .wb-row:hover:not(:disabled) { border-color: var(--dsw-alias-border-l2); background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 62%, transparent); }",
-      "[data-engram-client] .wb-row[aria-pressed=\"true\"], [data-engram-client] .wb-row[aria-current=\"true\"] { background: color-mix(in srgb, var(--dsw-alias-label-primary-bluish) 7%, transparent); }",
-      "[data-engram-client] .wb-row[aria-pressed=\"true\"]::before, [data-engram-client] .wb-row[aria-current=\"true\"]::before { content: \"\"; position: absolute; left: 0; top: 11px; bottom: 11px; width: 3px; border-radius: 0 3px 3px 0; background: var(--dsw-alias-label-primary-bluish); }",
-      "[data-engram-client] .wb-row-title { display: block; overflow-wrap: anywhere; font-size: 13px; font-weight: 620; line-height: 1.45; }",
-      "[data-engram-client] .wb-row-desc { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; margin-top: 4px; color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 1.55; overflow-wrap: anywhere; }",
-      "[data-engram-client] .wb-row-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; margin-top: 7px; color: var(--dsw-alias-label-caption); font-size: 12px; }",
-      "[data-engram-client] .wb-detail { min-width: 0; padding: 22px 24px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 16px; background: linear-gradient(180deg, color-mix(in srgb, var(--dsw-alias-bg-layer-1) 86%, transparent), color-mix(in srgb, var(--dsw-alias-bg-layer-2) 28%, var(--dsw-alias-bg-base))); box-shadow: 0 10px 32px color-mix(in srgb, var(--dsw-alias-label-primary) 5%, transparent); }",
-      "[data-engram-client] .wb-detail-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 12px; }",
-      "[data-engram-client] .wb-detail-title { margin: 6px 0 0; font-size: 21px; line-height: 1.32; font-weight: 660; letter-spacing: -.015em; overflow-wrap: anywhere; }",
-      "[data-engram-client] .wb-detail-body { margin-top: 16px; }",
-      "[data-engram-client] .wb-block { margin-top: 18px; padding-top: 15px; border-top: 1px solid var(--dsw-alias-border-l2); min-width: 0; }",
-      "[data-engram-client] .wb-block-title { margin: 0 0 9px; color: var(--dsw-alias-label-caption); font-size: 12px; font-weight: 650; letter-spacing: .1em; text-transform: uppercase; }",
-      "[data-engram-client] .wb-quote { margin: 14px 0 0; padding: 12px 15px; border-left: 2px solid var(--dsw-alias-label-primary-bluish); border-radius: 0 10px 10px 0; background: color-mix(in srgb, var(--dsw-alias-label-primary-bluish) 6%, transparent); color: var(--dsw-alias-label-primary); font-size: 13px; line-height: 1.72; white-space: pre-wrap; overflow-wrap: anywhere; }",
-      "[data-engram-client] .wb-empty { padding: 28px 18px; border: 1px dashed var(--dsw-alias-border-l3); border-radius: 14px; color: var(--dsw-alias-label-secondary); background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 46%, transparent); font-size: 13px; line-height: 1.7; text-align: center; }",
-      "[data-engram-client] .wb-empty strong { display: block; color: var(--dsw-alias-label-primary); font-size: 14px; margin-bottom: 4px; }",
-      "[data-engram-client] .wb-notice { padding: 12px 14px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 12px; color: var(--dsw-alias-label-secondary); background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 46%, transparent); font-size: 12px; line-height: 1.65; overflow-wrap: anywhere; }",
-      "[data-engram-client] .wb-error { border-color: color-mix(in srgb, var(--dsw-alias-label-primary-bluish) 38%, var(--dsw-alias-border-l2)); color: var(--dsw-alias-label-primary); }",
-      "[data-engram-client] .wb-error-title { margin: 0 0 4px; font-size: 15px; font-weight: 650; }",
-      "[data-engram-client] .wb-inline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }",
-      "[data-engram-client] .wb-skel { height: 11px; margin: 10px 0; border-radius: 5px; background: linear-gradient(90deg, color-mix(in srgb, var(--dsw-alias-label-primary) 7%, transparent), color-mix(in srgb, var(--dsw-alias-label-primary) 13%, transparent), color-mix(in srgb, var(--dsw-alias-label-primary) 7%, transparent)); }",
-      "[data-engram-client] .wb-skel-card { padding: 18px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 14px; background: color-mix(in srgb, var(--dsw-alias-bg-layer-1) 60%, transparent); }",
+      '[data-engram-client] .ew-origin-summary { margin: var(--eng-s2) 0 0; color: var(--eng-ink-2); font-size: var(--eng-fs-meta); line-height: 1.6; }',
+      "[data-engram-client] .wb-page { display: flex; flex-direction: column; gap: var(--eng-s4); padding-bottom: var(--eng-s2); min-width: 0; }",
+      "[data-engram-client] .wb-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: var(--eng-s3); }",
+      "[data-engram-client] .wb-eyebrow { margin: 0 0 var(--eng-s2); color: var(--eng-ink-3); font-size: var(--eng-fs-meta); font-weight: var(--eng-fw-bold); letter-spacing: 0;  }",
+      "[data-engram-client] .wb-title { margin: 0; font-size: var(--eng-fs-display); line-height: 1.22; font-weight: var(--eng-fw-bold); letter-spacing: -.025em; }",
+      "[data-engram-client] .wb-lead { margin: var(--eng-s2) 0 0; max-width: 680px; color: var(--eng-ink-2); font-size: var(--eng-fs-body); line-height: 1.65; }",
+      "[data-engram-client] .wb-headmeta { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--eng-s2); color: var(--eng-ink-2); font-size: var(--eng-fs-meta); }",
+      "[data-engram-client] .wb-pill { display: inline-flex; align-items: center; gap: var(--eng-s1); padding: var(--eng-s1) var(--eng-s2); border: 0; border-radius: var(--eng-r-full); color: var(--eng-ink-2); background: color-mix(in srgb, var(--eng-surface-2) 68%, transparent); font-size: var(--eng-fs-meta); line-height: 1.55; white-space: nowrap; max-width: 100%; overflow-wrap: anywhere; }",
+      "[data-engram-client] .wb-pill-accent { color: var(--eng-ink);  background: color-mix(in srgb, var(--eng-ink) 8%, transparent); }",
+      "[data-engram-client] .wb-pill-danger { color: var(--eng-ink);  background: color-mix(in srgb, var(--eng-ink) 8%, transparent); }",
+      "[data-engram-client] .wb-pill-quiet { color: var(--eng-ink-3); }",
+      "[data-engram-client] .wb-meta { color: var(--eng-ink-2); font-size: var(--eng-fs-meta); line-height: 1.6; overflow-wrap: anywhere; }",
+      "[data-engram-client] .wb-meta-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--eng-s1) var(--eng-s2); margin-top: var(--eng-s2); color: var(--eng-ink-2); font-size: var(--eng-fs-meta); }",
+      "[data-engram-client] .wb-mono { font-family: var(--ds-font-family-code, ui-monospace, monospace); font-size: var(--eng-fs-meta); color: var(--eng-ink-2); overflow-wrap: anywhere; }",
+      "[data-engram-client] .wb-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--eng-s2) var(--eng-s2); }",
+      "[data-engram-client] .wb-chips { display: flex; flex-wrap: wrap; gap: var(--eng-s1); align-items: center; }",
+      "[data-engram-client] .wb-chip { min-height: 28px; padding: var(--eng-s1) var(--eng-s2); border-radius: var(--eng-r-full); font-size: var(--eng-fs-meta); font-weight: var(--eng-fw-medium); color: var(--eng-ink-2); background: transparent;  }",
+      "[data-engram-client] .wb-chip[aria-pressed=\"true\"] { color: var(--eng-ink);  background: color-mix(in srgb, var(--eng-ink) 10%, transparent); }",
+      "[data-engram-client] .wb-search { flex: 1 1 240px; max-width: 360px; min-width: 160px; background: color-mix(in srgb, var(--eng-surface-2) 55%, transparent); }",
+      "[data-engram-client] .wb-select { min-height: 32px; padding: var(--eng-s1) var(--eng-s2); border-radius: var(--eng-r-sm); border: 0; background: var(--eng-surface-2); color: var(--eng-ink); font-size: var(--eng-fs-meta); }",
+      "[data-engram-client] .wb-split { display: grid; grid-template-columns: minmax(250px, 320px) minmax(0, 1fr); gap: var(--eng-s4); align-items: start; min-width: 0; }",
+      "[data-engram-client] .wb-list { overflow: hidden; min-width: 0; border: 0; border-radius: var(--eng-r-2xl); background: color-mix(in srgb, var(--eng-surface-1) 72%, transparent); }",
+      "[data-engram-client] .wb-list-head { display: flex; justify-content: space-between; align-items: center; gap: var(--eng-s2); padding: var(--eng-s2) var(--eng-s3) var(--eng-s2); color: var(--eng-ink-3); font-size: var(--eng-fs-meta); font-weight: var(--eng-fw-bold); letter-spacing: 0;  }",
+      "[data-engram-client] .wb-list-empty { padding: var(--eng-s5) var(--eng-s3) var(--eng-s6); color: var(--eng-ink-2); font-size: var(--eng-fs-meta); line-height: 1.7; }",
+      "[data-engram-client] .wb-row { position: relative; display: block; width: 100%; min-height: 0; padding: var(--eng-s2) var(--eng-s3) var(--eng-s2) var(--eng-s4); text-align: left; border: 0; border-top: 1px solid var(--eng-line); border-radius: 0; background: transparent; color: var(--eng-ink); }",
+      "[data-engram-client] .wb-row:hover:not(:disabled) {  background: color-mix(in srgb, var(--eng-surface-2) 62%, transparent); }",
+      "[data-engram-client] .wb-row[aria-pressed=\"true\"], [data-engram-client] .wb-row[aria-current=\"true\"] { background: color-mix(in srgb, var(--eng-ink) 7%, transparent); }",
+      "[data-engram-client] .wb-row[aria-pressed=\"true\"]::before, [data-engram-client] .wb-row[aria-current=\"true\"]::before { content: \"\"; position: absolute; left: 0; top: 11px; bottom: 11px; width: 3px; border-radius: 0 var(--eng-r-xs) var(--eng-r-xs) 0; background: var(--eng-accent); }",
+      "[data-engram-client] .wb-row-title { display: block; overflow-wrap: anywhere; font-size: var(--eng-fs-body); font-weight: var(--eng-fw-semibold); line-height: 1.45; }",
+      "[data-engram-client] .wb-row-desc { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; margin-top: var(--eng-s1); color: var(--eng-ink-2); font-size: var(--eng-fs-meta); line-height: 1.55; overflow-wrap: anywhere; }",
+      "[data-engram-client] .wb-row-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--eng-s1) var(--eng-s2); margin-top: var(--eng-s2); color: var(--eng-ink-3); font-size: var(--eng-fs-meta); }",
+      "[data-engram-client] .wb-detail { min-width: 0; padding: var(--eng-s5) var(--eng-s5); border: 0; border-radius: var(--eng-r-2xl); background: var(--eng-surface-1);  }",
+      "[data-engram-client] .wb-detail-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: var(--eng-s2); }",
+      "[data-engram-client] .wb-detail-title { margin: var(--eng-s1) 0 0; font-size: var(--eng-fs-page); line-height: 1.32; font-weight: var(--eng-fw-bold); letter-spacing: -.015em; overflow-wrap: anywhere; }",
+      "[data-engram-client] .wb-detail-body { margin-top: var(--eng-s3); }",
+      "[data-engram-client] .wb-block { margin-top: var(--eng-s4); padding-top: var(--eng-s3); border-top: 1px solid var(--eng-line); min-width: 0; }",
+      "[data-engram-client] .wb-block-title { margin: 0 0 var(--eng-s2); color: var(--eng-ink-3); font-size: var(--eng-fs-meta); font-weight: var(--eng-fw-bold); letter-spacing: 0;  }",
+      "[data-engram-client] .wb-quote { margin: var(--eng-s3) 0 0; padding: var(--eng-s2) var(--eng-s3); border-left: 0; border-radius: 0 var(--eng-r-md) var(--eng-r-md) 0; background: color-mix(in srgb, var(--eng-ink) 6%, transparent); color: var(--eng-ink); font-size: var(--eng-fs-body); line-height: 1.72; white-space: pre-wrap; overflow-wrap: anywhere; }",
+      "[data-engram-client] .wb-empty { padding: var(--eng-s6) var(--eng-s4); border: 0; border-radius: var(--eng-r-xl); color: var(--eng-ink-2); background: color-mix(in srgb, var(--eng-surface-2) 46%, transparent); font-size: var(--eng-fs-body); line-height: 1.7; text-align: center; }",
+      "[data-engram-client] .wb-empty strong { display: block; color: var(--eng-ink); font-size: var(--eng-fs-base); margin-bottom: var(--eng-s1); }",
+      "[data-engram-client] .wb-notice { padding: var(--eng-s2) var(--eng-s3); border: 0; border-radius: var(--eng-r-lg); color: var(--eng-ink-2); background: color-mix(in srgb, var(--eng-surface-2) 46%, transparent); font-size: var(--eng-fs-meta); line-height: 1.65; overflow-wrap: anywhere; }",
+      "[data-engram-client] .wb-error {  color: var(--eng-ink); }",
+      "[data-engram-client] .wb-error-title { margin: 0 0 var(--eng-s1); font-size: var(--eng-fs-base); font-weight: var(--eng-fw-bold); }",
+      "[data-engram-client] .wb-inline { display: flex; flex-wrap: wrap; align-items: center; gap: var(--eng-s2); }",
+      "[data-engram-client] .wb-skel { height: 11px; margin: var(--eng-s2) 0; border-radius: var(--eng-r-xs); background: var(--eng-surface-1); }",
+      "[data-engram-client] .wb-skel-card { padding: var(--eng-s4); border: 0; border-radius: var(--eng-r-xl); background: color-mix(in srgb, var(--eng-surface-1) 60%, transparent); }",
       "[data-engram-client] .wb-shape { display: inline-block; vertical-align: -2px; flex: 0 0 auto; }",
-      "[data-engram-client] .wb-theme-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; flex: 0 0 auto; box-shadow: 0 0 0 2px color-mix(in srgb, var(--dsw-alias-bg-layer-1) 80%, transparent); }",
-      "[data-engram-client] .wb-two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px 20px; }",
+      "[data-engram-client] .wb-theme-dot { display: inline-block; width: 9px; height: 9px; border-radius: var(--eng-r-full); flex: 0 0 auto;  }",
+      "[data-engram-client] .wb-two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--eng-s2) var(--eng-s4); }",
       "[data-engram-client] .wb-meta-item { min-width: 0; }",
-      "[data-engram-client] .wb-meta-label { display: block; margin-bottom: 3px; color: var(--dsw-alias-label-caption); font-size: 12px; font-weight: 600; }",
-      "[data-engram-client] .wb-tag { display: inline-block; margin: 0 5px 4px 0; padding: 1px 7px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 999px; color: var(--dsw-alias-label-secondary); font-size: 12px; }",
-      "[data-engram-client] .wb-tree-theme { border-top: 1px solid var(--dsw-alias-border-l2); }",
+      "[data-engram-client] .wb-meta-label { display: block; margin-bottom: var(--eng-s1); color: var(--eng-ink-3); font-size: var(--eng-fs-meta); font-weight: var(--eng-fw-semibold); }",
+      "[data-engram-client] .wb-tag { display: inline-block; margin: 0 var(--eng-s1) var(--eng-s1) 0; padding: var(--eng-s1) var(--eng-s2); border: 0; border-radius: var(--eng-r-full); color: var(--eng-ink-2); font-size: var(--eng-fs-meta); }",
+      "[data-engram-client] .wb-tree-theme { border-top: 1px solid var(--eng-line); }",
       "[data-engram-client] .wb-tree-theme:first-of-type { border-top: 0; }",
-      "[data-engram-client] .wb-tree-theme-btn { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 8px 14px; border: 0; border-radius: 0; background: transparent; color: var(--dsw-alias-label-primary); text-align: left; box-shadow: none; font-size: 13px; font-weight: 620; }",
-      "[data-engram-client] .wb-tree-theme-btn:hover:not(:disabled) { border-color: transparent; background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 58%, transparent); }",
-      "[data-engram-client] .wb-tree-theme-count { margin-left: auto; color: var(--dsw-alias-label-caption); font-size: 12px; font-variant-numeric: tabular-nums; font-weight: 500; }",
-      "[data-engram-client] .wb-tree-chev { color: var(--dsw-alias-label-caption); font-size: 12px; width: 12px; }",
-      "[data-engram-client] .wb-tree-groups { padding: 0 8px 10px 14px; }",
-      "[data-engram-client] .wb-tree-type { margin-top: 4px; }",
-      "[data-engram-client] .wb-tree-type-head { display: flex; align-items: center; gap: 6px; margin: 8px 6px 3px; color: var(--dsw-alias-label-secondary); font-size: 12px; }",
-      "[data-engram-client] .wb-tree-type-count { margin-left: auto; color: var(--dsw-alias-label-caption); font-variant-numeric: tabular-nums; }",
-      "[data-engram-client] .wb-tree-node { display: flex; align-items: baseline; gap: 8px; width: 100%; padding: 7px 9px; border: 0; border-radius: 8px; background: transparent; color: var(--dsw-alias-label-primary); text-align: left; box-shadow: none; font-size: 12.5px; line-height: 1.5; }",
-      "[data-engram-client] .wb-tree-node:hover:not(:disabled) { border-color: transparent; background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 68%, transparent); }",
-      "[data-engram-client] .wb-tree-node[aria-pressed=\"true\"] { background: color-mix(in srgb, var(--dsw-alias-label-primary-bluish) 10%, transparent); font-weight: 620; }",
+      "[data-engram-client] .wb-tree-theme-btn { display: flex; align-items: center; gap: var(--eng-s2); width: 100%; min-height: 40px; padding: var(--eng-s2) var(--eng-s3); border: 0; border-radius: 0; background: transparent; color: var(--eng-ink); text-align: left;  font-size: var(--eng-fs-body); font-weight: var(--eng-fw-semibold); }",
+      "[data-engram-client] .wb-tree-theme-btn:hover:not(:disabled) {  background: color-mix(in srgb, var(--eng-surface-2) 58%, transparent); }",
+      "[data-engram-client] .wb-tree-theme-count { margin-left: auto; color: var(--eng-ink-3); font-size: var(--eng-fs-meta); font-variant-numeric: tabular-nums; font-weight: var(--eng-fw-medium); }",
+      "[data-engram-client] .wb-tree-chev { color: var(--eng-ink-3); font-size: var(--eng-fs-meta); width: 12px; }",
+      "[data-engram-client] .wb-tree-groups { padding: 0 var(--eng-s2) var(--eng-s2) var(--eng-s3); }",
+      "[data-engram-client] .wb-tree-type { margin-top: var(--eng-s1); }",
+      "[data-engram-client] .wb-tree-type-head { display: flex; align-items: center; gap: var(--eng-s1); margin: var(--eng-s2) var(--eng-s1) var(--eng-s1); color: var(--eng-ink-2); font-size: var(--eng-fs-meta); }",
+      "[data-engram-client] .wb-tree-type-count { margin-left: auto; color: var(--eng-ink-3); font-variant-numeric: tabular-nums; }",
+      "[data-engram-client] .wb-tree-node { display: flex; align-items: baseline; gap: var(--eng-s2); width: 100%; padding: var(--eng-s2) var(--eng-s2); border: 0; border-radius: var(--eng-r-sm); background: transparent; color: var(--eng-ink); text-align: left;  font-size: var(--eng-fs-meta); line-height: 1.5; }",
+      "[data-engram-client] .wb-tree-node:hover:not(:disabled) {  background: color-mix(in srgb, var(--eng-surface-2) 68%, transparent); }",
+      "[data-engram-client] .wb-tree-node[aria-pressed=\"true\"] { background: color-mix(in srgb, var(--eng-ink) 10%, transparent); font-weight: var(--eng-fw-semibold); }",
       "[data-engram-client] .wb-tree-node .wb-pill { margin-left: auto; flex: 0 0 auto; }",
-      "[data-engram-client] .wb-relation { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; padding: 8px 0; border-top: 1px solid var(--dsw-alias-border-l2); font-size: 12.5px; }",
+      "[data-engram-client] .wb-relation { display: flex; flex-wrap: wrap; align-items: center; gap: var(--eng-s2); padding: var(--eng-s2) 0; border-top: 1px solid var(--eng-line); font-size: var(--eng-fs-meta); }",
       "[data-engram-client] .wb-relation:first-of-type { border-top: 0; }",
       "[data-engram-client] .wb-hidden { display: none; }",
-      "[data-engram-client] .wb-json-object { display: grid; gap: 4px; margin: 0; padding: 0; font-size: 12px; line-height: 1.6; }",
-      "[data-engram-client] .wb-json-row { display: grid; grid-template-columns: minmax(86px, 24%) minmax(0, 1fr); gap: 10px; padding: 3px 0; border-top: 1px solid color-mix(in srgb, var(--dsw-alias-border-l2) 62%, transparent); }",
+      "[data-engram-client] .wb-json-object { display: grid; gap: var(--eng-s1); margin: 0; padding: 0; font-size: var(--eng-fs-meta); line-height: 1.6; }",
+      "[data-engram-client] .wb-json-row { display: grid; grid-template-columns: minmax(86px, 24%) minmax(0, 1fr); gap: var(--eng-s2); padding: var(--eng-s1) 0; border-top: 1px solid var(--eng-line); }",
       "[data-engram-client] .wb-json-row:first-child { border-top: 0; }",
-      "[data-engram-client] .wb-json-row dt { margin: 0; color: var(--dsw-alias-label-caption); overflow-wrap: anywhere; }",
+      "[data-engram-client] .wb-json-row dt { margin: 0; color: var(--eng-ink-3); overflow-wrap: anywhere; }",
       "[data-engram-client] .wb-json-row dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }",
-      "[data-engram-client] .wb-json-array { margin: 0; padding: 0 0 0 18px; display: grid; gap: 3px; }",
+      "[data-engram-client] .wb-json-array { margin: 0; padding: 0 0 0 var(--eng-s4); display: grid; gap: var(--eng-s1); }",
       "[data-engram-client] .wb-json-array li { min-width: 0; }",
-      "[data-engram-client] .wb-json-null, [data-engram-client] .wb-json-empty { color: var(--dsw-alias-label-caption); font-style: italic; }",
+      "[data-engram-client] .wb-json-null, [data-engram-client] .wb-json-empty { color: var(--eng-ink-3); font-style: italic; }",
       "[data-engram-client] .wb-json-string { white-space: pre-wrap; overflow-wrap: anywhere; }",
       "[data-engram-client] .wb-json-number { font-variant-numeric: tabular-nums; }",
-      "[data-engram-client] .wb-json-code { margin: 8px 0 0; padding: 12px 14px; overflow: auto; border: 1px solid var(--dsw-alias-border-l2); border-radius: 10px; background: color-mix(in srgb, var(--dsw-alias-bg-base) 72%, var(--dsw-alias-bg-layer-2)); font: 12px/1.62 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre; }",
-      "[data-engram-client] .wb-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 8px; margin-bottom: 10px; }",
-      "[data-engram-client] .wb-metric { padding: 9px 11px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 10px; background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 45%, transparent); font-size: 12px; color: var(--dsw-alias-label-secondary); }",
-      "[data-engram-client] .wb-metric strong { display: block; color: var(--dsw-alias-label-primary); font-size: 18px; font-weight: 640; font-variant-numeric: tabular-nums; }",
-      "[data-engram-client] .wb-details { margin-top: 10px; font-size: 12px; color: var(--dsw-alias-label-secondary); }",
-      "[data-engram-client] .wb-details > summary { cursor: pointer; color: var(--dsw-alias-label-secondary); }",
-      "[data-engram-client] .wb-cursor-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }",
-      "[data-engram-client] .wb-cursor-box { min-width: 0; padding: 10px 12px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 10px; background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 34%, transparent); }",
-      "[data-engram-client] .wb-cursor-box h5 { margin: 0 0 5px; color: var(--dsw-alias-label-caption); font-size: 12px; font-weight: 650; }",
-      "[data-engram-client] .wb-control-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 16px; padding: 16px 18px; border-top: 1px solid var(--dsw-alias-border-l2); }",
+      "[data-engram-client] .wb-json-code { margin: var(--eng-s2) 0 0; padding: var(--eng-s2) var(--eng-s3); overflow: auto; border: 0; border-radius: var(--eng-r-md); background: color-mix(in srgb, var(--eng-bg) 72%, var(--eng-surface-2)); font: var(--eng-fs-meta)/1.62 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre; }",
+      "[data-engram-client] .wb-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: var(--eng-s2); margin-bottom: var(--eng-s2); }",
+      "[data-engram-client] .wb-metric { padding: var(--eng-s2) var(--eng-s2); border: 0; border-radius: var(--eng-r-md); background: color-mix(in srgb, var(--eng-surface-2) 45%, transparent); font-size: var(--eng-fs-meta); color: var(--eng-ink-2); }",
+      "[data-engram-client] .wb-metric strong { display: block; color: var(--eng-ink); font-size: var(--eng-fs-title); font-weight: var(--eng-fw-semibold); font-variant-numeric: tabular-nums; }",
+      "[data-engram-client] .wb-details { margin-top: var(--eng-s2); font-size: var(--eng-fs-meta); color: var(--eng-ink-2); }",
+      "[data-engram-client] .wb-details > summary { cursor: pointer; color: var(--eng-ink-2); }",
+      "[data-engram-client] .wb-cursor-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--eng-s2); }",
+      "[data-engram-client] .wb-cursor-box { min-width: 0; padding: var(--eng-s2) var(--eng-s2); border: 0; border-radius: var(--eng-r-md); background: color-mix(in srgb, var(--eng-surface-2) 34%, transparent); }",
+      "[data-engram-client] .wb-cursor-box h5 { margin: 0 0 var(--eng-s1); color: var(--eng-ink-3); font-size: var(--eng-fs-meta); font-weight: var(--eng-fw-bold); }",
+      "[data-engram-client] .wb-control-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: var(--eng-s3); padding: var(--eng-s3) var(--eng-s4); border-top: 1px solid var(--eng-line); }",
       "[data-engram-client] .wb-control-row:first-of-type { border-top: 0; }",
-      "[data-engram-client] .wb-control-title { font-size: 14px; font-weight: 620; line-height: 1.45; overflow-wrap: anywhere; }",
-      "[data-engram-client] .wb-control-meta { display: flex; flex-wrap: wrap; gap: 5px 14px; margin-top: 7px; color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 1.55; }",
-      "[data-engram-client] .wb-control-meta .wb-key { color: var(--dsw-alias-label-caption); }",
+      "[data-engram-client] .wb-control-title { font-size: var(--eng-fs-base); font-weight: var(--eng-fw-semibold); line-height: 1.45; overflow-wrap: anywhere; }",
+      "[data-engram-client] .wb-control-meta { display: flex; flex-wrap: wrap; gap: var(--eng-s1) var(--eng-s3); margin-top: var(--eng-s2); color: var(--eng-ink-2); font-size: var(--eng-fs-meta); line-height: 1.55; }",
+      "[data-engram-client] .wb-control-meta .wb-key { color: var(--eng-ink-3); }",
       "[data-engram-client] .wb-group { margin: 0; }",
-      "[data-engram-client] .wb-group > summary { cursor: pointer; padding: 12px 18px; color: var(--dsw-alias-label-primary); font-size: 13px; font-weight: 640; user-select: none; }",
-      "[data-engram-client] .wb-group-count { margin-left: 8px; color: var(--dsw-alias-label-caption); font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; }",
-      "[data-engram-client] .wb-group-depth-2, [data-engram-client] .wb-group-depth-3 { margin: 0 18px 10px 20px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 12px; }",
-      "[data-engram-client] .wb-group-depth-3 { margin-left: 32px; }",
-      "[data-engram-client] .wb-control-side { display: flex; flex-direction: column; align-items: flex-end; gap: 7px; min-width: 110px; }",
-      "[data-engram-client] .wb-switch { display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding: 4px 10px; border-radius: 999px; font-size: 12px; white-space: nowrap; }",
-      "[data-engram-client] .wb-switch-knob { position: relative; display: inline-block; width: 26px; height: 15px; border-radius: 999px; background: var(--dsw-alias-border-l3); flex: 0 0 auto; }",
-      "[data-engram-client] .wb-switch-knob::after { content: \"\"; position: absolute; top: 2px; left: 2px; width: 11px; height: 11px; border-radius: 50%; background: var(--dsw-alias-bg-layer-1); transition: transform 140ms ease; }",
-      "[data-engram-client] .wb-switch[aria-checked=\"true\"] .wb-switch-knob { background: var(--dsw-alias-label-primary-bluish); }",
+      "[data-engram-client] .wb-group > summary { cursor: pointer; padding: var(--eng-s2) var(--eng-s4); color: var(--eng-ink); font-size: var(--eng-fs-body); font-weight: var(--eng-fw-semibold); user-select: none; }",
+      "[data-engram-client] .wb-group-count { margin-left: var(--eng-s2); color: var(--eng-ink-3); font-size: var(--eng-fs-meta); font-weight: var(--eng-fw-medium); font-variant-numeric: tabular-nums; }",
+      "[data-engram-client] .wb-group-depth-2, [data-engram-client] .wb-group-depth-3 { margin: 0 var(--eng-s4) var(--eng-s2) var(--eng-s4); border: 0; border-radius: var(--eng-r-lg); }",
+      "[data-engram-client] .wb-group-depth-3 { margin-left: var(--eng-s6); }",
+      "[data-engram-client] .wb-control-side { display: flex; flex-direction: column; align-items: flex-end; gap: var(--eng-s2); min-width: 110px; }",
+      "[data-engram-client] .wb-switch { display: inline-flex; align-items: center; gap: var(--eng-s2); min-height: 32px; padding: var(--eng-s1) var(--eng-s2); border-radius: var(--eng-r-full); font-size: var(--eng-fs-meta); white-space: nowrap; }",
+      "[data-engram-client] .wb-switch-knob { position: relative; display: inline-block; width: 26px; height: 15px; border-radius: var(--eng-r-full); background: var(--eng-line); flex: 0 0 auto; }",
+      "[data-engram-client] .wb-switch-knob::after { content: \"\"; position: absolute; top: 2px; left: 2px; width: 11px; height: 11px; border-radius: var(--eng-r-full); background: var(--eng-surface-1); transition: transform var(--eng-dur-base) ease; }",
+      "[data-engram-client] .wb-switch[aria-checked=\"true\"] .wb-switch-knob { background: var(--eng-ink); }",
       "[data-engram-client] .wb-switch[aria-checked=\"true\"] .wb-switch-knob::after { transform: translateX(11px); }",
-      "[data-engram-client] .wb-deps { display: flex; flex-wrap: wrap; gap: 5px 8px; margin-top: 7px; font-size: 12px; }",
-      "[data-engram-client] .wb-dep { display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--dsw-alias-border-l2); color: var(--dsw-alias-label-secondary); }",
-      "[data-engram-client] .wb-dep-warn { color: var(--dsw-alias-label-primary); border-color: color-mix(in srgb, var(--dsw-alias-label-primary-bluish) 55%, var(--dsw-alias-border-l2)); background: color-mix(in srgb, var(--dsw-alias-label-primary-bluish) 8%, transparent); }",
+      "[data-engram-client] .wb-deps { display: flex; flex-wrap: wrap; gap: var(--eng-s1) var(--eng-s2); margin-top: var(--eng-s2); font-size: var(--eng-fs-meta); }",
+      "[data-engram-client] .wb-dep { display: inline-flex; align-items: center; gap: var(--eng-s1); padding: var(--eng-s1) var(--eng-s2); border-radius: var(--eng-r-full); border: 0; color: var(--eng-ink-2); }",
+      "[data-engram-client] .wb-dep-warn { color: var(--eng-ink);  background: color-mix(in srgb, var(--eng-ink) 8%, transparent); }",
       "[data-engram-client] .wb-evidence { display: grid; gap: 0; }",
-      "[data-engram-client] .wb-ev-row { padding: 11px 2px 12px; border-top: 1px solid var(--dsw-alias-border-l2); background: transparent; border-radius: 0; min-width: 0; }",
-      "[data-engram-client] .wb-ev-row:first-child { border-top: 0; padding-top: 3px; }",
-      "[data-engram-client] .wb-ev-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-bottom: 5px; font-size: 12px; }",
-      "[data-engram-client] .wb-ev-quote { margin: 6px 0; color: var(--dsw-alias-label-primary); font-size: 13px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }",
-      "[data-engram-client] .wb-form { display: grid; gap: 10px; margin-top: 14px; padding: 14px 16px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 12px; background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 42%, transparent); }",
-      "[data-engram-client] .wb-form h4 { margin: 0; font-size: 14px; font-weight: 640; }",
-      "[data-engram-client] .wb-field { display: grid; gap: 4px; min-width: 0; color: var(--dsw-alias-label-secondary); font-size: 12px; }",
+      "[data-engram-client] .wb-ev-row { padding: var(--eng-s2) var(--eng-s1) var(--eng-s2); border-top: 1px solid var(--eng-line); background: transparent; border-radius: 0; min-width: 0; }",
+      "[data-engram-client] .wb-ev-row:first-child { border-top: 0; padding-top: var(--eng-s1); }",
+      "[data-engram-client] .wb-ev-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--eng-s1) var(--eng-s2); margin-bottom: var(--eng-s1); font-size: var(--eng-fs-meta); }",
+      "[data-engram-client] .wb-ev-quote { margin: var(--eng-s1) 0; color: var(--eng-ink); font-size: var(--eng-fs-body); line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }",
+      "[data-engram-client] .wb-form { display: grid; gap: var(--eng-s2); margin-top: var(--eng-s3); padding: var(--eng-s3) var(--eng-s3); border: 0; border-radius: var(--eng-r-lg); background: color-mix(in srgb, var(--eng-surface-2) 42%, transparent); }",
+      "[data-engram-client] .wb-form h4 { margin: 0; font-size: var(--eng-fs-base); font-weight: var(--eng-fw-semibold); }",
+      "[data-engram-client] .wb-field { display: grid; gap: var(--eng-s1); min-width: 0; color: var(--eng-ink-2); font-size: var(--eng-fs-meta); }",
       "[data-engram-client] .wb-field input, [data-engram-client] .wb-field textarea, [data-engram-client] .wb-field select { width: 100%; min-width: 0; }",
       "[data-engram-client] .wb-field textarea { min-height: 64px; resize: vertical; line-height: 1.55; }",
-      "[data-engram-client] .wb-form-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 4px; }",
-      "[data-engram-client] .wb-sources { margin-top: 14px; }",
-      "[data-engram-client] .wb-source-item { display: grid; gap: 2px; padding: 7px 0; border-top: 1px solid var(--dsw-alias-border-l2); font-size: 12px; }",
-      "[data-engram-client] .wb-sources > summary { cursor: pointer; color: var(--dsw-alias-label-secondary); font-size: 12px; }",
+      "[data-engram-client] .wb-form-actions { display: flex; flex-wrap: wrap; gap: var(--eng-s2); align-items: center; margin-top: var(--eng-s1); }",
+      "[data-engram-client] .wb-sources { margin-top: var(--eng-s3); }",
+      "[data-engram-client] .wb-source-item { display: grid; gap: var(--eng-s1); padding: var(--eng-s2) 0; border-top: 1px solid var(--eng-line); font-size: var(--eng-fs-meta); }",
+      "[data-engram-client] .wb-sources > summary { cursor: pointer; color: var(--eng-ink-2); font-size: var(--eng-fs-meta); }",
       "[data-engram-client] .wb-span-all { grid-column: 1 / -1; }",
       "@media (max-width: 980px) { [data-engram-client] .wb-split { grid-template-columns: minmax(0, 1fr); } [data-engram-client] .wb-split .wb-list { max-height: 260px; overflow-y: auto; } [data-engram-client] .wb-head { align-items: flex-start; } }",
-      "@media (max-width: 640px) { [data-engram-client] .wb-title { font-size: 22px; } [data-engram-client] .wb-toolbar { align-items: stretch; } [data-engram-client] .wb-search { max-width: none; flex-basis: 100%; } [data-engram-client] .wb-detail { padding: 18px; } [data-engram-client] .wb-control-row { grid-template-columns: minmax(0, 1fr); } [data-engram-client] .wb-control-side { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-start; } [data-engram-client] .wb-cursor-grid { grid-template-columns: minmax(0, 1fr); } [data-engram-client] .wb-json-row { grid-template-columns: minmax(0, 1fr); gap: 0; } [data-engram-client] .wb-headmeta { justify-content: flex-start; } }",
+      "@media (max-width: 640px) { [data-engram-client] .wb-title { font-size: var(--eng-fs-page); } [data-engram-client] .wb-toolbar { align-items: stretch; } [data-engram-client] .wb-search { max-width: none; flex-basis: 100%; } [data-engram-client] .wb-detail { padding: var(--eng-s4); } [data-engram-client] .wb-control-row { grid-template-columns: minmax(0, 1fr); } [data-engram-client] .wb-control-side { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-start; } [data-engram-client] .wb-cursor-grid { grid-template-columns: minmax(0, 1fr); } [data-engram-client] .wb-json-row { grid-template-columns: minmax(0, 1fr); gap: 0; } [data-engram-client] .wb-headmeta { justify-content: flex-start; } }",
       "@media (prefers-reduced-motion: reduce) { [data-engram-client] .wb-switch-knob::after { transition: none; } }",
-      '[data-engram-client] .ew-head-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; }',
-      '[data-engram-client] .ew-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 24px 16px; padding-bottom: 10px; border-bottom: 1px solid var(--dsw-alias-border-l2); }',
-      '[data-engram-client] .ew-tab { min-height: 32px; padding: 5px 12px; border: 1px solid transparent; border-radius: 9px; background: transparent; color: var(--dsw-alias-label-secondary); font-size: 12px; font-weight: 600; }',
-      '[data-engram-client] .ew-tab[aria-selected="true"] { background: var(--dsw-alias-bg-layer-1); border-color: var(--dsw-alias-border-l3); color: var(--dsw-alias-label-primary); }',
-      '[data-engram-client] .ew-tab:hover:not(:disabled) { background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 62%, transparent); }',
-      '[data-engram-client] .ew-dialog-backdrop { position: fixed; inset: 0; z-index: 40; display: flex; align-items: flex-start; justify-content: center; padding: 48px 16px; overflow: auto; background: color-mix(in srgb, var(--dsw-alias-label-primary) 30%, transparent); }',
-      '[data-engram-client] .ew-dialog { width: min(660px, 100%); max-height: calc(100vh - 96px); overflow: auto; padding: 20px 22px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 16px; background: var(--dsw-alias-bg-layer-1); box-shadow: 0 24px 64px color-mix(in srgb, var(--dsw-alias-label-primary) 24%, transparent); color: var(--dsw-alias-label-primary); }',
-      '[data-engram-client] .ew-dialog-title { margin: 0; font-size: 18px; font-weight: 650; letter-spacing: -.01em; }',
-      '[data-engram-client] .ew-dialog-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 10px; }',
-      '[data-engram-client] .ew-dialog-lead { margin: 0 0 12px; color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 1.65; }',
-      '[data-engram-client] .ew-dialog-tabs { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; margin-bottom: 12px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 12px; background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 76%, transparent); }',
-      '[data-engram-client] .ew-dialog-panel { display: grid; gap: 10px; margin-bottom: 12px; }',
+      '[data-engram-client] .ew-head-actions { display: flex; flex-wrap: wrap; gap: var(--eng-s2); align-items: center; justify-content: flex-end; }',
+      '[data-engram-client] .ew-tabs { display: flex; flex-wrap: wrap; gap: var(--eng-s1); margin: var(--eng-s1) var(--eng-s5) var(--eng-s3); padding-bottom: var(--eng-s2); border-bottom: 1px solid var(--eng-line); }',
+      '[data-engram-client] .ew-tab { min-height: 32px; padding: var(--eng-s1) var(--eng-s2); border: 0; border-radius: var(--eng-r-md); background: transparent; color: var(--eng-ink-2); font-size: var(--eng-fs-meta); font-weight: var(--eng-fw-semibold); }',
+      '[data-engram-client] .ew-tab[aria-selected="true"] { background: var(--eng-surface-1);  color: var(--eng-ink); }',
+      '[data-engram-client] .ew-tab:hover:not(:disabled) { background: color-mix(in srgb, var(--eng-surface-2) 62%, transparent); }',
+      '[data-engram-client] .ew-dialog-backdrop { position: fixed; inset: 0; z-index: 40; display: flex; align-items: flex-start; justify-content: center; padding: var(--eng-s6) var(--eng-s3); overflow: auto; background: color-mix(in srgb, var(--eng-ink) 30%, transparent); }',
+      '[data-engram-client] .ew-dialog { width: min(660px, 100%); max-height: calc(100vh - 96px); overflow: auto; padding: var(--eng-s4) var(--eng-s5); border: 0; border-radius: var(--eng-r-2xl); background: var(--eng-surface-1);  color: var(--eng-ink); }',
+      '[data-engram-client] .ew-dialog-title { margin: 0; font-size: var(--eng-fs-title); font-weight: var(--eng-fw-bold); letter-spacing: -.01em; }',
+      '[data-engram-client] .ew-dialog-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--eng-s2); margin-bottom: var(--eng-s2); }',
+      '[data-engram-client] .ew-dialog-lead { margin: 0 0 var(--eng-s2); color: var(--eng-ink-2); font-size: var(--eng-fs-meta); line-height: 1.65; }',
+      '[data-engram-client] .ew-dialog-tabs { display: inline-flex; flex-wrap: wrap; gap: var(--eng-s1); padding: var(--eng-s1); margin-bottom: var(--eng-s2); border: 0; border-radius: var(--eng-r-lg); background: color-mix(in srgb, var(--eng-surface-2) 76%, transparent); }',
+      '[data-engram-client] .ew-dialog-panel { display: grid; gap: var(--eng-s2); margin-bottom: var(--eng-s2); }',
       '[data-engram-client] .ew-dialog textarea { width: 100%; min-height: 170px; resize: vertical; line-height: 1.6; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }',
       '[data-engram-client] .ew-dialog input[type="text"] { width: 100%; }',
-      '[data-engram-client] .ew-dialog-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 14px; }',
-      '[data-engram-client] .ew-alert { padding: 12px 14px; border: 1px solid var(--dsw-alias-border-l3); border-radius: 12px; background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 62%, transparent); color: var(--dsw-alias-label-primary); font-size: 12px; line-height: 1.65; }',
-      '[data-engram-client] .ew-alert strong { display: block; margin-bottom: 4px; }',
-      '[data-engram-client] .ew-diag-list { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; }',
+      '[data-engram-client] .ew-dialog-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--eng-s2); margin-top: var(--eng-s3); }',
+      '[data-engram-client] .ew-alert { padding: var(--eng-s2) var(--eng-s3); border: 0; border-radius: var(--eng-r-lg); background: color-mix(in srgb, var(--eng-surface-2) 62%, transparent); color: var(--eng-ink); font-size: var(--eng-fs-meta); line-height: 1.65; }',
+      '[data-engram-client] .ew-alert strong { display: block; margin-bottom: var(--eng-s1); }',
+      '[data-engram-client] .ew-diag-list { margin: var(--eng-s1) 0 0; padding-left: var(--eng-s4); display: grid; gap: var(--eng-s1); }',
       '[data-engram-client] .ew-diag-list li { overflow-wrap: anywhere; }',
-      '[data-engram-client] .ew-file-split { display: grid; grid-template-columns: minmax(150px, 220px) minmax(0, 1fr); gap: 12px; align-items: start; }',
-      '[data-engram-client] .ew-file-list { display: grid; gap: 2px; min-width: 0; }',
-      '[data-engram-client] .ew-file-row { display: block; width: 100%; min-height: 0; padding: 8px 10px; text-align: left; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }',
-      '[data-engram-client] .ew-file-row[aria-selected="true"] { border-color: var(--dsw-alias-border-l2); background: color-mix(in srgb, var(--dsw-alias-label-primary-bluish) 7%, transparent); color: var(--dsw-alias-label-primary); }',
+      '[data-engram-client] .ew-file-split { display: grid; grid-template-columns: minmax(150px, 220px) minmax(0, 1fr); gap: var(--eng-s2); align-items: start; }',
+      '[data-engram-client] .ew-file-list { display: grid; gap: var(--eng-s1); min-width: 0; }',
+      '[data-engram-client] .ew-file-row { display: block; width: 100%; min-height: 0; padding: var(--eng-s2) var(--eng-s2); text-align: left; border: 0; border-radius: var(--eng-r-sm); background: transparent; color: var(--eng-ink-2); font-size: var(--eng-fs-meta); line-height: 1.5; overflow-wrap: anywhere; }',
+      '[data-engram-client] .ew-file-row[aria-selected="true"] {  background: color-mix(in srgb, var(--eng-ink) 7%, transparent); color: var(--eng-ink); }',
       '[data-engram-client] .ew-file-main { min-width: 0; }',
-      '[data-engram-client] .ew-file-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 10px; color: var(--dsw-alias-label-secondary); font-size: 12px; }',
-      '[data-engram-client] .ew-file-pre { margin: 0; padding: 14px; max-height: 440px; overflow: auto; border: 1px solid var(--dsw-alias-border-l2); border-radius: 10px; background: color-mix(in srgb, var(--dsw-alias-bg-base) 72%, var(--dsw-alias-bg-layer-2)); color: var(--dsw-alias-label-primary); font: 12px/1.65 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre; overflow-wrap: normal; }',
+      '[data-engram-client] .ew-file-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--eng-s1) var(--eng-s2); margin-bottom: var(--eng-s2); color: var(--eng-ink-2); font-size: var(--eng-fs-meta); }',
+      '[data-engram-client] .ew-file-pre { margin: 0; padding: var(--eng-s3); max-height: 440px; overflow: auto; border: 0; border-radius: var(--eng-r-md); background: color-mix(in srgb, var(--eng-bg) 72%, var(--eng-surface-2)); color: var(--eng-ink); font: var(--eng-fs-meta)/1.65 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre; overflow-wrap: normal; }',
       '[data-engram-client] .ew-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-wrap: anywhere; }',
-      '[data-engram-client] .ew-subtle { color: var(--dsw-alias-label-caption); font-size: 12px; line-height: 1.6; }',
-      '[data-engram-client] .ew-stack-gap { display: grid; gap: 10px; }',
-      '[data-engram-client] .wb-home { display: flex; flex-direction: column; gap: 16px; min-width: 0; }',
-      '[data-engram-client] .wb-home-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; align-items: start; min-width: 0; }',
-      '[data-engram-client] .wb-home-card { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 16px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 14px; background: color-mix(in srgb, var(--dsw-alias-bg-layer-1) 78%, transparent); }',
-      '[data-engram-client] .wb-home-card-title { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 10px; min-width: 0; font-size: 13px; font-weight: 650; letter-spacing: .02em; color: var(--dsw-alias-label-primary); }',
-      '[data-engram-client] .wb-home-count { font-size: 12px; font-weight: 500; color: var(--dsw-alias-label-caption); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }',
-      '[data-engram-client] .wb-home-number { font-size: 20px; line-height: 1.15; font-weight: 650; color: var(--dsw-alias-label-primary); font-variant-numeric: tabular-nums; }',
-      '[data-engram-client] .wb-home-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; width: 100%; padding: 8px 10px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 10px; background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 60%, transparent); color: var(--dsw-alias-label-primary); font-size: 12px; line-height: 1.55; text-align: left; overflow-wrap: anywhere; }',
+      '[data-engram-client] .ew-subtle { color: var(--eng-ink-3); font-size: var(--eng-fs-meta); line-height: 1.6; }',
+      '[data-engram-client] .ew-stack-gap { display: grid; gap: var(--eng-s2); }',
+      '[data-engram-client] .wb-home { display: flex; flex-direction: column; gap: var(--eng-s3); min-width: 0; }',
+      '[data-engram-client] .wb-home-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--eng-s3); align-items: start; min-width: 0; }',
+      '[data-engram-client] .wb-home-card { display: flex; flex-direction: column; gap: var(--eng-s2); min-width: 0; padding: var(--eng-s3); border: 0; border-radius: var(--eng-r-xl); background: color-mix(in srgb, var(--eng-surface-1) 78%, transparent); }',
+      '[data-engram-client] .wb-home-card-title { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--eng-s1) var(--eng-s2); min-width: 0; font-size: var(--eng-fs-body); font-weight: var(--eng-fw-bold); letter-spacing: 0; color: var(--eng-ink); }',
+      '[data-engram-client] .wb-home-count { font-size: var(--eng-fs-meta); font-weight: var(--eng-fw-medium); color: var(--eng-ink-3); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }',
+      '[data-engram-client] .wb-home-number { font-size: var(--eng-fs-page); line-height: 1.15; font-weight: var(--eng-fw-bold); color: var(--eng-accent); font-variant-numeric: tabular-nums; }',
+      '[data-engram-client] .wb-home-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--eng-s1) var(--eng-s2); min-width: 0; width: 100%; padding: var(--eng-s2) var(--eng-s2); border: 0; border-radius: var(--eng-r-md); background: color-mix(in srgb, var(--eng-surface-2) 60%, transparent); color: var(--eng-ink); font-size: var(--eng-fs-meta); line-height: 1.55; text-align: left; overflow-wrap: anywhere; }',
       '[data-engram-client] button.wb-home-row { cursor: pointer; }',
-      '[data-engram-client] button.wb-home-row:hover:not(:disabled) { border-color: var(--dsw-alias-border-l3); background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 82%, transparent); }',
+      '[data-engram-client] button.wb-home-row:hover:not(:disabled) {  background: color-mix(in srgb, var(--eng-surface-2) 82%, transparent); }',
       '[data-engram-client] button.wb-home-row:disabled { opacity: .6; cursor: default; }',
-      '[data-engram-client] .wb-home-row-title { flex: 1 1 auto; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }',
-      '[data-engram-client] .wb-home-row-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; color: var(--dsw-alias-label-secondary); font-size: 12px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }',
-      '[data-engram-client] .wb-home-empty { margin: 0; font-size: 12px; line-height: 1.6; color: var(--dsw-alias-label-caption); }',
-      '[data-engram-client] .wb-home-note { margin: 0; font-size: 12px; line-height: 1.6; color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere; }',
-      '[data-engram-client] .wb-home-domain { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 10px; min-width: 0; }',
-      '[data-engram-client] .wb-home-domain-name { min-width: 0; font-size: 12px; font-weight: 600; color: var(--dsw-alias-label-primary); }',
-      '[data-engram-client] .wb-home-domain-meta { display: flex; flex-wrap: wrap; gap: 6px 10px; min-width: 0; color: var(--dsw-alias-label-secondary); font-size: 12px; font-variant-numeric: tabular-nums; }',
-      '[data-engram-client] .wb-home-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }',
-      '[data-engram-client] .wb-home-stats { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-width: 0; font-size: 12px; color: var(--dsw-alias-label-secondary); font-variant-numeric: tabular-nums; }',
+      '[data-engram-client] .wb-home-row-title { flex: 1 1 auto; min-width: 0; font-weight: var(--eng-fw-semibold); overflow-wrap: anywhere; }',
+      '[data-engram-client] .wb-home-row-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--eng-s1); min-width: 0; color: var(--eng-ink-2); font-size: var(--eng-fs-meta); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }',
+      '[data-engram-client] .wb-home-empty { margin: 0; font-size: var(--eng-fs-meta); line-height: 1.6; color: var(--eng-ink-3); }',
+      '[data-engram-client] .wb-home-note { margin: 0; font-size: var(--eng-fs-meta); line-height: 1.6; color: var(--eng-ink-2); overflow-wrap: anywhere; }',
+      '[data-engram-client] .wb-home-domain { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--eng-s1) var(--eng-s2); min-width: 0; }',
+      '[data-engram-client] .wb-home-domain-name { min-width: 0; font-size: var(--eng-fs-meta); font-weight: var(--eng-fw-semibold); color: var(--eng-ink); }',
+      '[data-engram-client] .wb-home-domain-meta { display: flex; flex-wrap: wrap; gap: var(--eng-s1) var(--eng-s2); min-width: 0; color: var(--eng-ink-2); font-size: var(--eng-fs-meta); font-variant-numeric: tabular-nums; }',
+      '[data-engram-client] .wb-home-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--eng-s1); min-width: 0; }',
+      '[data-engram-client] .wb-home-stats { display: flex; flex-wrap: wrap; align-items: center; gap: var(--eng-s1) var(--eng-s2); min-width: 0; font-size: var(--eng-fs-meta); color: var(--eng-ink-2); font-variant-numeric: tabular-nums; }',
       '[data-engram-client] .wb-home-stat { white-space: nowrap; font-variant-numeric: tabular-nums; }',
       '[data-engram-client] .wb-home-detail { display: block; }',
-      '[data-engram-client] .wb-home-detail > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; cursor: pointer; list-style: none; }',
+      '[data-engram-client] .wb-home-detail > summary { display: flex; flex-wrap: wrap; align-items: center; gap: var(--eng-s1) var(--eng-s2); min-width: 0; cursor: pointer; list-style: none; }',
       '[data-engram-client] .wb-home-detail > summary::-webkit-details-marker { display: none; }',
-      '[data-engram-client] .wb-home-detail > summary::before { content: "+"; flex: none; width: 12px; font-size: 12px; color: var(--dsw-alias-label-caption); }',
+      '[data-engram-client] .wb-home-detail > summary::before { content: "+"; flex: none; width: 12px; font-size: var(--eng-fs-meta); color: var(--eng-ink-3); }',
       '[data-engram-client] .wb-home-detail[open] > summary::before { content: "-"; }',
-      '[data-engram-client] .wb-home-detail-body { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; margin-top: 8px; }',
+      '[data-engram-client] .wb-home-detail-body { display: flex; flex-direction: column; align-items: flex-start; gap: var(--eng-s2); min-width: 0; margin-top: var(--eng-s2); }',
       '@media (max-width: 980px) { [data-engram-client] .wb-home-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }',
-      '@media (max-width: 640px) { [data-engram-client] .ew-file-split { grid-template-columns: minmax(0, 1fr); } [data-engram-client] .ew-dialog-backdrop { padding: 14px; } [data-engram-client] .ew-dialog { max-height: calc(100vh - 28px); padding: 16px; } [data-engram-client] .ew-tabs { margin-left: 18px; margin-right: 18px; } }',
+      '@media (max-width: 640px) { [data-engram-client] .ew-file-split { grid-template-columns: minmax(0, 1fr); } [data-engram-client] .ew-dialog-backdrop { padding: var(--eng-s3); } [data-engram-client] .ew-dialog { max-height: calc(100vh - 28px); padding: var(--eng-s3); } [data-engram-client] .ew-tabs { margin-left: var(--eng-s4); margin-right: var(--eng-s4); } }',
+      '@media (prefers-reduced-motion: reduce) { [data-engram-client] *, [data-engram-client] *::before, [data-engram-client] *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }',
 ].join('\n');
     const WORKBENCHES = [
       ['home', 'workbench.home'],
@@ -425,9 +425,11 @@ window.__ModuleLoader__.load({
     Object.assign(messages.zh, { 'star.zoom': '缩放', 'star.zoomIn': '放大', 'star.zoomOut': '缩小', 'star.resetZoom': '重置缩放', 'star.resetView': '重置视角', 'star.types': '节点类型', 'star.interactionHint': '拖拽旋转星海视角，滚轮缩放；悬停或点击恒星点亮相邻节点，聚焦画布后可用方向键逐个浏览。' });
     messages.en['view.disabled'] = 'This workbench is disabled by a feature switch.'; messages.zh['view.disabled'] = '该工作台已被功能开关停用。';
     Object.assign(messages.zh, {"ui.badge":"v5 · 本地知识运行时","ui.refresh":"刷新","ui.retry":"重试","ui.updated":"更新于 {time}","ui.type.memory":"记忆","ui.type.experience":"经验","ui.type.skill":"技能","ui.type.rule":"规则","ui.type.other":"知识","stat.nodes":"节点","stat.themes":"主题","stat.relations":"关系","stat.pending":"待处理","stat.runs":"运行","star.description":"深空星海：Engram 根恒星居中，主题是主星，记忆、经验与技能像恒星环绕其运行；可切上下分层，拖拽旋转、滚轮缩放，点击查看元数据。","star.layout":"布局","star.orbit":"星海","star.layered":"上下分层","star.flags":"显示","star.flag.labels":"文字","star.flag.layers":"层环","star.flag.relations":"关系","star.flag.motion":"运动","star.flag.breathing":"呼吸","star.flag.stardust":"星尘","star.legend":"主题图例","star.selected":"选中节点","star.selectHint":"点击画布上的节点，在这里查看它的元数据。","star.empty":"还没有沉淀任何节点。","star.canvas":"知识星图，共 {nodes} 个节点、{themes} 个主题。图例与选中节点详情提供文字替代。","tree.description":"主题把记忆、经验与技能按话题聚合。这张地图是只读的。","tree.empty":"还没有主题。","tree.nodeCount":"{count} 个节点","inbox.description":"复核待处理的记忆、经验与技能。写操作遵循功能开关与领域规则。","inbox.empty":"待复核队列已清空。","skills.description":"智能体起草的技能先在这里等待审阅。读完整正文与来源，再决定批准、修订或停用；外部技能保持只读。","skills.empty":"还没有技能，可在下方新建草案。","trace.description":"治理运行与最近 GAM outbox 事件。这张轨迹是只读的。","trace.runs":"治理运行","trace.outbox":"最近 outbox","trace.empty":"还没有治理运行记录。","trace.outboxEmpty":"还没有 outbox 事件。","trace.started":"开始","trace.ended":"结束","trace.status":"状态","trace.kind":"类型","trace.error":"错误","trace.duration":"耗时","trace.actor":"操作者","trace.revision":"修订 {revision}","controls.description":"实时功能开关。修改由宿主应用并记录到控制面。","controls.on":"开","controls.off":"关","controls.clear":"清除覆盖","controls.override":"覆盖值：{value}","controls.group.other":"其他","common.unknown":"未知","common.notAvailable":"—"});
+    Object.assign(messages.en, { 'ui.type.root': 'Root', 'ui.type.theme': 'Theme' });
+    Object.assign(messages.zh, { 'ui.type.root': '主星', 'ui.type.theme': '主题' });
     function interpolate(template, params) { return params ? String(template).replace(/\{(\w+)\}/g, (match, name) => Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : match) : String(template); }
-    Object.assign(messages.en, {"skills.eyebrow":"Skill studio","studio.new":"＋ New draft","studio.search":"Search skills","studio.search.placeholder":"Search name, summary or tag","studio.search.empty":"No skills match this search.","studio.filter.drafts":"Pending drafts","studio.filter.active":"Active","studio.filter.inactive":"Paused & retired","studio.filter.external":"External","studio.empty.drafts":"No drafts waiting for review. New skills proposed by the agent during sleep review arrive here first.","studio.empty.active":"No active skills yet. Approve a draft or create one by hand.","studio.empty.inactive":"No paused or retired skills.","studio.empty.external":"No external skills were found.","studio.source.sleep":"Auto-captured","studio.source.local":"Local record","studio.state.draft":"Draft","studio.state.active":"Active","studio.state.deprecated":"Paused","studio.state.retired":"Retired","studio.detail.loading":"Reading the skill document…","studio.detail.error":"Could not load the skill details: {error}","studio.detail.choose":"Select a skill on the left to read its full document.","studio.detail.document":"Document","studio.detail.when":"When to use","studio.detail.body":"Skill document","studio.detail.metadata":"Details","studio.detail.history":"Revisions","studio.detail.reviews":"Reviews","studio.detail.source":"Provenance","studio.detail.files":"Files","studio.detail.updated":"Updated {time}","studio.detail.revision":"Revision {revision}","studio.detail.revHash":"rev {hash}","studio.origin.sleep":"Slept on source {source} · batch {batch} · {time}","studio.origin.local":"Recorded outside sleep review (manual, import or fork).","studio.flag.model":"Model-invocable","studio.flag.user":"User-invocable","studio.flag.yes":"Yes","studio.flag.no":"No","studio.flag.unset":"Default","studio.timeline.empty":"No history yet.","studio.reviews.empty":"No reviews recorded yet.","studio.files.empty":"No files listed.","studio.action.activate":"Approve & activate","studio.action.revise":"Revise","studio.action.deprecate":"Pause","studio.action.retire":"Retire","studio.action.restore":"Restore","studio.confirm.deprecate":"This skill will leave active use. You can still revise or retire it. Pause it?","studio.confirm.retire":"This skill moves to the recycle bin and can be restored later. Retire it?","studio.confirm":"Confirm","studio.cancel":"Cancel","studio.retry":"Try again","studio.reviewer.hint":"Reviewer required to approve","studio.draft.note":"A draft only becomes active after a named person approves it.","studio.editor.new":"Create a draft by hand","studio.editor.revise":"Revise as a new draft revision","studio.editor.hint.new":"Name, summary and document are required. The new skill starts as a draft.","studio.editor.hint.revise":"Saving creates a new revision and returns the skill to pending review. Existing history is kept.","studio.field.name":"Name","studio.field.description":"Summary","studio.field.whenToUse":"When to use","studio.field.tags":"Tags","studio.field.body":"Skill document (Markdown)","studio.field.model":"Available to the model","studio.field.user":"Invocable by the user","studio.placeholder.tags":"Separate with commas","studio.save.revision":"Save revision","studio.create":"Create draft","studio.template":"Use template","studio.external.lead":"External skills stay read-only. You can disable, ignore or fork one into your own draft, and accept upstream changes explicitly.","studio.external.configured":"External skill states come from the configured sources. Source files are never modified here.","studio.external.noActions":"No actions are available for this state.","studio.error.emptyBody":"The skill document is empty or unavailable.","studio.reviewedBy":"{decision} · {reviewer}","studio.noReason":"No note"});
-    Object.assign(messages.zh, {"skills.eyebrow":"技能工作室","studio.new":"＋ 手工新建","studio.search":"搜索技能","studio.search.placeholder":"搜索名称、简介或标签","studio.search.empty":"没有匹配这次搜索的技能。","studio.filter.drafts":"待审草案","studio.filter.active":"生效中","studio.filter.inactive":"停用与回收","studio.filter.external":"外部技能","studio.empty.drafts":"没有等待审阅的草案。智能体在睡后整理里提出的新技能会先出现在这里。","studio.empty.active":"还没有生效的技能。可批准一个草案，或手工新建。","studio.empty.inactive":"没有停用或回收的技能。","studio.empty.external":"没有发现外部技能。","studio.source.sleep":"自动沉淀","studio.source.local":"本地记录","studio.state.draft":"待审","studio.state.active":"生效中","studio.state.deprecated":"已停用","studio.state.retired":"已回收","studio.detail.loading":"正在读取技能文档…","studio.detail.error":"读取技能详情失败：{error}","studio.detail.choose":"在左侧选择一个技能，查看完整文档。","studio.detail.document":"技能文档","studio.detail.when":"何时使用","studio.detail.body":"技能正文","studio.detail.metadata":"属性","studio.detail.history":"修订记录","studio.detail.reviews":"审阅记录","studio.detail.source":"来源","studio.detail.files":"文件","studio.detail.updated":"更新于 {time}","studio.detail.revision":"修订 {revision}","studio.detail.revHash":"摘要 {hash}","studio.origin.sleep":"来自 {source} 的睡后整理 · 批次 {batch} · {time}","studio.origin.local":"记录于非睡后整理（手工、导入或 fork）。","studio.flag.model":"模型可调用","studio.flag.user":"用户可调用","studio.flag.yes":"是","studio.flag.no":"否","studio.flag.unset":"默认","studio.timeline.empty":"还没有历史记录。","studio.reviews.empty":"还没有审阅记录。","studio.files.empty":"没有文件。","studio.action.activate":"批准启用","studio.action.revise":"修订","studio.action.deprecate":"弃用","studio.action.retire":"退役","studio.action.restore":"恢复","studio.confirm.deprecate":"弃用后将从生效技能中退出，仍可修订或退役。确认弃用？","studio.confirm.retire":"退役会移到回收区，之后可以恢复。确认退役？","studio.confirm":"确认","studio.cancel":"取消","studio.retry":"重试","studio.reviewer.hint":"批准启用必须填写复核人","studio.draft.note":"草案只有经具名的人批准后才会生效。","studio.editor.new":"手工新建草案","studio.editor.revise":"修订为新草案版本","studio.editor.hint.new":"名称、简介和正文为必填。新建后先进入待审草案。","studio.editor.hint.revise":"保存会生成新的 revision，并回到待审草案；历史版本保留。","studio.field.name":"名称","studio.field.description":"简介","studio.field.whenToUse":"何时使用","studio.field.tags":"标签","studio.field.body":"技能正文（Markdown）","studio.field.model":"模型可自动调用","studio.field.user":"用户可直接调用","studio.placeholder.tags":"用逗号分隔","studio.save.revision":"保存修订","studio.create":"创建草案","studio.template":"填入模板","studio.external.lead":"外部技能保持只读。可禁用、忽略，或复制为自管草案；上游变化后由你确认接受。","studio.external.configured":"外部技能状态来自已配置的来源，这里永不改源文件。","studio.external.noActions":"这个状态没有可用操作。","studio.error.emptyBody":"技能正文为空或不可读取。","studio.reviewedBy":"{decision} · {reviewer}","studio.noReason":"无备注"});
+    Object.assign(messages.en, {"skills.eyebrow":"Skill studio","studio.new":"New draft","studio.search":"Search skills","studio.search.placeholder":"Search name, summary or tag","studio.search.empty":"No skills match this search.","studio.filter.drafts":"Pending drafts","studio.filter.active":"Active","studio.filter.inactive":"Paused & retired","studio.filter.external":"External","studio.empty.drafts":"No drafts waiting for review. New skills proposed by the agent during sleep review arrive here first.","studio.empty.active":"No active skills yet. Approve a draft or create one by hand.","studio.empty.inactive":"No paused or retired skills.","studio.empty.external":"No external skills were found.","studio.source.sleep":"Auto-captured","studio.source.local":"Local record","studio.state.draft":"Draft","studio.state.active":"Active","studio.state.deprecated":"Paused","studio.state.retired":"Retired","studio.detail.loading":"Reading the skill document…","studio.detail.error":"Could not load the skill details: {error}","studio.detail.choose":"Select a skill on the left to read its full document.","studio.detail.document":"Document","studio.detail.when":"When to use","studio.detail.body":"Skill document","studio.detail.metadata":"Details","studio.detail.history":"Revisions","studio.detail.reviews":"Reviews","studio.detail.source":"Provenance","studio.detail.files":"Files","studio.detail.updated":"Updated {time}","studio.detail.revision":"Revision {revision}","studio.detail.revHash":"rev {hash}","studio.origin.sleep":"Slept on source {source} · batch {batch} · {time}","studio.origin.local":"Recorded outside sleep review (manual, import or fork).","studio.flag.model":"Model-invocable","studio.flag.user":"User-invocable","studio.flag.yes":"Yes","studio.flag.no":"No","studio.flag.unset":"Default","studio.timeline.empty":"No history yet.","studio.reviews.empty":"No reviews recorded yet.","studio.files.empty":"No files listed.","studio.action.activate":"Approve & activate","studio.action.revise":"Revise","studio.action.deprecate":"Pause","studio.action.retire":"Retire","studio.action.restore":"Restore","studio.confirm.deprecate":"This skill will leave active use. You can still revise or retire it. Pause it?","studio.confirm.retire":"This skill moves to the recycle bin and can be restored later. Retire it?","studio.confirm":"Confirm","studio.cancel":"Cancel","studio.retry":"Try again","studio.reviewer.hint":"Reviewer required to approve","studio.draft.note":"A draft only becomes active after a named person approves it.","studio.editor.new":"Create a draft by hand","studio.editor.revise":"Revise as a new draft revision","studio.editor.hint.new":"Name, summary and document are required. The new skill starts as a draft.","studio.editor.hint.revise":"Saving creates a new revision and returns the skill to pending review. Existing history is kept.","studio.field.name":"Name","studio.field.description":"Summary","studio.field.whenToUse":"When to use","studio.field.tags":"Tags","studio.field.body":"Skill document (Markdown)","studio.field.model":"Available to the model","studio.field.user":"Invocable by the user","studio.placeholder.tags":"Separate with commas","studio.save.revision":"Save revision","studio.create":"Create draft","studio.template":"Use template","studio.external.lead":"External skills stay read-only. You can disable, ignore or fork one into your own draft, and accept upstream changes explicitly.","studio.external.configured":"External skill states come from the configured sources. Source files are never modified here.","studio.external.noActions":"No actions are available for this state.","studio.error.emptyBody":"The skill document is empty or unavailable.","studio.reviewedBy":"{decision} · {reviewer}","studio.noReason":"No note"});
+    Object.assign(messages.zh, {"skills.eyebrow":"技能工作室","studio.new":"手工新建","studio.search":"搜索技能","studio.search.placeholder":"搜索名称、简介或标签","studio.search.empty":"没有匹配这次搜索的技能。","studio.filter.drafts":"待审草案","studio.filter.active":"生效中","studio.filter.inactive":"停用与回收","studio.filter.external":"外部技能","studio.empty.drafts":"没有等待审阅的草案。智能体在睡后整理里提出的新技能会先出现在这里。","studio.empty.active":"还没有生效的技能。可批准一个草案，或手工新建。","studio.empty.inactive":"没有停用或回收的技能。","studio.empty.external":"没有发现外部技能。","studio.source.sleep":"自动沉淀","studio.source.local":"本地记录","studio.state.draft":"待审","studio.state.active":"生效中","studio.state.deprecated":"已停用","studio.state.retired":"已回收","studio.detail.loading":"正在读取技能文档…","studio.detail.error":"读取技能详情失败：{error}","studio.detail.choose":"在左侧选择一个技能，查看完整文档。","studio.detail.document":"技能文档","studio.detail.when":"何时使用","studio.detail.body":"技能正文","studio.detail.metadata":"属性","studio.detail.history":"修订记录","studio.detail.reviews":"审阅记录","studio.detail.source":"来源","studio.detail.files":"文件","studio.detail.updated":"更新于 {time}","studio.detail.revision":"修订 {revision}","studio.detail.revHash":"摘要 {hash}","studio.origin.sleep":"来自 {source} 的睡后整理 · 批次 {batch} · {time}","studio.origin.local":"记录于非睡后整理（手工、导入或 fork）。","studio.flag.model":"模型可调用","studio.flag.user":"用户可调用","studio.flag.yes":"是","studio.flag.no":"否","studio.flag.unset":"默认","studio.timeline.empty":"还没有历史记录。","studio.reviews.empty":"还没有审阅记录。","studio.files.empty":"没有文件。","studio.action.activate":"批准启用","studio.action.revise":"修订","studio.action.deprecate":"弃用","studio.action.retire":"退役","studio.action.restore":"恢复","studio.confirm.deprecate":"弃用后将从生效技能中退出，仍可修订或退役。确认弃用？","studio.confirm.retire":"退役会移到回收区，之后可以恢复。确认退役？","studio.confirm":"确认","studio.cancel":"取消","studio.retry":"重试","studio.reviewer.hint":"批准启用必须填写复核人","studio.draft.note":"草案只有经具名的人批准后才会生效。","studio.editor.new":"手工新建草案","studio.editor.revise":"修订为新草案版本","studio.editor.hint.new":"名称、简介和正文为必填。新建后先进入待审草案。","studio.editor.hint.revise":"保存会生成新的 revision，并回到待审草案；历史版本保留。","studio.field.name":"名称","studio.field.description":"简介","studio.field.whenToUse":"何时使用","studio.field.tags":"标签","studio.field.body":"技能正文（Markdown）","studio.field.model":"模型可自动调用","studio.field.user":"用户可直接调用","studio.placeholder.tags":"用逗号分隔","studio.save.revision":"保存修订","studio.create":"创建草案","studio.template":"填入模板","studio.external.lead":"外部技能保持只读。可禁用、忽略，或复制为自管草案；上游变化后由你确认接受。","studio.external.configured":"外部技能状态来自已配置的来源，这里永不改源文件。","studio.external.noActions":"这个状态没有可用操作。","studio.error.emptyBody":"技能正文为空或不可读取。","studio.reviewedBy":"{decision} · {reviewer}","studio.noReason":"无备注"});
     Object.assign(messages.en, {"studio.source.unknown":"Unknown source","studio.origin.unknown":"Origin could not be determined.","studio.origin.summary.sleep":"First captured by sleep review · {source} · batch {batch}","studio.origin.summary.local":"First recorded outside sleep review","studio.origin.summary.unknown":"First origin unknown","studio.origin.latest":"Latest revision #{revision} · {time}","studio.origin.latest.none":"No later revisions","studio.body.blocked":"The document is unavailable, so approval and revision are disabled.","reviewer.scope":"Reviewer (kept for this session)","inbox.skill.reviewHint":"Skill drafts are reviewed in Skills against the full document. The inbox never issues skill commands.","inbox.skill.reviewAction":"Open skill review","studio.external.alias":"Alias","studio.external.status":"Status","studio.external.status.disabled":"Disabled","studio.external.status.active":"Active","studio.external.status.ignored":"Ignored","studio.external.status.shadowed":"Shadowed","studio.external.status.changed":"Changed","studio.external.status.invalid":"Invalid","studio.discard.prompt":"This draft has unsaved edits. Discard them?","studio.discard.confirm":"Discard edits","studio.discard.cancel":"Keep editing"});
     Object.assign(messages.zh, {"studio.source.unknown":"来源未知","studio.origin.unknown":"无法确定来源。","studio.origin.summary.sleep":"首次沉淀：睡后整理 · {source} · 批次 {batch}","studio.origin.summary.local":"首次来源：非睡后整理记录","studio.origin.summary.unknown":"首次来源未知","studio.origin.latest":"最近修订 #{revision} · {time}","studio.origin.latest.none":"尚无后续修订","studio.body.blocked":"技能正文不可用，已禁用批准与修订。","reviewer.scope":"复核人（本会话沿用）","inbox.skill.reviewHint":"技能草案请在「技能管理」中对照完整正文审阅，沉淀台不直接下发技能命令。","inbox.skill.reviewAction":"去技能管理审阅","studio.external.alias":"别名","studio.external.status":"状态","studio.external.status.disabled":"已禁用","studio.external.status.active":"生效中","studio.external.status.ignored":"已忽略","studio.external.status.shadowed":"被遮蔽","studio.external.status.changed":"上游已变更","studio.external.status.invalid":"无效","studio.discard.prompt":"这份编辑尚未保存，确定放弃吗？","studio.discard.confirm":"放弃编辑","studio.discard.cancel":"继续编辑"});
     Object.assign(messages.en, {"wb.common.all":"All","wb.common.clearFilters":"Clear filters","wb.common.readonly":"Read-only","wb.common.uncategorized":"Uncategorized","wb.common.noExcerpt":"No excerpt provided.","wb.common.noData":"No details recorded.","wb.common.loading":"Loading…","wb.state.candidate":"Candidate","wb.state.verified":"Verified","wb.state.active":"Active","wb.state.weakened":"Weakened","wb.state.stale":"Stale","wb.state.superseded":"Superseded","wb.state.retired":"Retired","wb.state.rejected":"Rejected","wb.state.contested":"Contested","wb.state.expired":"Expired","wb.state.draft":"Draft","wb.state.deprecated":"Paused","wb.state.unknown":"Unknown","wb.loading":"Loading…","wb.error.title":"Could not load this workbench","wb.disabled.gotoControls":"Open Controls","wb.disabled.self":"Controls itself is disabled. Restore it from host settings or a saved switch override.","wb.disabled.reason":"Reason: {reason}","view.refreshFailed":"Refresh failed: {error}. Showing the previously loaded data.","view.refreshing":"Refreshing…","wb.guard.prompt":"This skill draft has unsaved edits. Discard them and continue?","wb.guard.discard":"Discard and continue","wb.guard.cancel":"Keep editing","command.refreshFailed":"The command ran, but the view could not be refreshed: {error}. This is not marked complete; refresh to verify the result.","inbox.eyebrow":"Review desk","inbox.lead":"Review pending candidates against their source and evidence, and keep experience evidence and outcomes current.","inbox.tab.pending":"To review {count}","inbox.tab.library":"Experience library {count}","inbox.queueTitle":"Review queue","inbox.truncated":"Showing {shown} of {total}","inbox.reviewActions":"Decision","inbox.noActions":"No actions are available in this state.","inbox.openLibrary":"Open in experience library","inbox.empty.pendingBody":"New candidates appear here after sleep review.","inbox.empty.filter":"No pending items of this type.","inbox.empty.libraryAvailable":"{count} experiences are already available in the library.","inbox.goLibrary":"Go to the experience library","inbox.empty.libraryBody":"New experience records arrive from sleep review. Evidence and outcomes can be added once a record exists.","inbox.sourceMissing":"Source record not found: {id}","inbox.evidence.heading":"Evidence ({count})","inbox.evidence.none":"No evidence attached yet.","inbox.feedback.heading":"Outcomes ({count})","inbox.feedback.none":"No outcomes recorded yet.","inbox.evidence.independence":"Independence key","inbox.evidence.actor":"Recorded by","inbox.verifyHint":"Verification needs {needKeys} independent supporting keys and at least one helped/hurt outcome. Currently: {keys} independent supports, {outcomes} helped/hurt outcomes.","inbox.sources.heading":"Evidence sources ({count})","inbox.sources.none":"No sources registered yet.","inbox.addSource":"Add source","inbox.evidence.chooseStance":"Stance","inbox.evidence.sourceLabel":"Evidence source","inbox.source.kindLabel":"Source type","inbox.source.uriLabel":"Source URI (optional)","inbox.source.titleLabel":"Source title (optional)","inbox.form.cancel":"Cancel","inbox.sourceMissingInline":"No sources yet — add one below, then attach evidence.","inbox.evidenceCountLabel":"{evidence} evidence · {feedback} outcomes","inbox.outcome.noteEmpty":"No note provided.","inbox.libraryTitle":"Experience library","tree.eyebrow":"Knowledge map","tree.lead":"Browse captured memories, experiences and skills by theme and type. Read a node and its relationships; this map is read-only.","tree.summary":"{themes} themes · {nodes} nodes · {edges} relations","tree.search":"Search nodes","tree.search.placeholder":"Search title, theme or type","tree.directory":"Directory","tree.matching":"Matching nodes","tree.empty":"No themes yet.","tree.empty.body":"Captured memories, experiences and skills will appear here.","tree.noMatch":"No nodes match this search and filter.","tree.selectPrompt":"Select a node to read its details.","tree.detail":"Node details","tree.loadingDetail":"Loading node details…","tree.detailError":"Could not load node details: {error}","tree.when":"When to use","tree.tags":"Tags","tree.scope":"Scope","tree.kind":"Kind","tree.confidence":"Confidence","tree.conditions":"Conditions","tree.environment":"Environment","tree.validFrom":"Valid from","tree.validUntil":"Valid until","tree.conditional":"Conditional rule","tree.conditionalReview":"Manual review required","tree.model":"Model invocation","tree.model.enabled":"Allowed","tree.model.disabled":"Disabled","tree.relations":"Relationships ({count})","tree.noRelations":"No relationships recorded.","tree.supersededBy":"Superseded by","tree.supersedes":"Supersedes","tree.noData":"No details are recorded for this node.","tree.updatedAt":"Updated {time}","tree.nodeMissing":"This node is no longer in the map. Select another node.","tree.loading":"Loading knowledge map…","trace.eyebrow":"Runtime trace","trace.lead":"Trace a run from its cursor and stats to the error and final outcome; inspect each outbox event and whether it was processed.","trace.tab.runs":"Runs {count}","trace.tab.outbox":"Events {count}","trace.summary":"{runs} runs · {outbox} events · {pending} pending","trace.window":"Filters apply to the last {shown} loaded records.","trace.filter.all":"All","trace.status.succeeded":"Succeeded","trace.status.failed":"Failed","trace.status.running":"Running","trace.kind.all":"All kinds","trace.range.all":"All time","trace.range.24h":"Last 24 h","trace.range.7d":"Last 7 days","trace.searchRuns":"Search run id","trace.searchOutbox":"Search subject id","trace.eventType.all":"All event types","trace.processing.all":"All","trace.processing.pending":"Pending","trace.processing.processed":"Processed","trace.list.runs":"Run list","trace.list.outbox":"Event list","trace.empty.runs":"No governance runs recorded yet.","trace.empty.runsBody":"Runs appear here after a committed run is recorded.","trace.empty.outbox":"No outbox events yet.","trace.empty.outboxBody":"State changes append an event here.","trace.empty.filter":"No records match these filters.","trace.selectRun":"Select a run from the list to inspect its cursor, stats and error.","trace.selectEvent":"Select an event from the list to inspect its payload.","trace.detail.run":"Run details","trace.detail.event":"Event details","trace.started":"Started","trace.ended":"Finished","trace.duration":"Duration","trace.runningNow":"Running","trace.errorBlock":"Error","trace.cursor":"Cursor","trace.cursor.before":"Before","trace.cursor.after":"After","trace.cursor.null":"null (no value)","trace.cursor.same":"Cursor did not advance","trace.cursor.moved":"Cursor advanced","trace.stats":"Stats","trace.stats.empty":"No stats recorded.","trace.rawStats":"Raw stats JSON","trace.rawPayload":"Raw payload JSON","trace.subject":"Subject","trace.revision":"Revision {revision}","trace.created":"Created","trace.processed":"Processed","trace.notProcessed":"Not processed yet","trace.payload":"Payload","trace.payload.empty":"No payload recorded.","trace.metric.total":"Total items","trace.metric.created":"Created","trace.metric.duplicates":"Duplicates","trace.metric.failed":"Failed","controls.eyebrow":"Feature switches","controls.lead":"See what each switch controls. Changes apply immediately; clearing an override returns to the default.","controls.summary":"{enabled} active · {disabled} inactive · {overridden} overridden","controls.search":"Search switches","controls.search.placeholder":"Search name, id, owner or effect path","controls.filter.all":"All","controls.filter.active":"Active","controls.filter.off":"Inactive","controls.filter.blocked":"Blocked by dependency","controls.filter.overridden":"Overridden","controls.defaultOn":"Default: on","controls.defaultOff":"Default: off","controls.overrideOn":"Override: on","controls.overrideOff":"Override: off","controls.overrideNone":"Not overridden","controls.effect":"Effect","controls.effectValue":"Frontend {frontend} · Backend {backend}","controls.effectUnavailable":"Effect path not reported","controls.depends":"Depends on","controls.dependsNone":"No dependencies","controls.dependsActive":"{id} · active","controls.dependsOff":"{id} · not active","controls.dependsMissing":"{id} · not registered","controls.state.active":"Active","controls.state.offDefault":"Inactive (default)","controls.state.offManual":"Inactive (turned off)","controls.state.blocked":"Blocked by dependency","controls.blocked":"Requested on, blocked by dependency: {deps}","controls.switchOn":"Requested on","controls.switchOff":"Requested off","controls.toggle":"Toggle switch {title}","controls.restoreDefault":"Restore default","controls.empty":"No feature switches are registered.","controls.noMatch":"No switches match this filter.","controls.busy":"Applying switch change…","controls.clear":"Restore default","trace.asOf":"Data as of {time}","trace.eventType.node.created":"Node created","trace.eventType.node.revised":"Node revised","trace.eventType.node.transitioned":"Node state changed","trace.eventType.edge.created":"Relation created"});
@@ -452,15 +454,45 @@ window.__ModuleLoader__.load({
     }
     const TYPE_LABEL = { 'memory.fact': 'ui.type.memory', 'experience.lesson': 'ui.type.experience', 'skill.entry': 'ui.type.skill', 'rule.directive': 'ui.type.rule' };
     function typeText(typeId) { return tr(TYPE_LABEL[typeId] || 'ui.type.other'); }
-    function typeGlyph(typeId) { return typeId === 'memory.fact' ? '◆' : typeId === 'experience.lesson' ? '▣' : typeId === 'skill.entry' ? '⬢' : typeId === 'rule.directive' ? '⚖' : '✦'; }
+    const UI_ICON_PATHS = { refresh: ['M20 12a8 8 0 1 1-2.34-5.66', 'M20 4v4h-4'], plus: ['M12 5v14', 'M5 12h14'], minus: ['M5 12h14'] };
+    function uiIcon(name, size = 14) {
+      const paths = UI_ICON_PATHS[name] || [];
+      return h('svg', { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true', focusable: 'false', className: 'engram-icon' }, ...paths.map((d, index) => h('path', { key: 'i' + index, d })));
+    }
     function badge(text, accent) { return h('span', { className: 'engram-badge' + (accent ? ' engram-badge-accent' : '') }, text); }
     function formatTime(value) { if (!value) return '—'; const d = new Date(value); return Number.isNaN(d.getTime()) ? String(value) : d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }); }
     function PanelHeader({ title, description, children }) { return h('header', { className: 'engram-panel-head' }, h('div', null, h('h2', { className: 'engram-section-title' }, title), description ? h('p', { className: 'engram-muted', style: { margin: '4px 0 0', maxWidth: '660px' } }, description) : null), children || null); }
     function EmptyState({ children }) { return h('div', { className: 'engram-empty' }, children); }
     function engramThemeColor(id) { let v = 2166136261; const s = String(id || 'root'); for (let i = 0; i < s.length; i += 1) { v ^= s.charCodeAt(i); v = Math.imul(v, 16777619); } v >>>= 0; return 'hsl(' + (v % 360) + ', ' + (62 + ((v >>> 9) % 18)) + '%, ' + (58 + ((v >>> 17) % 10)) + '%)'; }
     function drawPoly(ctx, x, y, r, sides, rot, fill, stroke, alpha) { ctx.beginPath(); for (let i = 0; i < sides; i += 1) { const a = rot + (Math.PI * 2 * i) / sides; const px = x + Math.cos(a) * r; const py = y + Math.sin(a) * r; if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); } ctx.closePath(); ctx.globalAlpha = alpha; ctx.fillStyle = fill; ctx.fill(); ctx.globalAlpha = 1; ctx.strokeStyle = stroke; ctx.stroke(); }
+    // @engram-generated type-visual begin
+const ENGRAM_TYPE_VISUAL_DATA = {"version":1,"geometries":{"icosahedron":{"id":"icosahedron","vertices":12,"edges":30,"faces":20,"radius":18},"dodecahedron":{"id":"dodecahedron","vertices":20,"edges":30,"faces":12,"radius":22},"octahedron":{"id":"octahedron","vertices":6,"edges":12,"faces":8,"radius":15},"cube":{"id":"cube","vertices":8,"edges":12,"faces":6,"radius":15},"tetrahedron":{"id":"tetrahedron","vertices":4,"edges":6,"faces":4,"radius":13},"sphere":{"id":"sphere","vertices":0,"edges":0,"faces":0,"radius":12,"container":true}},"visual":{"root":{"levelId":"root","role":"root","order":0,"geometry":"icosahedron","faces":20,"flatFallback":{"icon":"sun","labelKey":"ui.type.root"},"icon":"sun","labelKey":"ui.type.root"},"fact":{"levelId":"fact","role":"level","order":1,"geometry":"dodecahedron","faces":12,"flatFallback":{"icon":"note","labelKey":"ui.type.memory"},"icon":"note","labelKey":"ui.type.memory"},"lesson":{"levelId":"lesson","role":"level","order":2,"geometry":"octahedron","faces":8,"flatFallback":{"icon":"compass","labelKey":"ui.type.experience"},"icon":"compass","labelKey":"ui.type.experience"},"skill":{"levelId":"skill","role":"level","order":3,"geometry":"cube","faces":6,"flatFallback":{"icon":"wrench","labelKey":"ui.type.skill"},"icon":"wrench","labelKey":"ui.type.skill"},"rule":{"levelId":"rule","role":"level","order":4,"geometry":"tetrahedron","faces":4,"flatFallback":{"icon":"balance-scale","labelKey":"ui.type.rule"},"icon":"balance-scale","labelKey":"ui.type.rule"},"theme":{"levelId":"theme","role":"container","order":5,"geometry":"sphere","faces":0,"flatFallback":{"icon":"orbit","labelKey":"ui.type.theme"},"icon":"orbit","labelKey":"ui.type.theme"}},"levels":{"memory.fact":"fact","experience.lesson":"lesson","skill.entry":"skill","rule.directive":"rule"},"icons":{"note":{"viewBox":"0 0 24 24","strokeWidth":1.5,"paths":["M6 3.5h8.5L18.5 7.5V20.5H6Z","M14.5 3.5V7.5H18.5","M9 11.5h6","M9 15h6","M9 18.5h3.5"]},"compass":{"viewBox":"0 0 24 24","strokeWidth":1.5,"paths":["M12 3.2a8.8 8.8 0 1 0 0 17.6a8.8 8.8 0 1 0 0-17.6Z","M15.6 8.4l-2 5.2-5.2 2 2-5.2Z"]},"wrench":{"viewBox":"0 0 24 24","strokeWidth":1.5,"paths":["M14.5 6.5a3.9 3.9 0 0 0-5.1 4.7l-5 5a1.8 1.8 0 0 0 2.5 2.5l5-5a3.9 3.9 0 0 0 4.7-5.1l-2.3 2.3-1.9-.4-.4-1.9Z"]},"balance-scale":{"viewBox":"0 0 24 24","strokeWidth":1.5,"paths":["M12 4v16","M8 20h8","M5 7h14","M5 7l-2.4 4.6a2.6 2.6 0 0 0 4.8 0Z","M19 7l-2.4 4.6a2.6 2.6 0 0 0 4.8 0Z"]},"dot":{"viewBox":"0 0 24 24","strokeWidth":1.5,"paths":["M12 9.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5Z"]},"sun":{"viewBox":"0 0 24 24","strokeWidth":1.5,"paths":["M12 7.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9Z","M12 2.5v2.2","M12 19.3v2.2","M2.5 12h2.2","M19.3 12h2.2","M5.3 5.3l1.6 1.6","M17.1 17.1l1.6 1.6","M18.7 5.3l-1.6 1.6","M6.9 17.1l-1.6 1.6"]},"orbit":{"viewBox":"0 0 24 24","strokeWidth":1.5,"paths":["M12 4.5a7.5 7.5 0 1 0 0 15a7.5 7.5 0 1 0 0-15Z","M3.8 12c0-1.6 3.7-2.9 8.2-2.9s8.2 1.3 8.2 2.9-3.7 2.9-8.2 2.9-8.2-1.3-8.2-2.9Z","M12 10.8a1.2 1.2 0 1 0 0 2.4a1.2 1.2 0 1 0 0-2.4Z"]}}};
+// @engram-generated type-visual end
+    const ENGRAM_TYPE_VISUAL = ENGRAM_TYPE_VISUAL_DATA;
+    const engramHasOwn = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
+    const ENGRAM_FLAT_VISUAL = Object.freeze({ levelId: null, role: 'unknown', order: 0, geometry: 'flat', shape: 'flat', faces: 0, icon: 'dot', labelKey: 'ui.type.other', flat: true, fallback: Object.freeze({ icon: 'dot', labelKey: 'ui.type.other' }), flatFallback: Object.freeze({ icon: 'dot', labelKey: 'ui.type.other' }) });
+    const engramVisualCache = new Map();
+    function engramTypeVisual(typeId) {
+      if (typeof typeId !== 'string') return ENGRAM_FLAT_VISUAL;
+      let levelId = null;
+      if (engramHasOwn(ENGRAM_TYPE_VISUAL.levels, typeId)) levelId = ENGRAM_TYPE_VISUAL.levels[typeId];
+      else if (typeId === 'root' || typeId === 'theme') levelId = typeId;
+      if (levelId === null || !engramHasOwn(ENGRAM_TYPE_VISUAL.visual, levelId)) return ENGRAM_FLAT_VISUAL;
+      let cached = engramVisualCache.get(typeId);
+      if (!cached) { const entry = ENGRAM_TYPE_VISUAL.visual[levelId]; cached = Object.freeze({ typeId, levelId, role: entry.role, order: entry.order, geometry: entry.geometry, shape: entry.geometry, faces: entry.faces, icon: entry.icon, labelKey: entry.labelKey, flat: false, fallback: entry.flatFallback, flatFallback: entry.flatFallback }); engramVisualCache.set(typeId, cached); }
+      return cached;
+    }
+    function engramIconGlyph(iconId, size = 16, props = {}) {
+      const icon = ENGRAM_TYPE_VISUAL.icons[iconId] || ENGRAM_TYPE_VISUAL.icons.dot;
+      const paths = Array.isArray(icon.paths) ? icon.paths : [];
+      return h('svg', { width: size, height: size, viewBox: icon.viewBox || '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: icon.strokeWidth || 1.5, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true', focusable: 'false', ...props }, ...paths.map((d, index) => h('path', { key: 'p' + index, d })));
+    }
+    function typeBadge(typeId, accent) {
+      return h('span', { className: 'engram-badge' + (accent ? ' engram-badge-accent' : '') }, h(ShapeGlyph, { typeId, size: 14 }), h('span', null, typeText(typeId)));
+    }
     const ENGRAM_STAR_GEOMETRY = (() => {
       const PHI = (1 + Math.sqrt(5)) / 2;
+      const tetra = [[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]];
       const octa = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
       const cube = []; for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) cube.push([x, y, z]);
       const ico = []; for (const a of [-1, 1]) for (const b of [-1, 1]) { ico.push([0, a, b * PHI], [a, b * PHI, 0], [b * PHI, 0, a]); }
@@ -468,13 +500,19 @@ window.__ModuleLoader__.load({
       for (const a of [-1, 1]) for (const b of [-1, 1]) { dodec.push([0, a / PHI, b * PHI], [a / PHI, b * PHI, 0], [b * PHI, 0, a / PHI]); }
       const dist2 = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
       const edgeFor = (verts, test) => { const edges = []; for (let i = 0; i < verts.length; i += 1) for (let j = i + 1; j < verts.length; j += 1) if (test(verts[i], verts[j])) edges.push([i, j]); return { vertices: verts, edges }; };
-      return new Map([
+      const builders = new Map([
+        ['tetrahedron', edgeFor(tetra, () => true)],
         ['octahedron', edgeFor(octa, (a, b) => Math.abs(a[0]*b[0] + a[1]*b[1] + a[2]*b[2]) < 0.01)],
         ['cube', edgeFor(cube, (a, b) => Math.abs(dist2(a, b) - 4) < 0.01)],
         ['icosahedron', edgeFor(ico, (a, b) => Math.abs(dist2(a, b) - 4) < 0.01)],
         ['dodecahedron', edgeFor(dodec, (a, b) => dist2(a, b) < 1.6)],
+        ['sphere', edgeFor(octa, () => false)],
       ]);
+      const out = new Map();
+      for (const id of Object.keys(ENGRAM_TYPE_VISUAL.geometries)) if (builders.has(id)) out.set(id, builders.get(id));
+      return out;
     })();
+    const ENGRAM_SHAPE_RADIUS = new Map([...Object.values(ENGRAM_TYPE_VISUAL.geometries).map((geometry) => [geometry.id, geometry.radius]), ['flat', ENGRAM_TYPE_VISUAL.geometries.sphere.radius]]);
     function engramStarRotate(x, y, z, yaw, pitch) {
       const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
       const x1 = x * cy + z * sy; const z1 = -x * sy + z * cy;
@@ -793,6 +831,7 @@ window.__ModuleLoader__.load({
     }
     const GRAPH_SOLIDS = buildGraphSolids()
     const GRAPH_SOLID_FOR_KIND = { root: 'icosa', family: 'dodeca', suite: 'cube', skill: 'tetra' }
+    const GRAPH_SOLID_FOR_SHAPE = { icosahedron: 'icosa', dodecahedron: 'dodeca', octahedron: 'octa', cube: 'cube', tetrahedron: 'tetra' }
     const GRAPH_SUN_DEFAULT = { hot: '#ffffff', glow: '#ffffff', ray: '#ffffff', core: '#ffffff' }
     const GRAPH_SUN_UNIVERSE = { hot: '#dbe7ff', glow: '#7a6bff', ray: '#eaf1ff', core: '#ffffff' }
     const GRAPH_SUN_COSMOS = { hot: '#e6f0ff', glow: '#5d8dff', ray: '#eef6ff', core: '#ffffff' }
@@ -800,8 +839,139 @@ window.__ModuleLoader__.load({
     const GRAPH_SUN_BAR = '#fff2c6'
     const GRAPH_POLY_BUDGET = 80
     const STAR_CORE_BOOST = 1.5
-    /** 主技能=没有父级的顶层技能，用正八面体；子技能仍是正四面体。 */
-    const graphSolidForNode = (node) => (node && node.kind === 'skill' && (!node.parent || node.depth === 0) ? GRAPH_SOLIDS.octa : GRAPH_SOLIDS[GRAPH_SOLID_FOR_KIND[node.kind]])
+    /** plan: m8-P3 StarSkin 接口（只预留解析器；P5 才做浅色星图/自定义调色/持久化）。 */
+    const STAR_SKIN_TRACKS = Object.freeze(['host-theme', 'user-colors', 'legacy-glow']);
+    const STAR_SKIN_BASE = Object.freeze({
+      hostPolarity: 'dark',
+      glow: 'default',
+      sun: Object.freeze({ hot: '#ffffff', glow: '#ffffff', ray: '#ffffff', core: '#ffffff' }),
+      sky: Object.freeze({ top: '#1a1438', mid: '#0d0b26', bottom: '#050418' }),
+    });
+    const STAR_SKIN_COLOR_KEYS = Object.freeze({ sun: Object.freeze(['hot', 'glow', 'ray', 'core']), sky: Object.freeze(['top', 'mid', 'bottom']) });
+    const STAR_SKIN_MIN_CONTRAST = 3;
+    function starSkinWarning(code, key) { return Object.freeze({ code, key }); }
+    function starSkinRgb(value) {
+      if (typeof value !== 'string') return null;
+      const text = value.trim();
+      let match = /^#([0-9a-f]{3})$/i.exec(text);
+      if (match) return [0, 1, 2].map((index) => parseInt(match[1][index] + match[1][index], 16));
+      match = /^#([0-9a-f]{6})$/i.exec(text);
+      if (match) return [0, 2, 4].map((index) => parseInt(match[1].slice(index, index + 2), 16));
+      match = /^#([0-9a-f]{8})$/i.exec(text);
+      if (match) return [0, 2, 4].map((index) => parseInt(match[1].slice(index, index + 2), 16));
+      match = /^rgb\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)$/i.exec(text);
+      if (match) { const rgb = [Number(match[1]), Number(match[2]), Number(match[3])]; return rgb.every((channel) => channel <= 255) ? rgb : null; }
+      return null;
+    }
+    function starSkinLuminance(rgb) {
+      const channel = (value) => { const c = value / 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+      return 0.2126 * channel(rgb[0]) + 0.7152 * channel(rgb[1]) + 0.0722 * channel(rgb[2]);
+    }
+    function starSkinContrast(left, right) {
+      const a = starSkinLuminance(left), b = starSkinLuminance(right);
+      return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    }
+    function starSkinMinContrast(sun, sky) {
+      const sunRgb = starSkinRgb(sun.hot);
+      if (!sunRgb) return 0;
+      const rgbList = [sky.top, sky.mid, sky.bottom].map(starSkinRgb).filter(Boolean);
+      if (rgbList.length === 0) return 0;
+      return Math.min(...rgbList.map((rgb) => starSkinContrast(sunRgb, rgb)));
+    }
+    /**
+     * 纯常量解析器：基础(dark codex) → legacyGlow 外观开关 → user 只覆盖 sun/sky 颜色键。
+     * 颜色校验失败或对比度不足时回退默认并产生 warning（绝不静默）；P3 的 applied 恒为 false，渲染输出不变。
+     */
+    function resolveStarSkin(input) {
+      const warnings = [];
+      const raw = input && typeof input === 'object' && !Array.isArray(input) ? input : {};
+      if (input !== undefined && input !== null && (typeof input !== 'object' || Array.isArray(input))) warnings.push(starSkinWarning('invalid-options', 'options'));
+      let hostPolarity = raw.hostPolarity === undefined ? STAR_SKIN_BASE.hostPolarity : raw.hostPolarity;
+      if (hostPolarity !== 'dark' && hostPolarity !== 'light') { warnings.push(starSkinWarning('invalid-polarity', 'hostPolarity')); hostPolarity = STAR_SKIN_BASE.hostPolarity; }
+      else if (hostPolarity === 'light') { warnings.push(starSkinWarning('light-polarity-deferred', 'hostPolarity')); hostPolarity = STAR_SKIN_BASE.hostPolarity; }
+      let legacyGlow = false;
+      if (raw.legacyGlow !== undefined && typeof raw.legacyGlow !== 'boolean') warnings.push(starSkinWarning('invalid-legacy-glow', 'legacyGlow'));
+      else legacyGlow = raw.legacyGlow === true;
+      const sun = { ...STAR_SKIN_BASE.sun };
+      const sky = { ...STAR_SKIN_BASE.sky };
+      let userOverrides = false;
+      const overrides = raw.overrides;
+      if (overrides !== undefined && overrides !== null) {
+        if (typeof overrides !== 'object' || Array.isArray(overrides)) warnings.push(starSkinWarning('invalid-overrides', 'overrides'));
+        else {
+          for (const group of Object.keys(overrides)) {
+            if (group !== 'sun' && group !== 'sky') { warnings.push(starSkinWarning('unsupported-override', group)); continue; }
+            const values = overrides[group];
+            if (!values || typeof values !== 'object' || Array.isArray(values)) { warnings.push(starSkinWarning('invalid-overrides', group)); continue; }
+            for (const key of Object.keys(values)) {
+              if (!STAR_SKIN_COLOR_KEYS[group].includes(key)) { warnings.push(starSkinWarning('unsupported-override', group + '.' + key)); continue; }
+              if (starSkinRgb(values[key]) === null) { warnings.push(starSkinWarning('invalid-color', group + '.' + key)); continue; }
+              if (group === 'sun') sun[key] = values[key]; else sky[key] = values[key];
+              userOverrides = true;
+            }
+          }
+        }
+      }
+      if (userOverrides && starSkinMinContrast(sun, sky) < STAR_SKIN_MIN_CONTRAST) {
+        if (starSkinMinContrast(STAR_SKIN_BASE.sun, sky) >= STAR_SKIN_MIN_CONTRAST) {
+          Object.assign(sun, STAR_SKIN_BASE.sun);
+          warnings.push(starSkinWarning('low-contrast', 'sun'));
+        } else {
+          Object.assign(sun, STAR_SKIN_BASE.sun);
+          Object.assign(sky, STAR_SKIN_BASE.sky);
+          warnings.push(starSkinWarning('low-contrast', 'sun+sky'));
+        }
+      }
+      return Object.freeze({
+        tracks: STAR_SKIN_TRACKS,
+        hostPolarity,
+        glow: legacyGlow ? 'legacy' : STAR_SKIN_BASE.glow,
+        legacyGlow,
+        sun: Object.freeze(sun),
+        sky: Object.freeze(sky),
+        warnings: Object.freeze(warnings),
+        applied: false,
+      });
+    }
+    /** 节点形状来自 engram-contracts type-visual；主题容器不画正多面体（球 + 光晕），未知类型退化为 flat。 */
+    const legacyNodeShape = (node) => {
+      if (!node) return 'flat'
+      if (node.kind === 'root') return ENGRAM_TYPE_VISUAL.visual.root.geometry
+      if (node.kind === 'family') return ENGRAM_TYPE_VISUAL.visual.theme.geometry
+      if (node.kind === 'suite') return 'cube'
+      if (node.kind === 'skill') return 'tetrahedron'
+      const raw = typeof node.shape === 'string' ? node.shape : ''
+      if (engramHasOwn(ENGRAM_TYPE_VISUAL.geometries, raw)) return raw
+      const visual = engramTypeVisual(node.typeId)
+      return visual.levelId ? visual.geometry : 'flat'
+    }
+    const graphSolidForNode = (node) => {
+      if (!node) return undefined
+      if (node.kind === 'family') return undefined
+      const key = GRAPH_SOLID_FOR_SHAPE[legacyNodeShape(node)]
+      return key ? GRAPH_SOLIDS[key] : undefined
+    }
+    const GRAPH_POLY_STATES = new Set(['active', 'verified', 'candidate', 'draft'])
+    const legacyPolyThreshold = (node) => (node && node.kind === 'root' ? 2.2 : 2.8)
+    /** 预算分配：选中 > 悬停 > 根 > active/待办 > 大屏半径；selected/hovered/root 强制几何，长寿命 entry 复用避免每帧建对象。 */
+    function allocateLegacyPolyBudget(candidates, budget) {
+      let forced = 0
+      for (const entry of candidates) { const isForced = entry.polyPriority >= 3; entry.framePoly = isForced; if (isForced) forced += 1 }
+      candidates.sort((left, right) => (right.polyPriority - left.polyPriority) || (right.polyRadius - left.polyRadius))
+      let remaining = Math.max(0, (Number.isInteger(budget) ? budget : 0) - forced)
+      for (const entry of candidates) {
+        if (entry.framePoly) continue
+        if (remaining <= 0) { entry.framePoly = false; continue }
+        entry.framePoly = true
+        remaining -= 1
+      }
+      return candidates
+    }
+    /** 2D 平面级别标记（几何预算/半径阈值不足时退化）：形状预计算一次，绘制时不新建点对象。 */
+    const GRAPH_FLAT_MARKERS = (() => {
+      const ring = (sides, offset) => { const pts = []; for (let i = 0; i < sides; i += 1) { const a = offset + (Math.PI * 2 * i) / sides; pts.push([Math.cos(a), Math.sin(a)]); } return pts; }
+      return { tetrahedron: [[0, -1.12], [1.05, 0.72], [-1.05, 0.72]], cube: [[-0.95, -0.95], [0.95, -0.95], [0.95, 0.95], [-0.95, 0.95]], octahedron: [[0, -1.12], [1.05, 0], [0, 1.12], [-1.05, 0]], dodecahedron: ring(5, -Math.PI / 2), icosahedron: ring(6, -Math.PI / 2), sphere: null, flat: null }
+    })()
 
     /**
      * 多面体的面/棱样式只跟「颜色 + 两个 alpha 档」有关，每帧却要拼 8 条 rgba 串（profile 里最贵的一段）。
@@ -928,25 +1098,18 @@ window.__ModuleLoader__.load({
       ctx.restore()
     }
 
-    function drawGraphShape(ctx, radius, kind = 'experience') {
+    function drawGraphShape(ctx, radius, node = null) {
       if (radius <= 0.2) return
+      const shape = typeof node === 'string' ? (engramHasOwn(ENGRAM_TYPE_VISUAL.geometries, node) ? node : 'flat') : legacyNodeShape(node)
+      const points = GRAPH_FLAT_MARKERS[shape]
       ctx.beginPath()
-      if (kind === 'family') {
-        // 主题是“主星”：六边形，和原子的圆点一眼分得开。
-        for (let index = 0; index < 6; index += 1) {
-          const angle = (Math.PI / 3) * index - Math.PI / 6
-          const x = Math.cos(angle) * radius * 1.04
-          const y = Math.sin(angle) * radius * 1.04
+      if (points) {
+        for (let index = 0; index < points.length; index += 1) {
+          const x = points[index][0] * radius * 1.04
+          const y = points[index][1] * radius * 1.04
           if (index === 0) ctx.moveTo(x, y)
           else ctx.lineTo(x, y)
         }
-        ctx.closePath()
-      } else if (kind === 'skill') {
-        // 技能是四面体：缩小到线框画不动时，用三角形轮廓收尾；
-        // 不退回通用菱形，否则同一种节点在缩放时会“变形”。
-        ctx.moveTo(0, -radius * 1.18)
-        ctx.lineTo(radius * 1.02, radius * 0.72)
-        ctx.lineTo(-radius * 1.02, radius * 0.72)
         ctx.closePath()
       } else {
         ctx.arc(0, 0, radius, 0, Math.PI * 2)
@@ -1167,15 +1330,18 @@ window.__ModuleLoader__.load({
       const maxCount = Math.max(1, ...groups.map((list) => list.length), loose.length);
       const ageDays = (stamp) => { const ms = Date.parse(String(stamp || '')); return Number.isFinite(ms) ? Math.max(0, (Date.now() - ms) / 86400000) : 9999; };
       const hexFor = (themeId, fallback) => { const id = themeId !== undefined && themeId !== null ? themeId : fallback; return engramThemeColorHex(id === undefined ? 'root' : id); };
-      const nodes = [{ id: 'root', kind: 'root', label: roots.title || 'Engram', count: raws.length, weight: 1 }];
+      const rootVisual = engramTypeVisual('root');
+      const themeVisual = engramTypeVisual('theme');
+      const nodes = [{ id: 'root', kind: 'root', label: roots.title || 'Engram', count: raws.length, weight: 1, typeId: 'root', levelId: 'root', shape: rootVisual.geometry }];
       const edges = []; const atomIds = new Set();
       const addFamily = (index, list, label, themeId) => {
         const id = 'family:' + index; const color = hexFor(themeId, label);
-        nodes.push({ id, kind: 'family', label, family: label, count: list.length, weight: 0.22 + 0.78 * (list.length / maxCount), color, themeId, updatedAt: (themes[index] && themes[index].updatedAt) || null });
+        nodes.push({ id, kind: 'family', label, family: label, count: list.length, weight: 0.22 + 0.78 * (list.length / maxCount), color, themeId, shape: themeVisual.geometry, levelId: 'theme', typeId: 'theme', updatedAt: (themes[index] && themes[index].updatedAt) || null });
         edges.push({ source: 'root', target: id, kind: 'root', strength: 1 });
         for (const node of list) {
           const days = ageDays(node.updatedAt); const recency = Math.max(0.15, Math.min(1, 1 - days / 180)); const atomId = 'atom:' + node.id; atomIds.add(atomId);
-          nodes.push({ id: atomId, kind: 'experience', label: String(node.title || node.id).slice(0, 42), family: label, parentId: id, weight: Math.max(0.18, Math.min(1, 0.45 * 0.6 + recency * 0.4)), energy: 0.45 + 0.55 * Math.exp(-days / 120), recent: days < 14, nodeId: node.id, typeId: node.typeId, state: node.state, color });
+          const visual = engramTypeVisual(node.typeId);
+          nodes.push({ id: atomId, kind: 'experience', label: String(node.title || node.id).slice(0, 42), family: label, parentId: id, weight: Math.max(0.18, Math.min(1, 0.45 * 0.6 + recency * 0.4)), energy: 0.45 + 0.55 * Math.exp(-days / 120), recent: days < 14, nodeId: node.id, typeId: node.typeId, state: node.state, levelId: visual.levelId, shape: visual.geometry, color });
           edges.push({ source: id, target: atomId, kind: 'family', strength: 1 });
         }
       };
@@ -1212,8 +1378,8 @@ window.__ModuleLoader__.load({
         const layerOf = (node) => node.typeId === 'experience.lesson' ? 1 : node.typeId === 'skill.entry' ? 2 : 0;
         const layerKeys = ['ui.type.memory', 'ui.type.experience', 'ui.type.skill'];
         const layerYs = [-H * 0.157, 0, H * 0.157];
-        const shapeOf = (node) => { const raw = String(node && node.shape || ''); return ENGRAM_STAR_GEOMETRY.has(raw) ? raw : node.typeId === 'experience.lesson' ? 'cube' : node.typeId === 'skill.entry' ? 'icosahedron' : 'octahedron'; };
-        const radiusOf = (shape) => shape === 'icosahedron' ? 14.5 : shape === 'cube' ? 12 : shape === 'dodecahedron' ? 18 : shape === 'sphere' ? 9.5 : 11.5;
+        const shapeOf = (node) => { const shape = legacyNodeShape(node); return ENGRAM_STAR_GEOMETRY.has(shape) ? shape : 'flat'; };
+        const radiusOf = (shape) => ENGRAM_SHAPE_RADIUS.get(shape) ?? ENGRAM_SHAPE_RADIUS.get('flat');
         const themeIndexByKey = new Map(); themes.forEach((theme, i) => { if (theme.id !== undefined) themeIndexByKey.set(theme.id, i); if (theme.theme !== undefined) themeIndexByKey.set(theme.theme, i); });
         const indexForNode = (node) => { if (themeIndexByKey.has(node.themeId)) return themeIndexByKey.get(node.themeId); if (themeIndexByKey.has(node.theme)) return themeIndexByKey.get(node.theme); return -1; };
         const colorForNode = (node) => { const i = indexForNode(node); return i >= 0 ? themeColors[i] : engramThemeColor(node.themeId || node.theme || 'root'); };
@@ -1231,26 +1397,26 @@ window.__ModuleLoader__.load({
           themes.forEach((theme, i) => {
             let tx = 0; let tz = 0; if (themes.length > 0) { const a = -Math.PI / 2 + (TAU * i) / themes.length; tx = Math.cos(a) * W * 0.26; tz = Math.sin(a) * min * 0.30; }
             themeCenters.set(i, { x: tx, z: tz });
-            themeObjs.push({ id: theme.id, label: theme.label || theme.theme || tr('common.unknown'), shape: theme.shape || 'dodecahedron', count: theme.count, x: tx, y: -4, z: tz, color: themeColors[i] });
+            themeObjs.push({ id: theme.id, label: theme.label || theme.theme || tr('common.unknown'), shape: ENGRAM_TYPE_VISUAL.visual.theme.geometry, count: theme.count, x: tx, y: -4, z: tz, color: themeColors[i] });
             for (let l = 0; l < 3; l += 1) {
               const ring = []; for (let k = 0; k < 48; k += 1) { const a = (TAU * k) / 48; const q = orbitLocal(a, radii[l], l, i); ring.push([tx + q[0], q[1], tz + q[2]]); } orbitRings.push({ color: themeColors[i], points: ring });
               const group = groups.get(String(i) + '|' + l) || [];
               group.forEach((node, j) => { const a = -Math.PI / 2 + l * 0.61 + (TAU * j) / Math.max(1, group.length); const q = orbitLocal(a, radii[l], l, i); worldNodes.push({ node, x: tx + q[0], y: q[1], z: tz + q[2], color: colorForNode(node), layer: l, shape: shapeOf(node) }); });
             }
           });
-          rootObj = { title: (data.root && data.root.title) || 'Engram', shape: (data.root && data.root.shape) || 'icosahedron', x: 0, y: -H * 0.04, z: 0 };
+          rootObj = { title: (data.root && data.root.title) || 'Engram', shape: ENGRAM_TYPE_VISUAL.visual.root.geometry, x: 0, y: -H * 0.04, z: 0 };
         } else {
           const span = themes.length > 1 ? Math.min(W * 0.62, Math.max(88, Math.min(106, W * 0.62 / Math.max(1, themes.length - 1))) * (themes.length - 1)) : 0; const step = themes.length > 1 ? span / (themes.length - 1) : 0;
           themes.forEach((theme, i) => {
             const tx = (i - (themes.length - 1) / 2) * step; themeCenters.set(i, { x: tx, z: 0 });
-            themeObjs.push({ id: theme.id, label: theme.label || theme.theme || tr('common.unknown'), shape: theme.shape || 'dodecahedron', count: theme.count, x: tx, y: layerYs[0] - H * 0.11, z: 0, color: themeColors[i] });
+            themeObjs.push({ id: theme.id, label: theme.label || theme.theme || tr('common.unknown'), shape: ENGRAM_TYPE_VISUAL.visual.theme.geometry, count: theme.count, x: tx, y: layerYs[0] - H * 0.11, z: 0, color: themeColors[i] });
             for (let l = 0; l < 3; l += 1) {
               const group = groups.get(String(i) + '|' + l) || []; const singleTheme = themes.length === 1; const zScale = singleTheme ? 0.56 : 0.72; const maxR = singleTheme ? 212 : Math.min(50, Math.max(26, step * 0.34)); const rr = group.length > 1 ? maxR * Math.min(1, 0.42 + Math.sqrt(group.length) * 0.16) : maxR * 0.34;
               orbitRings.push({ color: themeColors[i], points: ringPoints(tx, layerYs[l], 0, rr, rr * zScale) });
               group.forEach((node, j) => { const a = j * 2.399963 + i * 0.87 + l * 0.66; const rad = group.length === 1 ? 0 : maxR * Math.sqrt((j + 0.55) / group.length); worldNodes.push({ node, x: tx + Math.cos(a) * rad, y: layerYs[l], z: Math.sin(a) * rad * zScale, color: colorForNode(node), layer: l, shape: shapeOf(node) }); });
             }
           });
-          rootObj = { title: (data.root && data.root.title) || 'Engram', shape: (data.root && data.root.shape) || 'icosahedron', x: 0, y: layerYs[0] - H * 0.195, z: 0 };
+          rootObj = { title: (data.root && data.root.title) || 'Engram', shape: ENGRAM_TYPE_VISUAL.visual.root.geometry, x: 0, y: layerYs[0] - H * 0.195, z: 0 };
         }
                 let fitScale = 1, fitDx = 0, fitDy = 0;
         const rawProject = (x, y, z, cam) => { const r = engramStarRotate(x, y, z, cam.yaw, cam.pitch); const depth = clamp(r[2], -focal * 0.72, focal * 2.6); const s = focal / Math.max(focal * 0.55, focal + depth); return { x: W / 2 + r[0] * s, y: H / 2 + r[1] * s, z: r[2], s }; };
@@ -1788,7 +1954,25 @@ window.__ModuleLoader__.load({
           zoom(factor) { const next = Math.min(3200, Math.max(520, cam.dist * factor)); cam.dist = next; store.userZoom = true; if (typeof setLegacyZoomPercent === 'function') setLegacyZoomPercent(Math.round(100 * legacyInitialDist / next)) },
           reset() { store.userZoom = false; cam.yaw = -0.42; cam.pitch = 0.26; cam.velYaw = 0; cam.velPitch = 0; cam.panX = 0; cam.panY = 0; fitCamera(true, 0.81); if (typeof setLegacyZoomPercent === 'function') setLegacyZoomPercent(100) },
         }
-        const refreshPalette = () => { /* v5 port: fixed codex palette */ }
+        // track 1 (host-theme): MutationObserver 只读解析宿主极性；P3 不改变渲染输出，P5 才消费 store.starSkin。
+        const readHostPolarity = () => {
+          try {
+            if (typeof document === 'undefined') return 'dark'
+            const root = document.documentElement
+            const theme = root && typeof root.getAttribute === 'function' ? String(root.getAttribute('data-theme') || '') : ''
+            if (/light/i.test(theme)) return 'light'
+            if (/dark/i.test(theme)) return 'dark'
+            const body = document.body
+            if (body && body.classList && typeof body.classList.contains === 'function' && (body.classList.contains('theme-light') || body.classList.contains('light') || body.classList.contains('dsh-theme-light'))) return 'light'
+            return 'dark'
+          } catch { return 'dark' }
+        }
+        let currentStarSkin = resolveStarSkin({ hostPolarity: readHostPolarity(), overrides: null, legacyGlow: false })
+        const refreshPalette = () => {
+          currentStarSkin = resolveStarSkin({ hostPolarity: readHostPolarity(), overrides: null, legacyGlow: false })
+          store.starSkin = currentStarSkin
+        }
+        refreshPalette()
         let themeObserver = null
         try {
           themeObserver = new MutationObserver(refreshPalette)
@@ -2087,7 +2271,25 @@ window.__ModuleLoader__.load({
           ordered.length = 0
           for (const entry of store.nodes.values()) ordered.push(entry)
           ordered.sort((left, right) => right.depth - left.depth)
-          let polyBudget = GRAPH_POLY_BUDGET
+          // 几何预算预计算：复用 store/entry 上的字段，不每帧新建对象；选中/悬停/根强制几何。
+          const polyCandidates = store.polyCandidates || (store.polyCandidates = [])
+          polyCandidates.length = 0
+          for (const entry of store.nodes.values()) {
+            const node = entry.node
+            entry.framePoly = false
+            if (entry.alpha <= 0.01) continue
+            if (entry.screenX < -60 || entry.screenX > width + 60 || entry.screenY < -60 || entry.screenY > height + 60) continue
+            if (!graphSolidForNode(node)) continue
+            const screenRadius = Math.max(0.4, entry.r * entry.screenF * (0.85 + entry.currentWeight * 0.3))
+            const selected = store.selected !== null && store.selected === node.id
+            const hovered = store.hovered !== null && store.hovered === node.id
+            const forced = selected || hovered || node.kind === 'root'
+            if (!forced && screenRadius <= legacyPolyThreshold(node)) continue
+            entry.polyPriority = selected ? 5 : hovered ? 4 : node.kind === 'root' ? 3 : (GRAPH_POLY_STATES.has(node.state) ? 2 : 1)
+            entry.polyRadius = screenRadius
+            polyCandidates.push(entry)
+          }
+          allocateLegacyPolyBudget(polyCandidates, GRAPH_POLY_BUDGET)
           for (const entry of ordered) {
             if (entry.alpha <= 0.01) { if (entry.targetAlpha === 0) store.nodes.delete(entry.node.id); continue }
             if (entry.screenX < -60 || entry.screenX > width + 60 || entry.screenY < -60 || entry.screenY > height + 60) continue
@@ -2206,15 +2408,10 @@ window.__ModuleLoader__.load({
                 else drawCameraSunBars(ctx, screenRadius, GRAPH_SUN_BAR, store.t)
                 ctx.restore()
               }
-              // 正多面体：发光线框 + 半透明面；技能/原子缩小后仍退回 2D 轮廓。
+              // 正多面体：发光线框 + 半透明面；预算内按优先级分配，预算/半径不足退化平面级别标记。
               const solid = graphSolidForNode(node)
-              const polyMinRadius = node.kind === 'skill' ? 1.8 : 2.8
-              // 主题主星 2D 化：全部主题都画正多面体会把预算顶到 76/80，画面也失去主次。
-              // 只有「条数 ≥8 的大主题 / 选中 / 悬停」保留多面体，其余走六边形 + 光晕。
-              const familyPoly = isSelected || store.hovered === node.id || (Number(node.count) || 0) >= 8
-              const poly = solid && screenRadius > polyMinRadius && (node.kind === 'family' ? familyPoly : (node.kind === 'suite' || node.kind === 'root' || isSelected || node.kind === 'skill')) && (isSelected || polyBudget > 0)
+              const poly = entry.framePoly === true && Boolean(solid)
               if (poly) {
-                polyBudget -= 1
                 drawPolyhedron(ctx, screenRadius * 1.55, color, solid, entry.spinAngle, {
                   faceAlpha: node.kind === 'root' ? 0.20 : node.kind === 'family' ? 0.38 : node.kind === 'skill' ? 0.42 : 0.42,
                   edgeAlpha: 0.95,
@@ -2269,7 +2466,7 @@ window.__ModuleLoader__.load({
               ctx.fillStyle = core
               ctx.strokeStyle = style.stroke
               ctx.lineWidth = isSelected ? 1.6 : 0.6
-              drawGraphShape(ctx, screenRadius, node.kind)
+              drawGraphShape(ctx, screenRadius, node)
               if (screenRadius > 1.6) {
                 // 星心那一点高光：整颗星最亮的位置，定出「光源在中心」
                 ctx.fillStyle = style.dot
@@ -2453,15 +2650,15 @@ window.__ModuleLoader__.load({
       const resetView = () => { if (layout === 'orbit') { const api = legacyApiRef.current; if (api) api.reset(); else setLegacyZoomPercent(100); return; } setZoom(1); setView({ yaw: -0.46, pitch: 0.34 }); };
       useEffect(() => { if (layout === 'layers') stateRef.current.selected = selectedId; }, [selectedId, layout]);
       useEffect(() => { if (layout !== 'layers') return undefined; const c = canvasRef.current; if (!c || typeof c.addEventListener !== 'function') return undefined; const onWheel = (event) => { if (typeof event.preventDefault === 'function') event.preventDefault(); const factor = (Number(event.deltaY) || 0) < 0 ? 1.08 : 0.93; setZoom(Math.max(0.75, Math.min(1.7, Math.round(zoom * factor * 100) / 100))); }; c.addEventListener('wheel', onWheel, { passive: false }); return () => { if (typeof c.removeEventListener === 'function') c.removeEventListener('wheel', onWheel); }; }, [zoom, layout]);
-      const zoomButtons = h('div', { className: 'engram-segmented', role: 'group', 'aria-label': tr('star.zoom') }, h('button', { type: 'button', 'data-engram-star-zoom': 'out', 'aria-label': tr('star.zoomOut'), disabled: layout === 'layers' && zoom <= 0.75, onClick: () => zoomByStep('out') }, '−'), h('button', { type: 'button', 'data-engram-star-zoom': 'reset', 'aria-label': tr('star.resetView'), onClick: resetView }, (layout === 'orbit' ? legacyZoomPercent : Math.round(zoom * 100)) + '%'), h('button', { type: 'button', 'data-engram-star-zoom': 'in', 'aria-label': tr('star.zoomIn'), disabled: layout === 'layers' && zoom >= 1.7, onClick: () => zoomByStep('in') }, '+'));
+      const zoomButtons = h('div', { className: 'engram-segmented', role: 'group', 'aria-label': tr('star.zoom') }, h('button', { type: 'button', 'data-engram-star-zoom': 'out', 'aria-label': tr('star.zoomOut'), disabled: layout === 'layers' && zoom <= 0.75, onClick: () => zoomByStep('out') }, uiIcon('minus', 14)), h('button', { type: 'button', 'data-engram-star-zoom': 'reset', 'aria-label': tr('star.resetView'), onClick: resetView }, (layout === 'orbit' ? legacyZoomPercent : Math.round(zoom * 100)) + '%'), h('button', { type: 'button', 'data-engram-star-zoom': 'in', 'aria-label': tr('star.zoomIn'), disabled: layout === 'layers' && zoom >= 1.7, onClick: () => zoomByStep('in') }, uiIcon('plus', 14)));
       const flagButtons = h('div', { className: 'engram-toolbar', role: 'group', 'aria-label': tr('star.flags') }, h('span', { className: 'engram-caption' }, tr('star.flags')), ...flagDefs.map(([key, id]) => h('button', { key: id, type: 'button', 'aria-pressed': flags[key] ? 'true' : 'false', 'data-engram-star-switch': id, disabled: Boolean(busy), onClick: () => onToggle(id, !flags[key]) }, tr('star.flag.' + key))));
-      const detail = selected ? h('div', { className: 'engram-detail engram-detail-overlay', 'data-engram-star-detail': selected.id }, h('div', { className: 'engram-overline' }, tr('star.selected')), h('div', { style: { fontSize: '16px', fontWeight: 620, marginBottom: '6px' } }, selected.title || selected.id), h('div', { className: 'engram-chip-row', style: { marginTop: 0 } }, badge(typeGlyph(selected.typeId) + ' ' + typeText(selected.typeId), true), badge(selected.state), badge(selected.theme || tr('common.unknown'))), h('div', { className: 'engram-muted', style: { marginTop: '9px' } }, tr('trace.revision', { revision: selected.revision }) + ' · ' + tr('ui.updated', { time: formatTime(selected.updatedAt) })), h('div', { className: 'engram-code', style: { marginTop: '5px' } }, selected.id)) : h('div', { className: 'engram-detail engram-detail-overlay', 'data-engram-star-detail': '' }, h('p', { className: 'engram-detail-empty', style: { margin: 0 } }, tr('star.selectHint')));
+      const detail = selected ? h('div', { className: 'engram-detail engram-detail-overlay', 'data-engram-star-detail': selected.id }, h('div', { className: 'engram-overline' }, tr('star.selected')), h('div', { style: { fontSize: '16px', fontWeight: 620, marginBottom: '6px' } }, selected.title || selected.id), h('div', { className: 'engram-chip-row', style: { marginTop: 0 } }, typeBadge(selected.typeId, true), badge(selected.state), badge(selected.theme || tr('common.unknown'))), h('div', { className: 'engram-muted', style: { marginTop: '9px' } }, tr('trace.revision', { revision: selected.revision }) + ' · ' + tr('ui.updated', { time: formatTime(selected.updatedAt) })), h('div', { className: 'engram-code', style: { marginTop: '5px' } }, selected.id)) : h('div', { className: 'engram-detail engram-detail-overlay', 'data-engram-star-detail': '' }, h('p', { className: 'engram-detail-empty', style: { margin: 0 } }, tr('star.selectHint')));
       const layerPointer = layout === 'layers' ? { onClick: onCanvasClick, onMouseDown: onCanvasDown, onMouseMove: onCanvasMove, onMouseUp: onCanvasUp, onMouseLeave: onCanvasLeave } : {};
       const canvasStyle = { background: 'radial-gradient(circle at 50% 42%, #1a1438 0%, #0d0b26 55%, #050418 100%)', touchAction: 'none', userSelect: 'none' }; if (layout === 'layers') canvasStyle.cursor = hoverId ? 'pointer' : 'grab';
       const canvas = h('div', { className: 'engram-canvas-wrap' }, h('canvas', { ref: canvasRef, width: 960, height: 560, role: 'img', tabIndex: 0, 'data-engram-star-map': 'true', 'data-engram-star-layout-selected': layout, 'data-engram-star-projection': 'perspective-3d', 'data-engram-star-render-style': 'legacy-star-sea', 'data-engram-star-renderer': layout === 'orbit' ? 'legacy-v0.61.1-port' : 'star-sea-layers', style: canvasStyle, 'aria-label': tr('star.canvas', { nodes: nodes.length, themes: themes.length }), ...layerPointer, onKeyDown: onCanvasKey }), detail);
       const legend = h('div', { className: 'engram-star-controls' }, h('div', { className: 'engram-legend', style: { marginTop: 0 } }, themes.map((theme, i) => h('span', { key: theme.id !== undefined ? theme.id : i }, h('span', { className: 'engram-swatch', style: { background: themeColors[i] } }), String(theme.label || theme.theme || tr('common.unknown')) + ' · ' + theme.count))), h('span', { className: 'engram-muted' }, tr('stat.nodes') + ' ' + nodes.length + ' · ' + tr('stat.themes') + ' ' + themes.length + ' · ' + tr('stat.relations') + ' ' + edges.length));
       const presentTypes = ['memory.fact', 'experience.lesson', 'skill.entry', 'rule.directive'].filter((typeId) => nodes.some((node) => node.typeId === typeId));
-      const typeLegend = presentTypes.length ? h('div', { className: 'engram-star-types', 'data-engram-star-types': '' }, h('span', { className: 'engram-caption' }, tr('star.types')), ...presentTypes.map((typeId) => h('span', { key: typeId, className: 'engram-type-legend' }, typeGlyph(typeId) + ' ' + typeText(typeId)))) : null;
+      const typeLegend = presentTypes.length ? h('div', { className: 'engram-star-types', 'data-engram-star-types': '' }, h('span', { className: 'engram-caption' }, tr('star.types')), ...presentTypes.map((typeId) => h('span', { key: typeId, className: 'engram-type-legend' }, h(ShapeGlyph, { typeId, size: 16 }), h('span', null, typeText(typeId))))) : null;
       return h('div', { 'data-engram-star-view': '' }, h(PanelHeader, { title: tr('workbench.star-map'), description: tr('star.description') }, h('div', { className: 'engram-toolbar', style: { marginBottom: 0 } }, layoutButtons, zoomButtons)), flagButtons, nodes.length === 0 ? h(EmptyState, null, tr('star.empty')) : h('div', { className: 'engram-stack' }, canvas, legend, typeLegend, h('p', { className: 'engram-star-hint' }, tr('star.interactionHint'))));
     }
 
@@ -3156,17 +3353,26 @@ window.__ModuleLoader__.load({
       if (typeof value === 'boolean') return h('span', { key, className: 'wb-json-boolean' }, String(value));
       return h('span', { key, className: 'wb-json-string' }, String(value));
     }
-    function ShapeGlyph({ typeId, themeId, color, size = 16 }) {
-      const shape = typeId === 'memory.fact' ? 'octahedron' : typeId === 'experience.lesson' ? 'cube' : typeId === 'skill.entry' ? 'icosahedron' : typeId === 'theme' ? 'dodecahedron' : 'sphere';
-      const stroke = color || 'currentColor';
+    function ShapeGlyph({ typeId, shape, size = 16, mode = 'auto', compact = false, tone, color, themeId }) {
+      const visual = engramTypeVisual(typeId);
+      const resolvedShape = typeof shape === 'string' && engramHasOwn(ENGRAM_TYPE_VISUAL.geometries, shape) ? shape : visual.geometry;
+      const effectiveMode = resolvedShape === 'flat' || mode === 'flat' ? 'flat' : mode === 'geometry' ? 'geometry' : ((size >= 20 && !compact) ? 'geometry' : 'flat');
+      const stroke = tone || color || 'currentColor';
       const common = { fill: 'none', stroke, strokeWidth: 1.6, strokeLinejoin: 'round', strokeLinecap: 'round' };
+      const iconPaths = (ENGRAM_TYPE_VISUAL.icons[visual.icon] || ENGRAM_TYPE_VISUAL.icons.dot).paths;
       let inner;
-      if (shape === 'octahedron') inner = [h('polygon', { key: 'o', points: '12,2.5 20.5,12 12,21.5 3.5,12', ...common }), h('path', { key: 'p', d: 'M12 2.5V21.5M3.5 12H20.5', ...common })];
-      else if (shape === 'cube') inner = [h('path', { key: 'o', d: 'M12 2.4L20.2 6.8V17.2L12 21.6L3.8 17.2V6.8Z', ...common }), h('path', { key: 'p', d: 'M3.8 6.8L12 11.2L20.2 6.8M12 11.2V21.6', ...common })];
-      else if (shape === 'icosahedron') inner = [h('polygon', { key: 'o', points: '12,2.2 20.5,7 20.5,17 12,21.8 3.5,17 3.5,7', ...common }), h('path', { key: 'p', d: 'M3.5 7L12 11.2L20.5 7M3.5 17L12 11.2L20.5 17M12 11.2V21.8', ...common })];
-      else if (shape === 'dodecahedron') inner = [h('polygon', { key: 'o', points: '12,2.2 21,8.3 17.8,19.8 6.2,19.8 3,8.3', ...common }), h('polygon', { key: 'p', points: '12,6.4 16.8,10.1 15,15.8 9,15.8 7.2,10.1', ...common })];
-      else inner = [h('circle', { key: 'o', cx: 12, cy: 12, r: 8.5, ...common })];
-      return h('svg', { className: 'wb-shape', width: size, height: size, viewBox: '0 0 24 24', 'aria-hidden': 'true', style: { color: stroke }, focusable: 'false' }, ...inner);
+      if (effectiveMode === 'geometry') {
+        if (resolvedShape === 'dodecahedron') inner = [h('polygon', { key: 'o', points: '12,2.2 21,8.3 17.8,19.8 6.2,19.8 3,8.3', ...common }), h('polygon', { key: 'p', points: '12,6.4 16.8,10.1 15,15.8 9,15.8 7.2,10.1', ...common })];
+        else if (resolvedShape === 'octahedron') inner = [h('polygon', { key: 'o', points: '12,2.5 20.5,12 12,21.5 3.5,12', ...common }), h('path', { key: 'p', d: 'M12 2.5V21.5M3.5 12H20.5', ...common })];
+        else if (resolvedShape === 'cube') inner = [h('path', { key: 'o', d: 'M12 2.4L20.2 6.8V17.2L12 21.6L3.8 17.2V6.8Z', ...common }), h('path', { key: 'p', d: 'M3.8 6.8L12 11.2L20.2 6.8M12 11.2V21.6', ...common })];
+        else if (resolvedShape === 'icosahedron') inner = [h('polygon', { key: 'o', points: '12,2.2 20.5,7 20.5,17 12,21.8 3.5,17 3.5,7', ...common }), h('path', { key: 'p', d: 'M3.5 7L12 11.2L20.5 7M3.5 17L12 11.2L20.5 17M12 11.2V21.8', ...common })];
+        else if (resolvedShape === 'tetrahedron') inner = [h('polygon', { key: 'o', points: '12,2.3 21.2,20 2.8,20', ...common }), h('path', { key: 'p', d: 'M12 2.3V13.4M2.8 20L12 13.4M21.2 20L12 13.4', ...common })];
+        else inner = [h('circle', { key: 'o', cx: 12, cy: 12, r: 8.8, ...common }), h('circle', { key: 'h', cx: 12, cy: 12, r: 6.2, ...common })];
+        inner = [...inner, engramIconGlyph(visual.icon, 9, { key: 'badge', x: 13.4, y: 13.4, width: 9, height: 9, className: 'wb-shape-badge', style: { color: stroke } })];
+      } else {
+        inner = iconPaths.map((d, index) => h('path', { key: 'i' + index, d, ...common, strokeWidth: 1.5 }));
+      }
+      return h('svg', { className: 'wb-shape', width: size, height: size, viewBox: '0 0 24 24', 'data-engram-shape': resolvedShape, 'data-engram-level': visual.levelId || 'flat', 'data-engram-visual-mode': effectiveMode, 'aria-hidden': 'true', style: { color: stroke }, focusable: 'false' }, ...inner);
     }
     function WbPageHeader({ eyebrow, title, lead, children }) {
       return h('header', { className: 'wb-head' },
@@ -3881,7 +4087,7 @@ window.__ModuleLoader__.load({
         batchConfirmUI, batchResultUI);
       return h('div', { className: 'ew-studio', 'data-engram-skill-studio': '1' },
         h('header', { className: 'ew-head' }, h('div', null, h('p', { className: 'ew-eyebrow' }, tr('skills.eyebrow')), h('h2', { className: 'ew-title' }, tr('workbench.skill-manager')), h('p', { className: 'ew-lead' }, tr('skills.description'))), h('div', { className: 'ew-head-actions' },
-          h('button', { type: 'button', className: 'ew-btn ew-btn-primary', 'data-engram-skill-new': '', disabled: busy, onClick: openEditor }, tr('studio.new')),
+          h('button', { type: 'button', className: 'ew-btn ew-btn-primary', 'data-engram-skill-new': '', disabled: busy, onClick: openEditor }, uiIcon('plus', 13), h('span', null, tr('studio.new'))),
           h('button', { type: 'button', ref: importTriggerRef, className: 'ew-btn', 'data-engram-skill-import-open': '', disabled: busy || !capabilities.import, title: !capabilities.import ? tr('studio.import.disabled') : undefined, onClick: openImport }, tr('studio.import.open')))),
         !capabilities.import ? h('div', { className: 'ew-notice', 'data-engram-skill-import-disabled': '' }, tr('studio.import.disabled')) : null,
         noticeUI, warningsUI, importDialogUI, editorUI,
@@ -4041,7 +4247,7 @@ window.__ModuleLoader__.load({
       const refreshBanner = payload.status === 'ready' && payload.refreshError ? h('div', { className: 'wb-notice wb-error', role: 'alert', 'data-engram-refresh-error': '', style: { marginBottom: '10px' } }, tr('view.refreshFailed', { error: String(payload.refreshError) }), ' ', h('button', { type: 'button', className: 'ew-btn', 'data-engram-refresh-retry': '', onClick: requestRefresh }, tr('ui.retry'))) : null;
       return h('section', { 'data-engram-client': 'bound', 'data-engram-theme': 'dsh-alias-tokens', className: 'engram-shell', 'aria-busy': busy ? 'true' : 'false' },
         h('style', { key: 'engram-theme-tokens' }, THEME_CSS + '\n' + WORKBENCH_CSS),
-        h('div', { className: 'engram-hero' }, h('div', null, h('div', { className: 'engram-overline' }, h('span', { style: { display: 'inline-flex', width: '18px', height: '18px', alignItems: 'center', justifyContent: 'center', borderRadius: '5px', fontSize: '11px', fontWeight: 700, border: '1px solid ' + THEME.borderStrong } }, 'E'), tr('ui.badge')), h('h1', { className: 'engram-title' }, 'Engram'), h('p', { className: 'engram-subtitle' }, tr('shell.subtitle'))), h('button', { type: 'button', disabled: payload.status === 'loading' || busy || !!pendingNav, 'data-engram-refresh': '', onClick: requestRefresh }, tr('ui.refresh'))),
+        h('div', { className: 'engram-hero' }, h('div', null, h('div', { className: 'engram-overline' }, h('span', { style: { display: 'inline-flex', width: '18px', height: '18px', alignItems: 'center', justifyContent: 'center', borderRadius: '5px', fontSize: '11px', fontWeight: 700, border: '1px solid ' + THEME.borderStrong } }, EngramIcon()), tr('ui.badge')), h('h1', { className: 'engram-title' }, 'Engram'), h('p', { className: 'engram-subtitle' }, tr('shell.subtitle'))), h('button', { type: 'button', disabled: payload.status === 'loading' || busy || !!pendingNav, 'data-engram-refresh': '', onClick: requestRefresh }, uiIcon('refresh', 15), h('span', null, tr('ui.refresh')))),
         h('div', { role: 'tablist', className: 'engram-tabs', 'aria-label': 'Engram' }, ...WORKBENCHES.map(([id, title]) => h('button', { key: id, type: 'button', role: 'tab', className: 'engram-tab', disabled: busy || (!!pendingNav && active !== id), 'aria-selected': active === id ? 'true' : 'false', onClick: () => requestTab(id) }, tr(title)))),
         h('div', { className: 'engram-scroll', 'data-engram-scroll': '' }, h('div', { role: 'tabpanel', className: 'engram-workbench', 'data-engram-view-status': payload.status, 'aria-busy': busy || payload.refreshing ? 'true' : 'false', 'aria-label': activeTitle },
           h('div', { role: 'status', 'aria-live': 'polite', 'data-engram-command-status': commandState.status, style: { display: commandState.message ? 'block' : 'none', fontSize: '12px', marginBottom: '10px', color: commandState.status === 'error' ? THEME.accent : THEME.muted } }, commandState.message),
@@ -4049,7 +4255,7 @@ window.__ModuleLoader__.load({
           refreshBanner, guardUI, workbench)));
     }
 
-    return {
+    const engramPlugin = {
       inject: ['slots', 'locale'],
       apply(ctx) {
         ctx.slots.inject('main', () => ctx.slots.register({ name: 'main', key: 'engram' }, EngramPage));
@@ -4062,5 +4268,15 @@ window.__ModuleLoader__.load({
         }, 'dsh-engram: locale');
       },
     };
+    // m8-P3 visual test seam: read-only pure helpers; non-enumerable so host wiring keeps its shape.
+    Object.defineProperty(engramPlugin, '__visual', {
+      value: Object.freeze({
+        ShapeGlyph, engramIconGlyph, uiIcon, resolveStarSkin, STAR_SKIN_TRACKS, STAR_SKIN_BASE, STAR_SKIN_MIN_CONTRAST,
+        engramLegacyStarData, graphSolidForNode, GRAPH_SOLIDS, allocateLegacyPolyBudget, legacyPolyThreshold, GRAPH_POLY_BUDGET,
+        resolveTypeVisual: engramTypeVisual, TYPE_VISUAL_DATA: ENGRAM_TYPE_VISUAL, ENGRAM_STAR_GEOMETRY, ENGRAM_SHAPE_RADIUS,
+      }),
+      enumerable: false, writable: false, configurable: false,
+    });
+    return engramPlugin;
   },
 });

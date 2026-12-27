@@ -57,10 +57,10 @@ test('overview, starMap and knowledgeTree are consistent read-only DTOs with all
   assert.equal(ov.byState.candidate, 2); assert.equal(ov.byState.draft, 1); assert.equal(ov.byState.active, 2); assert.equal(ov.byState.verified, 1); assert.equal(ov.totalEdges, 1);
   const map = b.views.starMap();
   assert.equal(map.root.shape, 'icosahedron'); assert.equal(map.nodes.length, 6); assert.equal(map.edges.length, 1);
-  assert.equal(map.nodes.find((n) => n.typeId === 'memory.fact').shape, 'octahedron');
-  assert.equal(map.nodes.find((n) => n.typeId === 'experience.lesson').shape, 'cube');
-  assert.equal(map.nodes.find((n) => n.typeId === 'skill.entry').shape, 'icosahedron');
-  assert.ok(map.themes.find((th) => th.theme === 'storage' && th.shape === 'dodecahedron' && th.count === 1));
+  assert.equal(map.nodes.find((n) => n.typeId === 'memory.fact').shape, 'dodecahedron');
+  assert.equal(map.nodes.find((n) => n.typeId === 'experience.lesson').shape, 'octahedron');
+  assert.equal(map.nodes.find((n) => n.typeId === 'skill.entry').shape, 'cube');
+  assert.ok(map.themes.find((th) => th.theme === 'storage' && th.shape === 'sphere' && th.count === 1));
   assert.ok(map.themes.find((th) => th.theme === null && th.label === 'Uncategorized'));
   assert.equal(map.nodes.some((n) => 'data' in n), false);
   const tree = b.views.knowledgeTree();
@@ -204,7 +204,7 @@ test('knowledgeTree nodeId adds readonly node detail, whitelisted data and incom
   assert.equal(list.edges.length, 1); assert.equal(list.edges[0].fromId, f.am.id); assert.equal(list.edges[0].toId, f.ec.id);
   assert.equal(Object.hasOwn(list, 'detail'), false);
   const detail = b.views.knowledgeTree({ nodeId: f.am.id });
-  assert.equal(detail.detail.id, f.am.id); assert.equal(detail.detail.typeId, 'memory.fact'); assert.equal(detail.detail.shape, 'octahedron');
+  assert.equal(detail.detail.id, f.am.id); assert.equal(detail.detail.typeId, 'memory.fact'); assert.equal(detail.detail.shape, 'dodecahedron');
   assert.equal(detail.detail.theme, 'storage'); assert.equal(detail.detail.title, 'Active Memory');
   assert.equal(detail.detail.data.text, 'Memory active body unique'); assert.equal(detail.detail.data.title, 'Active Memory');
   assert.equal(detail.detail.data.body, undefined);
@@ -215,7 +215,7 @@ test('knowledgeTree nodeId adds readonly node detail, whitelisted data and incom
   assert.equal(incoming.length, 1); assert.equal(incoming[0].direction, 'incoming'); assert.equal(incoming[0].peer.id, f.am.id);
   const noRel = b.views.knowledgeTree({ nodeId: f.verified.id }).detail.relations; assert.deepEqual(noRel, []);
   const skill = b.views.knowledgeTree({ nodeId: f.sd.id });
-  assert.equal(skill.detail.shape, 'icosahedron'); assert.equal(skill.detail.data.description, 'Skill review draft');
+  assert.equal(skill.detail.shape, 'cube'); assert.equal(skill.detail.data.description, 'Skill review draft');
   assert.equal(Object.hasOwn(skill.detail.data, 'body'), false); assert.equal(JSON.stringify(skill).includes('Draft body.'), false);
   const snapshot = JSON.stringify([b.graph.listNodes({}), b.graph.listEdges({}), b.governance.listEvidence({})]);
   detail.detail.data.text = 'hacked'; detail.detail.relations.length = 0; list.edges.length = 0;
@@ -227,7 +227,7 @@ test('knowledgeTree nodeId adds readonly node detail, whitelisted data and incom
   assert.equal(b.views.knowledgeTree().detail, undefined);
 });
 
-test('M7 rule.directive has its own rule label, existing octahedron shape, draft inbox actions and closed detail fields', () => {
+test('M7 rule.directive has its own rule label, tetrahedron shape, draft inbox actions and closed detail fields', () => {
   const rule = {
     id: 'rule-m7', typeId: 'rule.directive', schemaVersion: 1, state: 'draft', revision: 1,
     data: { title: '回答格式', text: '用户明确要求：只要发现错误，就必须立即纠正。', scope: 'project', environment: 'production', validFrom: '2026-12-26T00:00:00Z', validUntil: '2027-12-26T00:00:00Z', conditional: true },
@@ -241,13 +241,13 @@ test('M7 rule.directive has its own rule label, existing octahedron shape, draft
   const map = api.starMap();
   assert.equal(map.nodes.length, 1);
   assert.equal(map.nodes[0].typeId, 'rule.directive');
-  assert.equal(map.nodes[0].shape, 'octahedron');
+  assert.equal(map.nodes[0].shape, 'tetrahedron');
   assert.equal(map.nodes[0].theme, null, 'rule schema has no memory theme field');
   const tree = api.knowledgeTree();
   const child = tree.themes[0].children[0];
-  assert.deepEqual({ typeId: child.typeId, label: child.label, shape: child.shape, count: child.count }, { typeId: 'rule.directive', label: 'rule', shape: 'octahedron', count: 1 });
+  assert.deepEqual({ typeId: child.typeId, label: child.label, shape: child.shape, count: child.count }, { typeId: 'rule.directive', label: 'rule', shape: 'tetrahedron', count: 1 });
   const detail = api.knowledgeTree({ nodeId: 'rule-m7' }).detail;
-  assert.equal(detail.shape, 'octahedron');
+  assert.equal(detail.shape, 'tetrahedron');
   assert.deepEqual(detail.data, rule.data);
   assert.equal(Object.hasOwn(detail.data, 'kind'), false);
   const inbox = api.inbox();

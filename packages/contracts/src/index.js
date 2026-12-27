@@ -82,3 +82,16 @@ export {
   experienceTelemetryDedupeKey,
   validateExperienceTelemetryEvent,
 } from './experience-telemetry.js';
+export {
+  TYPE_VISUAL_VERSION,
+  TYPE_VISUAL_DATA,
+  GEOMETRIES,
+  TYPE_VISUAL,
+  TYPE_LEVELS,
+  ICONS,
+  FLAT_TYPE_VISUAL,
+  resolveTypeVisual,
+  createTypeVisualRegistry,
+  registerLevel,
+  registerType,
+} from './type-visual.js';

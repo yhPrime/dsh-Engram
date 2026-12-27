@@ -308,12 +308,12 @@ test('client shell uses DSH alias theme classes and token stylesheet across ligh
   assert.ok(css.includes('[data-engram-client] button:disabled'));
   assert.ok(css.includes('[data-engram-client] input, [data-engram-client] textarea, [data-engram-client] select'));
   assert.equal(/#[0-9a-f]{3,8}\b|rgba?\(/i.test(css),false,'no literal colors in the injected stylesheet');
-  assert.ok(css.includes('backdrop-filter: blur(12px) saturate(1.12)'),'floating tab bar keeps a legible glass fallback plus blur');
+  assert.ok(css.includes('backdrop-filter: blur(12px)'),'floating tab bar keeps the neutral blur'); assert.equal(css.includes('saturate('), false, 'no saturated glass');
   assert.ok(css.includes('transition: none;') && css.includes('prefers-reduced-motion: reduce'),'motion respects the user preference');
   assert.ok(css.includes('color: var(--dsw-alias-label-primary-foreground)'),'primary action text uses the theme foreground token so it stays legible when dark tokens invert the primary background');
   assert.ok(css.includes('[data-engram-client] .wb-evidence { display: grid; gap: 0; }'),'evidence and outcome rows form a flat list');
-  const evRuleAt=css.indexOf('[data-engram-client] .wb-ev-row {'); const evRule=css.slice(evRuleAt,css.indexOf('}',evRuleAt)+1); assert.ok(evRule.includes('border-top: 1px solid var(--dsw-alias-border-l2)')); assert.ok(evRule.includes('background: transparent')); assert.ok(evRule.includes('border-radius: 0')); assert.equal(evRule.includes('border-radius: 10px'),false,'evidence rows are no longer nested cards');
-  assert.ok(css.includes('box-shadow: 0 0 0 3px color-mix(in srgb, var(--dsw-alias-label-primary-bluish) 18%, transparent)'),'input focus ring follows the theme token');
+  const evRuleAt=css.indexOf('[data-engram-client] .wb-ev-row {'); const evRule=css.slice(evRuleAt,css.indexOf('}',evRuleAt)+1); assert.ok(evRule.includes('border-top: 1px solid var(--eng-line)')); assert.ok(evRule.includes('background: transparent')); assert.ok(evRule.includes('border-radius: 0')); assert.equal(evRule.includes('border-radius: 10px'),false,'evidence rows are no longer nested cards');
+  assert.ok(css.includes(':focus-visible { outline: 2px solid var(--eng-accent); outline-offset: 2px; }'),'focus ring follows the accent token'); assert.equal(css.includes('box-shadow'), false, 'no glow shadows remain');
   assert.ok(css.includes('@media (max-width: 760px)') && css.includes('min-width: 88px'),'narrow screens keep the navigation usable');
   assert.ok(/.engram-shell\s*\{[^}]*height:\s*100%[^}]*overflow:\s*hidden/.test(css),'root fills the host pane and contains layout');
   assert.ok(/\.engram-scroll\s*\{[^}]*flex:\s*1 1 auto[^}]*overflow-y:\s*auto/.test(css),'workbench gets an explicit internal vertical scroller');
@@ -321,7 +321,7 @@ test('client shell uses DSH alias theme classes and token stylesheet across ligh
   assert.ok(tabs.every(tab=>tab.props.className==='engram-tab')); assert.equal(tabs[0].props['aria-selected'],'true'); assert.equal(tabs[3].props['aria-selected'],'false');
   assert.equal(tree.find(n=>n.type==='h1' && n.props.className==='engram-title').children.join(''),'Engram');
   const subtitle=tree.find(n=>n.type==='p' && n.props.className==='engram-subtitle'); assert.equal(subtitle.props.className,'engram-subtitle'); assert.ok(subtitle.children.join('').length>0);
-  assert.ok(tree.some(n=>n.type==='button' && n.children.join('')==='Refresh'));
+  const refresh=tree.find(n=>n.type==='button' && n.props && n.props['data-engram-refresh']!==undefined); assert.ok(refresh); assert.ok(walk(refresh).some(n=>n.children.join('').includes('Refresh')), 'refresh keeps its text label'); assert.ok(walk(refresh).some(n=>n.type==='svg' && n.props['aria-hidden']==='true'), 'refresh uses an inline svg icon');
 });
 
 function uiHarness(active, view, extra = {}, initialLocale = 'en') {
@@ -355,11 +355,11 @@ function fakeCanvas() {
 function starView() {
   return { enabled: true, view: 'star-map', data: {
     root: { id: 'engram-root', title: 'Engram', shape: 'icosahedron' },
-    themes: [{ id: 'theme-work', theme: 'work', label: 'Work', shape: 'dodecahedron', count: 2 }, { id: 'theme-life', theme: 'life', label: 'Life', shape: 'dodecahedron', count: 1 }],
+    themes: [{ id: 'theme-work', theme: 'work', label: 'Work', shape: 'sphere', count: 2 }, { id: 'theme-life', theme: 'life', label: 'Life', shape: 'sphere', count: 1 }],
     nodes: [
-      { id: 'memory-1', typeId: 'memory.fact', schemaVersion: 1, state: 'active', revision: 4, title: 'Release checklist', theme: 'work', themeId: 'theme-work', shape: 'octahedron', updatedAt: '2026-12-23T12:00:00.000Z' },
-      { id: 'experience-1', typeId: 'experience.lesson', schemaVersion: 1, state: 'verified', revision: 2, title: 'Verify backups', theme: 'work', themeId: 'theme-work', shape: 'cube', updatedAt: '2026-12-23T12:01:00.000Z' },
-      { id: 'skill-1', typeId: 'skill.entry', schemaVersion: 1, state: 'active', revision: 3, title: 'Release handbook', theme: 'life', themeId: 'theme-life', shape: 'icosahedron', updatedAt: '2026-12-23T12:02:00.000Z' },
+      { id: 'memory-1', typeId: 'memory.fact', schemaVersion: 1, state: 'active', revision: 4, title: 'Release checklist', theme: 'work', themeId: 'theme-work', shape: 'dodecahedron', updatedAt: '2026-12-23T12:00:00.000Z' },
+      { id: 'experience-1', typeId: 'experience.lesson', schemaVersion: 1, state: 'verified', revision: 2, title: 'Verify backups', theme: 'work', themeId: 'theme-work', shape: 'octahedron', updatedAt: '2026-12-23T12:01:00.000Z' },
+      { id: 'skill-1', typeId: 'skill.entry', schemaVersion: 1, state: 'active', revision: 3, title: 'Release handbook', theme: 'life', themeId: 'theme-life', shape: 'cube', updatedAt: '2026-12-23T12:02:00.000Z' },
     ],
     edges: [{ id: 'edge-1', fromId: 'memory-1', toId: 'skill-1', relation: 'related-to' }],
   }, starSwitches: [
@@ -445,13 +445,13 @@ test('inbox landing stays lazy; ported star map mounts on demand with legacy orb
 
 function knowledgeUiFixture() {
   const stamp='2026-12-24T02:00:00.000Z';
-  const themeWork={themeId:'theme-work',theme:'work',label:'Work',count:2,children:[{typeId:'memory.fact',label:'memory',shape:'octahedron',count:2,nodes:[{id:'old-1',title:'Old preference',state:'superseded',revision:2},{id:'new-1',title:'New preference',state:'active',revision:1}]}]};
-  const themeOps={themeId:'theme-ops',theme:'ops',label:'Ops',count:1,children:[{typeId:'experience.lesson',label:'experience',shape:'cube',count:1,nodes:[{id:'exp-1',title:'Verify backups',state:'verified',revision:3}]}]};
+  const themeWork={themeId:'theme-work',theme:'work',label:'Work',count:2,children:[{typeId:'memory.fact',label:'memory',shape:'dodecahedron',count:2,nodes:[{id:'old-1',title:'Old preference',state:'superseded',revision:2},{id:'new-1',title:'New preference',state:'active',revision:1}]}]};
+  const themeOps={themeId:'theme-ops',theme:'ops',label:'Ops',count:1,children:[{typeId:'experience.lesson',label:'experience',shape:'octahedron',count:1,nodes:[{id:'exp-1',title:'Verify backups',state:'verified',revision:3}]}]};
   const base={enabled:true,view:'knowledge-tree',data:{generatedAt:stamp,totalThemes:2,totalNodes:3,totalEdges:1,themes:[themeWork,themeOps],edges:[{id:'edge-1',fromId:'old-1',toId:'new-1',relation:'superseded-by'}]}};
   const details={
-    'old-1':{id:'old-1',typeId:'memory.fact',schemaVersion:1,state:'superseded',revision:2,title:'Old preference',theme:'work',themeId:'theme-work',shape:'octahedron',updatedAt:stamp,data:{text:'OLD_PREFERENCE_TEXT',tags:['legacy'],scope:'ops',kind:'preference',confidence:0.8},relations:[{id:'edge-1',relation:'superseded-by',direction:'outgoing',peer:{id:'new-1',title:'New preference',typeId:'memory.fact',state:'active'}}]},
-    'new-1':{id:'new-1',typeId:'memory.fact',schemaVersion:1,state:'active',revision:1,title:'New preference',theme:'work',themeId:'theme-work',shape:'octahedron',updatedAt:stamp,data:{text:'NEW_PREFERENCE_TEXT'},relations:[{id:'edge-1',relation:'superseded-by',direction:'incoming',peer:{id:'old-1',title:'Old preference',typeId:'memory.fact',state:'superseded'}}]},
-    'exp-1':{id:'exp-1',typeId:'experience.lesson',schemaVersion:1,state:'verified',revision:3,title:'Verify backups',theme:'ops',themeId:'theme-ops',shape:'cube',updatedAt:stamp,data:{text:'EXPERIENCE_DETAIL_TEXT',conditions:['windows'],tags:['review'],scope:'desktop',confidence:0.7},relations:[]}
+    'old-1':{id:'old-1',typeId:'memory.fact',schemaVersion:1,state:'superseded',revision:2,title:'Old preference',theme:'work',themeId:'theme-work',shape:'dodecahedron',updatedAt:stamp,data:{text:'OLD_PREFERENCE_TEXT',tags:['legacy'],scope:'ops',kind:'preference',confidence:0.8},relations:[{id:'edge-1',relation:'superseded-by',direction:'outgoing',peer:{id:'new-1',title:'New preference',typeId:'memory.fact',state:'active'}}]},
+    'new-1':{id:'new-1',typeId:'memory.fact',schemaVersion:1,state:'active',revision:1,title:'New preference',theme:'work',themeId:'theme-work',shape:'dodecahedron',updatedAt:stamp,data:{text:'NEW_PREFERENCE_TEXT'},relations:[{id:'edge-1',relation:'superseded-by',direction:'incoming',peer:{id:'old-1',title:'Old preference',typeId:'memory.fact',state:'superseded'}}]},
+    'exp-1':{id:'exp-1',typeId:'experience.lesson',schemaVersion:1,state:'verified',revision:3,title:'Verify backups',theme:'ops',themeId:'theme-ops',shape:'octahedron',updatedAt:stamp,data:{text:'EXPERIENCE_DETAIL_TEXT',conditions:['windows'],tags:['review'],scope:'desktop',confidence:0.7},relations:[]}
   };
   const calls=[];
   const fetch=async(url)=>{ calls.push(String(url)); const u=new URL(String(url),'http://local'); const nodeId=u.searchParams.get('nodeId'); if(nodeId){ const detail=details[nodeId]; return detail?{ok:true,status:200,json:async()=>({ok:true,view:{...base,data:{...base.data,detail}}})}:{ok:false,status:404,json:async()=>({ok:false,error:'missing detail'})}; } return {ok:true,status:200,json:async()=>({ok:true,view:base})}; };
@@ -826,7 +826,7 @@ test('skill studio styles keep the action bar opaque and non-sticky and never us
   for (const block of css.match(/\.ew-[^{}]*\{[^}]*\}/g) || []) { const m = block.match(/font-size:\s*(\d+)px/); if (m) assert.ok(Number(m[1]) >= 12, 'workbench text must stay at least 12px: ' + block.slice(0, 120)); }
   const actionBlocks = css.match(/\.ew-actionbar\s*\{[^}]*\}/g) || []; assert.ok(actionBlocks.length >= 1);
   for (const block of actionBlocks) { assert.equal(/position:\s*sticky/.test(block), false, 'the action bar never floats over content'); assert.equal(/backdrop-filter/.test(block), false); }
-  assert.ok(/\.ew-actionbar\s*\{[^}]*background:\s*var\(--dsw-alias-bg-layer-1\)/.test(css), 'the action bar is opaque');
+  assert.ok(/\.ew-actionbar\s*\{[^}]*background:\s*var\(--eng-surface-1\)/.test(css), 'the action bar is opaque');
   assert.equal(/\.ew-confirmer\s*\{[^}]*position:\s*sticky/.test(css), false, 'the confirmation notice does not overlap the action bar');
 });
 test('controls marks dependency-blocked switches, toggles the requested value, and searches/filters by state', async () => {
@@ -1569,7 +1569,7 @@ test('M7 knowledge detail shows the rule label and conditional/validity metadata
   assert.equal(data.kind, undefined);
 });
 
-test('M7 star legend lists the rule label with its recognizable glyph alongside the legacy types', () => {
+test('M7 star legend lists the rule label with its linear type icon alongside the other types and no unicode glyphs', () => {
   const view = starView();
   view.data.nodes.push({ id: 'rule-1', typeId: 'rule.directive', schemaVersion: 1, state: 'active', revision: 1, title: '规则节点', theme: 'work', themeId: 'theme-work', shape: 'tetrahedron', updatedAt: '2026-12-26T00:00:00.000Z' });
   const raf = { requestAnimationFrame() { return 1; }, cancelAnimationFrame() {} };
@@ -1578,9 +1578,10 @@ test('M7 star legend lists the rule label with its recognizable glyph alongside 
   const tree = harness.renderChild(host);
   const legend = tree.find((node) => node.props && node.props['data-engram-star-types'] !== undefined); assert.ok(legend);
   const text = JSON.stringify(legend);
-  for (const expected of ['◆ 记忆', '▣ 经验', '⬢ 技能', '⚖ 规则']) assert.ok(text.includes(expected), 'star legend includes ' + expected);
+  for (const expected of ['记忆', '经验', '技能', '规则']) assert.ok(text.includes(expected), 'star legend includes ' + expected);
+  for (const [typeId, label] of [['memory.fact', '记忆'], ['experience.lesson', '经验'], ['skill.entry', '技能'], ['rule.directive', '规则']]) { assert.ok(text.includes('"typeId":"' + typeId + '"'), label + ' legend renders a ShapeGlyph for its type'); assert.ok(text.includes(label), 'legend label ' + label); }
+  for (const glyph of ['◆', '▣', '⬢', '⚖', '✦']) assert.equal(text.includes(glyph), false, 'star legend has no unicode symbol ' + glyph);
   assert.equal(text.includes('#fbbf24'), false, 'rule legend introduces no separate layer-color design');
-  assert.equal(text.includes('✦'), false);
 });
 
 test('m8-P1 controls renders Chinese two/three-level collapsible switch groups with counts and unchanged rows', () => {

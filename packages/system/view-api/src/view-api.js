@@ -1,7 +1,7 @@
 // plan: K7a read-only View API. It composes DTOs from graph/governance/feature switches only;
 // it never writes GAM or any structured store and never returns skill bodies.
 import { createHash } from 'node:crypto';
-import { ruleConfirmationDigest, readRuleActivationConfirmation, deriveRuleRecallTier, RULE_RECALL_TIER_LABELS } from 'engram-contracts';
+import { ruleConfirmationDigest, readRuleActivationConfirmation, deriveRuleRecallTier, RULE_RECALL_TIER_LABELS, resolveTypeVisual } from 'engram-contracts';
 import { buildExperienceMetricsView, buildExperienceObservationView } from './experience-metrics.js';
 import { buildHomeView } from './home-view.js';
 
@@ -15,7 +15,8 @@ export class ViewApiError extends Error {
 }
 
 const TYPE_LABEL = new Map([['memory.fact', 'memory'], ['experience.lesson', 'experience'], ['skill.entry', 'skill'], ['rule.directive', 'rule']]);
-const SHAPE = new Map([['memory.fact', 'octahedron'], ['experience.lesson', 'cube'], ['skill.entry', 'icosahedron'], ['rule.directive', 'octahedron']]);
+// Shape truth table lives in engram-contracts type-visual; unknown type ids use the 'flat' sentinel.
+const shapeOf = (typeId) => resolveTypeVisual(typeId).geometry;
 const PENDING_STATES = new Map([['memory.fact', ['candidate']], ['experience.lesson', ['candidate', 'verified']], ['skill.entry', ['draft']], ['rule.directive', ['draft']]]);
 const INBOX_ACTIONS = new Map([
   ['memory.fact|candidate', ['promote', 'reject', 'retire']],
@@ -122,7 +123,7 @@ export class ViewApi {
   #nodes() { return this.#graph.listNodes({}); }
   #baseNode(node) {
     const theme = themeOf(node);
-    return { id: node.id, typeId: node.typeId, schemaVersion: node.schemaVersion, state: node.state, revision: node.revision, title: titleOf(node), theme, themeId: themeIdFor(theme), shape: SHAPE.get(node.typeId) ?? 'sphere', updatedAt: node.updatedAt };
+    return { id: node.id, typeId: node.typeId, schemaVersion: node.schemaVersion, state: node.state, revision: node.revision, title: titleOf(node), theme, themeId: themeIdFor(theme), shape: shapeOf(node.typeId), updatedAt: node.updatedAt };
   }
 
   overview(options = {}) {
@@ -146,11 +147,11 @@ export class ViewApi {
     for (const node of nodes) {
       const base = this.#baseNode(node);
       dtoNodes.push(base);
-      if (!themes.has(base.themeId)) themes.set(base.themeId, { id: base.themeId, theme: base.theme, label: base.theme ?? 'Uncategorized', shape: 'dodecahedron', count: 0 });
+      if (!themes.has(base.themeId)) themes.set(base.themeId, { id: base.themeId, theme: base.theme, label: base.theme ?? 'Uncategorized', shape: resolveTypeVisual('theme').geometry, count: 0 });
       themes.get(base.themeId).count += 1;
     }
     const edges = this.#graph.listEdges({}).map((edge) => ({ id: edge.id, fromId: edge.fromId, toId: edge.toId, relation: edge.relation }));
-    return { generatedAt: this.#stamp(), root: { id: 'engram-root', title: 'Engram', shape: 'icosahedron' }, themes: [...themes.values()].sort((a, b) => a.label.localeCompare(b.label)), nodes: dtoNodes, edges };
+    return { generatedAt: this.#stamp(), root: { id: 'engram-root', title: 'Engram', shape: resolveTypeVisual('root').geometry }, themes: [...themes.values()].sort((a, b) => a.label.localeCompare(b.label)), nodes: dtoNodes, edges };
   }
 
   knowledgeTree(options = {}) {
@@ -162,7 +163,7 @@ export class ViewApi {
       if (!groups.has(base.themeId)) groups.set(base.themeId, { themeId: base.themeId, theme: base.theme, label: base.theme ?? 'Uncategorized', count: 0, children: new Map() });
       const group = groups.get(base.themeId); group.count += 1;
       const typeKey = base.typeId;
-      if (!group.children.has(typeKey)) group.children.set(typeKey, { typeId: typeKey, label: TYPE_LABEL.get(typeKey) ?? typeKey, shape: SHAPE.get(typeKey) ?? 'sphere', count: 0, nodes: [] });
+      if (!group.children.has(typeKey)) group.children.set(typeKey, { typeId: typeKey, label: TYPE_LABEL.get(typeKey) ?? typeKey, shape: shapeOf(typeKey), count: 0, nodes: [] });
       const child = group.children.get(typeKey); child.count += 1;
       child.nodes.push({ id: base.id, title: base.title, state: base.state, revision: base.revision });
     }

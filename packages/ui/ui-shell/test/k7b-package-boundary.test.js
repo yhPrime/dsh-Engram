@@ -130,11 +130,11 @@ function miniCtx() {
 function demoModel() {
   return {
     root: { id: 'engram-root', title: 'Engram', shape: 'icosahedron' },
-    themes: [{ id: 'theme-work', theme: 'work', label: 'work', shape: 'dodecahedron', count: 3 }],
+    themes: [{ id: 'theme-work', theme: 'work', label: 'work', shape: 'sphere', count: 3 }],
     nodes: [
-      { id: 'm1', typeId: 'memory.fact', state: 'active', title: 'Memory One', themeId: 'theme-work', shape: 'octahedron' },
-      { id: 'e1', typeId: 'experience.lesson', state: 'verified', title: 'Experience One', themeId: 'theme-work', shape: 'cube' },
-      { id: 's1', typeId: 'skill.entry', state: 'draft', title: 'Skill One', themeId: 'theme-work', shape: 'icosahedron' },
+      { id: 'm1', typeId: 'memory.fact', state: 'active', title: 'Memory One', themeId: 'theme-work', shape: 'dodecahedron' },
+      { id: 'e1', typeId: 'experience.lesson', state: 'verified', title: 'Experience One', themeId: 'theme-work', shape: 'octahedron' },
+      { id: 's1', typeId: 'skill.entry', state: 'draft', title: 'Skill One', themeId: 'theme-work', shape: 'cube' },
     ],
     edges: [{ id: 'edge-1', fromId: 'm1', toId: 'e1', relation: 'supports' }, { id: 'edge-2', fromId: 'e1', toId: 's1', relation: 'derived' }],
   };

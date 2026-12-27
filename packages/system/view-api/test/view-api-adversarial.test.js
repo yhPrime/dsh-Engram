@@ -144,10 +144,10 @@ test('exact DTO shapes, titles, shapes, theme ids and edges for starMap/knowledg
   assert.deepEqual(map.nodes.map((node) => node.id), ['mem-1', 'exp-1', 'skill-1', 'odd-1', 'mem-2']);
   for (const node of map.nodes) assert.deepEqual(keys(node), STAR_NODE_KEYS);
   const byId = new Map(map.nodes.map((node) => [node.id, node]));
-  assert.equal(byId.get('mem-1').shape, 'octahedron');
-  assert.equal(byId.get('exp-1').shape, 'cube');
-  assert.equal(byId.get('skill-1').shape, 'icosahedron');
-  assert.equal(byId.get('odd-1').shape, 'sphere');
+  assert.equal(byId.get('mem-1').shape, 'dodecahedron');
+  assert.equal(byId.get('exp-1').shape, 'octahedron');
+  assert.equal(byId.get('skill-1').shape, 'cube');
+  assert.equal(byId.get('odd-1').shape, 'flat');
   assert.equal(byId.get('mem-1').title, 'Memory One');
   assert.equal(byId.get('exp-1').title, 'Experience first line');
   assert.equal(byId.get('skill-1').title, 'Skill One');
@@ -167,7 +167,7 @@ test('exact DTO shapes, titles, shapes, theme ids and edges for starMap/knowledg
   assert.deepEqual(map.edges[0], { id: 'edge-1', fromId: 'mem-1', toId: 'exp-1', relation: 'related-to' });
   for (const theme of map.themes) {
     assert.deepEqual(keys(theme), STAR_THEME_KEYS);
-    assert.equal(theme.shape, 'dodecahedron');
+    assert.equal(theme.shape, 'sphere');
     assert.match(theme.id, /^theme-[0-9a-f]{12}$/);
   }
   assert.equal(map.themes.length, 3);
@@ -200,10 +200,10 @@ test('exact DTO shapes, titles, shapes, theme ids and edges for starMap/knowledg
   assert.equal(treeNull.themeId, nullTheme.id);
   assert.deepEqual(treeNull.children.map((child) => child.typeId), ['experience.lesson', 'skill.entry']);
   assert.deepEqual(treeNull.children.map((child) => child.label), ['experience', 'skill']);
-  assert.deepEqual(treeNull.children.map((child) => child.shape), ['cube', 'icosahedron']);
+  assert.deepEqual(treeNull.children.map((child) => child.shape), ['octahedron', 'cube']);
   assert.deepEqual(treeNull.children[1].nodes, [{ id: 'skill-1', title: 'Skill One', state: 'draft', revision: 1 }]);
   const treeOdd = tree.themes.find((theme) => theme.theme === 'odd-theme');
-  assert.deepEqual(treeOdd.children, [{ typeId: 'custom.type', label: 'custom.type', shape: 'sphere', count: 1,
+  assert.deepEqual(treeOdd.children, [{ typeId: 'custom.type', label: 'custom.type', shape: 'flat', count: 1,
     nodes: [{ id: 'odd-1', title: 'odd-1', state: 'custom-state', revision: 1 }] }]);
   const treeWork = tree.themes.find((theme) => theme.theme === 'work');
   assert.equal(treeWork.count, 2);
@@ -624,7 +624,7 @@ test('[REGRESSION] overview counts prototype-named types/states/themes as own en
 test('[REGRESSION] unknown typeId/state named after Object.prototype keys fall back cleanly (was [DEFECT]: non-string shape/label, inbox/skillManager TypeError)', () => {
   // Minimal reproduction: GAM accepts any non-empty typeId/state (and "constructor" even matches
   // the schema type-id pattern). README promises unknown types are 'sphere' and that inbox only
-  // returns pending review states. SHAPE/TYPE_LABEL/PENDING_STATES/SKILL_ACTIONS are plain object
+  // returns pending review states. TYPE_LABEL/PENDING_STATES/SKILL_ACTIONS are plain object
   // literals, so inherited members are returned instead of falling back.
   const env = makeEnv({ nodes: [
     makeNode({ id: 'ctor', typeId: 'constructor', state: 'candidate', data: { text: 'constructor node' } }),
@@ -632,15 +632,15 @@ test('[REGRESSION] unknown typeId/state named after Object.prototype keys fall b
     makeNode({ id: 'weird-skill', typeId: 'skill.entry', state: 'constructor', data: { name: 'Weird Skill', description: 'd' } }),
   ] });
   const map = env.api.starMap();
-  // 'constructor' and '__proto__' are unknown types -> sphere; the third node is a real skill.entry
-  // (its state 'constructor' is unknown to SKILL_ACTIONS only, so its shape is still icosahedron).
-  assert.deepEqual(map.nodes.map((node) => node.shape), ['sphere', 'sphere', 'icosahedron'], 'unknown types must fall back to sphere');
+  // 'constructor' and '__proto__' are unknown types -> flat; the third node is a real skill.entry
+  // (its state 'constructor' is unknown to SKILL_ACTIONS only, so its shape is still cube).
+  assert.deepEqual(map.nodes.map((node) => node.shape), ['flat', 'flat', 'cube'], 'unknown types must use the flat sentinel');
   const tree = env.api.knowledgeTree();
   for (const theme of tree.themes) {
     for (const child of theme.children) {
       if (child.typeId === 'skill.entry') continue;
       assert.equal(child.label, child.typeId, 'unknown type label must fall back to the typeId string');
-      assert.equal(child.shape, 'sphere');
+      assert.equal(child.shape, 'flat');
     }
   }
   assert.doesNotThrow(() => env.api.inbox(), 'inbox must ignore unknown type nodes instead of throwing');

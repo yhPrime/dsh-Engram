@@ -25,14 +25,14 @@ function model() {
     generatedAt: '2026-12-23T00:00:00.000Z',
     root: { id: 'engram-root', title: 'Engram', shape: 'icosahedron' },
     themes: [
-      { id: themeWork, theme: 'work', label: 'work', shape: 'dodecahedron', count: 3 },
-      { id: themeLife, theme: null, label: 'Uncategorized', shape: 'dodecahedron', count: 1 },
+      { id: themeWork, theme: 'work', label: 'work', shape: 'sphere', count: 3 },
+      { id: themeLife, theme: null, label: 'Uncategorized', shape: 'sphere', count: 1 },
     ],
     nodes: [
-      { id: 'm1', typeId: 'memory.fact', state: 'active', title: 'Memory One', theme: 'work', themeId: themeWork, shape: 'octahedron' },
-      { id: 'e1', typeId: 'experience.lesson', state: 'verified', title: 'Experience One', theme: 'work', themeId: themeWork, shape: 'cube' },
-      { id: 's1', typeId: 'skill.entry', state: 'draft', title: 'Skill One', theme: 'work', themeId: themeWork, shape: 'icosahedron' },
-      { id: 'm2', typeId: 'memory.fact', state: 'candidate', title: 'Memory Two', theme: null, themeId: themeLife, shape: 'octahedron' },
+      { id: 'm1', typeId: 'memory.fact', state: 'active', title: 'Memory One', theme: 'work', themeId: themeWork, shape: 'dodecahedron' },
+      { id: 'e1', typeId: 'experience.lesson', state: 'verified', title: 'Experience One', theme: 'work', themeId: themeWork, shape: 'octahedron' },
+      { id: 's1', typeId: 'skill.entry', state: 'draft', title: 'Skill One', theme: 'work', themeId: themeWork, shape: 'cube' },
+      { id: 'm2', typeId: 'rule.directive', state: 'candidate', title: 'Memory Two', theme: null, themeId: themeLife, shape: 'tetrahedron' },
     ],
     edges: [ { id: 'e-m1-e1', fromId: 'm1', toId: 'e1', relation: 'supports' }, { id: 'e-e1-s1', fromId: 'e1', toId: 's1', relation: 'derived' } ],
   };
@@ -50,7 +50,7 @@ test('theme colors, shapes, themes, edges, and both layouts are deterministic re
     const colors = new Map(s.themes.map((t) => [t.id, t.color]));
     for (const n of s.nodes) assert.equal(n.color, colors.get(n.themeId));
     for (const e of s.edges) assert.equal(e.color, colors.get(s.nodes.find((n) => n.id === e.fromId).themeId));
-    assert.equal(s.nodes[0].shape, 'octahedron'); assert.equal(s.nodes[1].shape, 'cube'); assert.equal(s.nodes[2].shape, 'icosahedron');
+    assert.equal(s.nodes[0].shape, 'dodecahedron'); assert.equal(s.nodes[1].shape, 'octahedron'); assert.equal(s.nodes[2].shape, 'cube'); assert.equal(s.nodes[3].shape, 'tetrahedron');
     assert.equal(s.nodes[0].layer, 0); assert.equal(s.nodes[1].layer, 1); assert.equal(s.nodes[2].layer, 2);
     assert.equal(s.root.shape, 'icosahedron'); assert.ok(Number.isFinite(s.root.screenX));
     assert.deepEqual(buildStarMapScene(m, { ...opts, layout }), s, 'deterministic scene');

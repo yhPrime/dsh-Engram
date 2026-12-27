@@ -557,7 +557,7 @@ test('VC-HOME-9 injected CSS and new copy constraints, four equal columns, tabul
   const tree = walk(regs.find((r) => r.owner === 'main').value.component());
   const css = tree.find((n) => n.type === 'style').children.join('');
   assert.equal(/#[0-9a-f]{3,8}\b|rgba?\(/i.test(css), false, 'no literal hex/rgba colors in the injected stylesheet');
-  assert.ok(css.includes('[data-engram-client] .wb-home-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; align-items: start; min-width: 0; }'), 'four equal home columns');
+  assert.ok(css.includes('[data-engram-client] .wb-home-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--eng-s3); align-items: start; min-width: 0; }'), 'four equal home columns');
   assert.ok(css.includes('@media (max-width: 980px) { [data-engram-client] .wb-home-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }'), 'two columns at <=980px');
   const ruleBodies = [];
   const rulePattern = /\.wb-home[^{}]*\{([^{}]*)\}/g;
@@ -566,7 +566,9 @@ test('VC-HOME-9 injected CSS and new copy constraints, four equal columns, tabul
     const body = match[1];
     ruleBodies.push({ selector: match[0].slice(0, match[0].indexOf('{')), body });
     for (const sizeMatch of body.matchAll(/font-size:\s*([\d.]+)px/g)) assert.ok(Number(sizeMatch[1]) >= 12, 'font-size >= 12px: ' + match[0]);
+    for (const sizeMatch of body.matchAll(/font-size:\s*var\(--eng-fs-([a-z-]+)\)/g)) assert.ok(sizeMatch[1] !== 'caption', 'home text stays at least 12px via token: ' + sizeMatch[1]);
     for (const radiusMatch of body.matchAll(/border-radius:\s*([\d.]+)px/g)) assert.ok(Number(radiusMatch[1]) <= 16, 'home radius <= 16px: ' + match[0]);
+    for (const radiusMatch of body.matchAll(/border-radius:\s*(?:[^;]*?)var\(--eng-r-([a-z0-9]+)\)/g)) assert.ok(['xs', 'sm', 'md', 'lg', 'xl', '2xl'].includes(radiusMatch[1]), 'home radius stays <= 2xl via token: ' + radiusMatch[1]);
     assert.equal(/#[0-9a-f]{3,8}\b|rgba?\(/i.test(body), false, 'no literal colors in home rule');
   }
   assert.ok(ruleBodies.length >= 15, 'home rules are present');
@@ -579,7 +581,7 @@ test('VC-HOME-9 injected CSS and new copy constraints, four equal columns, tabul
     const rule = bodyOf(fragment); assert.ok(rule, fragment); assert.match(rule.body, /font-variant-numeric:\s*tabular-nums/, fragment + ' uses tabular numerals');
   }
   const card = bodyOf('.wb-home-card'); assert.ok(card);
-  assert.match(card.body, /padding:\s*16px/); assert.match(card.body, /border-radius:\s*14px/); assert.match(card.body, /color-mix\(/);
+  assert.match(card.body, /padding:\s*var\(--eng-s3\)/); assert.match(card.body, /border-radius:\s*var\(--eng-r-xl\)/); assert.match(card.body, /color-mix\(/);
   assert.ok(/\.engram-tabs\s*\{[^}]*overflow-x:\s*auto/.test(css), 'tab strip still scrolls horizontally');
   assert.ok(css.includes('@media (max-width: 760px)') && css.includes('min-width: 88px'), 'narrow tabs keep their minimum width');
   // New copy: paired en/zh keys, no emoji, no exclamation marks.

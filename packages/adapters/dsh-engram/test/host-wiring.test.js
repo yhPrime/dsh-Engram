@@ -205,7 +205,7 @@ test('knowledge-tree nodeId route passes read-only detail while unsupported view
   assert.equal(response.status, 200); let json = await response.json(); assert.equal(json.view.enabled, true);
   assert.equal(json.view.data.totalNodes, 1); assert.equal(Object.hasOwn(json.view.data, 'detail'), false); assert.equal(Object.hasOwn(json.view.data, 'edges'), true);
   response = await resource(new Request('http://local' + ENGRAM_VIEW_PATH + '?name=knowledge-tree&nodeId=' + encodeURIComponent(memory.id)));
-  assert.equal(response.status, 200); json = await response.json(); assert.equal(json.view.data.detail.id, memory.id); assert.equal(json.view.data.detail.shape, 'octahedron');
+  assert.equal(response.status, 200); json = await response.json(); assert.equal(json.view.data.detail.id, memory.id); assert.equal(json.view.data.detail.shape, 'dodecahedron');
   assert.equal(json.view.data.detail.data.text, 'ROUTE_NODE_DETAIL_MARKER'); assert.deepEqual(json.view.data.detail.relations, []);
   const bad = await resource(new Request('http://local' + ENGRAM_VIEW_PATH + '?name=controls&nodeId=' + encodeURIComponent(memory.id))); assert.equal(bad.status, 400);
   const empty = await resource(new Request('http://local' + ENGRAM_VIEW_PATH + '?name=knowledge-tree&nodeId=')); assert.equal(empty.status, 400);

@@ -49,16 +49,16 @@ function model() {
   return {
     root: { id: 'engram-root', title: 'Engram', shape: 'icosahedron' },
     themes: [
-      { id: tw, theme: 'work', label: 'work', shape: 'dodecahedron', count: 5 },
-      { id: tl, theme: null, label: 'Uncategorized', shape: 'dodecahedron', count: 2 },
+      { id: tw, theme: 'work', label: 'work', shape: 'sphere', count: 5 },
+      { id: tl, theme: null, label: 'Uncategorized', shape: 'sphere', count: 2 },
     ],
     nodes: [
-      { id: 'm1', typeId: 'memory.fact', state: 'active', title: 'Memory One', themeId: tw, shape: 'octahedron' },
-      { id: 'm2', typeId: 'memory.fact', state: 'candidate', title: 'Memory Two', themeId: tl, shape: 'octahedron' },
-      { id: 'e1', typeId: 'experience.lesson', state: 'verified', title: 'Experience One', themeId: tw, shape: 'cube' },
-      { id: 'e2', typeId: 'experience.lesson', state: 'candidate', title: 'Experience Two', themeId: tw, shape: 'cube' },
-      { id: 's1', typeId: 'skill.entry', state: 'draft', title: 'Skill One', themeId: tw, shape: 'icosahedron' },
-      { id: 's2', typeId: 'skill.entry', state: 'active', title: 'Skill Two', themeId: tl, shape: 'icosahedron' },
+      { id: 'm1', typeId: 'memory.fact', state: 'active', title: 'Memory One', themeId: tw, shape: 'dodecahedron' },
+      { id: 'm2', typeId: 'memory.fact', state: 'candidate', title: 'Memory Two', themeId: tl, shape: 'dodecahedron' },
+      { id: 'e1', typeId: 'experience.lesson', state: 'verified', title: 'Experience One', themeId: tw, shape: 'octahedron' },
+      { id: 'e2', typeId: 'experience.lesson', state: 'candidate', title: 'Experience Two', themeId: tw, shape: 'octahedron' },
+      { id: 's1', typeId: 'skill.entry', state: 'draft', title: 'Skill One', themeId: tw, shape: 'cube' },
+      { id: 's2', typeId: 'skill.entry', state: 'active', title: 'Skill Two', themeId: tl, shape: 'cube' },
     ],
     edges: [
       { id: 'a', fromId: 'm1', toId: 'e1', relation: 'supports' },
@@ -75,12 +75,12 @@ function edgeModel() {
     root: { id: 'r', title: 'R', shape: 'sphere' },
     themes: [{ id: 't', theme: 'x', label: 'x', shape: 'sphere', count: 6 }],
     nodes: [
-      { id: 'm1', typeId: 'memory.fact', state: 'a', title: 'M1', themeId: 't', shape: 'octahedron' },
-      { id: 'm2', typeId: 'memory.fact', state: 'a', title: 'M2', themeId: 't', shape: 'octahedron' },
-      { id: 'm3', typeId: 'memory.fact', state: 'a', title: 'M3', themeId: 't', shape: 'octahedron' },
-      { id: 'm4', typeId: 'memory.fact', state: 'a', title: 'M4', themeId: 't', shape: 'octahedron' },
-      { id: 'e1', typeId: 'experience.lesson', state: 'a', title: 'E1', themeId: 't', shape: 'cube' },
-      { id: 's1', typeId: 'skill.entry', state: 'a', title: 'S1', themeId: 't', shape: 'icosahedron' },
+      { id: 'm1', typeId: 'memory.fact', state: 'a', title: 'M1', themeId: 't', shape: 'dodecahedron' },
+      { id: 'm2', typeId: 'memory.fact', state: 'a', title: 'M2', themeId: 't', shape: 'dodecahedron' },
+      { id: 'm3', typeId: 'memory.fact', state: 'a', title: 'M3', themeId: 't', shape: 'dodecahedron' },
+      { id: 'm4', typeId: 'memory.fact', state: 'a', title: 'M4', themeId: 't', shape: 'dodecahedron' },
+      { id: 'e1', typeId: 'experience.lesson', state: 'a', title: 'E1', themeId: 't', shape: 'octahedron' },
+      { id: 's1', typeId: 'skill.entry', state: 'a', title: 'S1', themeId: 't', shape: 'cube' },
     ],
     edges: [
       { id: 'same1', fromId: 'm1', toId: 'm3', relation: 'r' },
@@ -93,12 +93,13 @@ function edgeModel() {
 }
 const edgeOpts = { layout: 'layers', width: 800, height: 600, time: 0, motion: false, breathing: false, labels: false };
 const POLY = {
+  tetrahedron: { vertices: 4, edges: 6, degree: 3 },
   octahedron: { vertices: 6, edges: 12, degree: 4 },
   cube: { vertices: 8, edges: 12, degree: 3 },
   icosahedron: { vertices: 12, edges: 30, degree: 5 },
   dodecahedron: { vertices: 20, edges: 30, degree: 3 },
 };
-const SHAPE_EDGES = { octahedron: 12, cube: 12, icosahedron: 30, dodecahedron: 30 };
+const SHAPE_EDGES = { tetrahedron: 6, octahedron: 12, cube: 12, icosahedron: 30, dodecahedron: 30, sphere: 0, flat: 0 };
 const COLOR_KEYS = ['STAR_MAP_DEFAULTS', 'STAR_MAP_LAYOUTS', 'StarMapRenderError', 'buildStarMapScene', 'drawStarMap', 'themeColor'].sort();
 
 test('exports are exactly the documented six, layout/default tables are frozen and themeColor is a stable distinct HSL hash', () => {
@@ -166,7 +167,7 @@ test('orbit scene: documented keys, root centered, theme ring, three concentric 
   // fallbacks when optional theme/root fields are absent
   const bare = buildStarMapScene({ root: { id: 'r' }, themes: [{ id: 't0' }, { id: 't1', theme: 'named' }], nodes: [], edges: [] });
   assert.equal(bare.root.title, 'Engram'); assert.equal(bare.root.shape, 'icosahedron');
-  assert.equal(bare.themes[0].label, 'Uncategorized'); assert.equal(bare.themes[0].shape, 'dodecahedron'); assert.equal(bare.themes[0].count, 0);
+  assert.equal(bare.themes[0].label, 'Uncategorized'); assert.equal(bare.themes[0].shape, 'sphere'); assert.equal(bare.themes[0].count, 0);
   assert.equal(bare.themes[1].label, 'named');
   // defaults apply when options are omitted entirely
   const d = buildStarMapScene(m);
@@ -225,7 +226,7 @@ test('layers layout: three ordered 3D planes, perspective camera and exact proje
   assert.deepEqual(big.layers.map((l) => l.y), [-207, 0, 207]);
 });
 
-test('shape wireframes are canonical polyhedra: octahedron 6v/12e, cube 8v/12e, icosahedron 12v/30e, dodecahedron 20v/30e with regular degree', () => {
+test('shape wireframes are canonical polyhedra: tetrahedron 4v/6e, octahedron 6v/12e, cube 8v/12e, icosahedron 12v/30e, dodecahedron 20v/30e with regular degree', () => {
   const opts = { layout: 'orbit', layers: false, relations: false, stardust: false, motion: false, breathing: false, labels: false };
   for (const shape of Object.keys(POLY)) {
     const vm = {
@@ -277,7 +278,7 @@ test('sphere and unknown shapes are drawn as a visible circle halo+outline, neve
     assert.equal(bodyFill.name, 'fill'); assert.equal(bodyFill.alpha, 0.2); assert.equal(bodyFill.fill, color);
     assert.equal(bodyStroke.name, 'stroke'); assert.equal(bodyStroke.alpha, 0.9); assert.equal(bodyStroke.stroke, color);
     assert.equal(ctx.ops.filter((op) => op.name === 'arc' && op.args[2] === 12).length, 1, 'exactly one node-sized body circle');
-    assert.equal(buildStarMapScene(vm, opts).nodes[0].shape, shape, 'shape string is preserved from the view model');
+    assert.equal(buildStarMapScene(vm, opts).nodes[0].shape, shape === 'sphere' ? 'sphere' : 'flat', 'known sphere is preserved; unknown shape degrades to the flat sentinel');
   }
 });
 
@@ -308,9 +309,9 @@ test('theme color flows through nodes, edges, halos, theme polyhedra and spines;
   assert.ok(ctx.fillLog.some((f) => f.alpha === 0.10 && f.fill === s.root.color), 'root halo neutral');
   assert.equal(ctx.fillLog.filter((f) => f.alpha === 0.10).length, 1);
 
-  // wireframe stroke totals by theme color = theme dodecahedron (30) + every node of that theme
+  // wireframe stroke totals by theme color = node shapes only (theme containers are sphere + halo, no wireframe)
   const expectedWire = new Map();
-  for (const t of s.themes) expectedWire.set(t.color, expectedWire.get(t.color) ?? 30);
+  for (const t of s.themes) expectedWire.set(t.color, 0);
   for (const n of s.nodes) expectedWire.set(n.color, (expectedWire.get(n.color) ?? 0) + SHAPE_EDGES[n.shape]);
   for (const [color, count] of expectedWire) {
     assert.equal(ctx.strokeLog.filter((st) => st.pts.length === 2 && st.alpha === 1 && st.stroke === color).length, count, 'wireframe strokes for ' + color);
@@ -738,9 +739,9 @@ test('viewModel snapshot: non-cloneable or throwing input is STAR_MAP_INVALID; e
     }
     return out;
   };
-  const rawTheme = { id: T, theme: 'work', label: 'work', shape: 'dodecahedron', count: 2 };
-  const rawNode1 = { id: 'm1', typeId: 'memory.fact', state: 'active', title: 'Memory One', themeId: T, shape: 'octahedron' };
-  const rawNode2 = { id: 'e1', typeId: 'experience.lesson', state: 'verified', title: 'Experience One', themeId: T, shape: 'cube' };
+  const rawTheme = { id: T, theme: 'work', label: 'work', shape: 'sphere', count: 2 };
+  const rawNode1 = { id: 'm1', typeId: 'memory.fact', state: 'active', title: 'Memory One', themeId: T, shape: 'dodecahedron' };
+  const rawNode2 = { id: 'e1', typeId: 'experience.lesson', state: 'verified', title: 'Experience One', themeId: T, shape: 'octahedron' };
   const rawEdge = { id: 'x', fromId: 'm1', toId: 'e1', relation: 'rel' };
   const rawRoot = { id: 'root', title: 'Root', shape: 'icosahedron' };
   const getterModel = (counts) => ({
@@ -857,8 +858,8 @@ test('robustness: empty graph, missing theme/endpoints, duplicate ids/edges, pro
     const ids = ['__proto__', 'constructor', 'toString', 'hasOwnProperty', 'valueOf', ''];
     const vm = {
       root: { id: 'root', title: 'Root', shape: 'icosahedron' },
-      themes: ids.map((id, i) => ({ id, theme: 't' + i, label: 'L-' + i, shape: 'dodecahedron', count: 1 })),
-      nodes: ids.map((id, i) => ({ id: 'n' + i, typeId: 'memory.fact', state: 'active', title: 'N' + i, themeId: id, shape: 'octahedron' })),
+      themes: ids.map((id, i) => ({ id, theme: 't' + i, label: 'L-' + i, shape: 'sphere', count: 1 })),
+      nodes: ids.map((id, i) => ({ id: 'n' + i, typeId: 'memory.fact', state: 'active', title: 'N' + i, themeId: id, shape: 'dodecahedron' })),
       edges: [{ id: 'e0', fromId: 'n0', toId: 'n1', relation: 'r' }],
     };
     const s = buildStarMapScene(vm, { layout, width: 800, height: 600, motion: false, breathing: false });
@@ -874,9 +875,9 @@ test('robustness: empty graph, missing theme/endpoints, duplicate ids/edges, pro
   }
   // large graph: 160 nodes, 8 themes, 300 edges, both layouts
   {
-    const themes = Array.from({ length: 8 }, (_, i) => ({ id: 'theme-' + i, theme: 't' + i, label: 'T' + i, shape: 'dodecahedron', count: 20 }));
+    const themes = Array.from({ length: 8 }, (_, i) => ({ id: 'theme-' + i, theme: 't' + i, label: 'T' + i, shape: 'sphere', count: 20 }));
     const types = ['memory.fact', 'experience.lesson', 'skill.entry'];
-    const shapes = ['octahedron', 'cube', 'icosahedron'];
+    const shapes = ['dodecahedron', 'octahedron', 'cube'];
     const nodes = Array.from({ length: 160 }, (_, i) => ({ id: 'n' + i, typeId: types[i % 3], state: 'active', title: 'Node ' + i, themeId: 'theme-' + (i % 8), shape: shapes[i % 3] }));
     const edges = Array.from({ length: 300 }, (_, i) => ({ id: 'e' + i, fromId: 'n' + (i % 160), toId: 'n' + ((i * 7 + 3) % 160), relation: 'rel' }));
     const vm = { root: { id: 'root', title: 'Root', shape: 'icosahedron' }, themes, nodes, edges };

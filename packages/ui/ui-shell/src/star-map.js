@@ -11,7 +11,12 @@ const TAU = Math.PI * 2;
 const PHI = (1 + Math.sqrt(5)) / 2;
 const TYPE_LAYER = new Map([['memory.fact', 0], ['experience.lesson', 1], ['skill.entry', 2]]);
 const LAYER_LABEL = ['memory', 'experience', 'skill'];
-const SHAPE_RADIUS = new Map([['octahedron', 15], ['cube', 15], ['icosahedron', 18], ['dodecahedron', 22], ['sphere', 12]]);
+// @engram-generated type-visual begin
+const ENGRAM_TYPE_VISUAL_DATA = {"version":1,"geometries":{"icosahedron":{"id":"icosahedron","vertices":12,"edges":30,"faces":20,"radius":18},"dodecahedron":{"id":"dodecahedron","vertices":20,"edges":30,"faces":12,"radius":22},"octahedron":{"id":"octahedron","vertices":6,"edges":12,"faces":8,"radius":15},"cube":{"id":"cube","vertices":8,"edges":12,"faces":6,"radius":15},"tetrahedron":{"id":"tetrahedron","vertices":4,"edges":6,"faces":4,"radius":13},"sphere":{"id":"sphere","vertices":0,"edges":0,"faces":0,"radius":12,"container":true}},"visual":{"root":{"levelId":"root","role":"root","order":0,"geometry":"icosahedron","faces":20,"flatFallback":{"icon":"sun","labelKey":"ui.type.root"},"icon":"sun","labelKey":"ui.type.root"},"fact":{"levelId":"fact","role":"level","order":1,"geometry":"dodecahedron","faces":12,"flatFallback":{"icon":"note","labelKey":"ui.type.memory"},"icon":"note","labelKey":"ui.type.memory"},"lesson":{"levelId":"lesson","role":"level","order":2,"geometry":"octahedron","faces":8,"flatFallback":{"icon":"compass","labelKey":"ui.type.experience"},"icon":"compass","labelKey":"ui.type.experience"},"skill":{"levelId":"skill","role":"level","order":3,"geometry":"cube","faces":6,"flatFallback":{"icon":"wrench","labelKey":"ui.type.skill"},"icon":"wrench","labelKey":"ui.type.skill"},"rule":{"levelId":"rule","role":"level","order":4,"geometry":"tetrahedron","faces":4,"flatFallback":{"icon":"balance-scale","labelKey":"ui.type.rule"},"icon":"balance-scale","labelKey":"ui.type.rule"},"theme":{"levelId":"theme","role":"container","order":5,"geometry":"sphere","faces":0,"flatFallback":{"icon":"orbit","labelKey":"ui.type.theme"},"icon":"orbit","labelKey":"ui.type.theme"}},"levels":{"memory.fact":"fact","experience.lesson":"lesson","skill.entry":"skill","rule.directive":"rule"},"icons":{"note":{"viewBox":"0 0 24 24","strokeWidth":1.5,"paths":["M6 3.5h8.5L18.5 7.5V20.5H6Z","M14.5 3.5V7.5H18.5","M9 11.5h6","M9 15h6","M9 18.5h3.5"]},"compass":{"viewBox":"0 0 24 24","strokeWidth":1.5,"paths":["M12 3.2a8.8 8.8 0 1 0 0 17.6a8.8 8.8 0 1 0 0-17.6Z","M15.6 8.4l-2 5.2-5.2 2 2-5.2Z"]},"wrench":{"viewBox":"0 0 24 24","strokeWidth":1.5,"paths":["M14.5 6.5a3.9 3.9 0 0 0-5.1 4.7l-5 5a1.8 1.8 0 0 0 2.5 2.5l5-5a3.9 3.9 0 0 0 4.7-5.1l-2.3 2.3-1.9-.4-.4-1.9Z"]},"balance-scale":{"viewBox":"0 0 24 24","strokeWidth":1.5,"paths":["M12 4v16","M8 20h8","M5 7h14","M5 7l-2.4 4.6a2.6 2.6 0 0 0 4.8 0Z","M19 7l-2.4 4.6a2.6 2.6 0 0 0 4.8 0Z"]},"dot":{"viewBox":"0 0 24 24","strokeWidth":1.5,"paths":["M12 9.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5Z"]},"sun":{"viewBox":"0 0 24 24","strokeWidth":1.5,"paths":["M12 7.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9Z","M12 2.5v2.2","M12 19.3v2.2","M2.5 12h2.2","M19.3 12h2.2","M5.3 5.3l1.6 1.6","M17.1 17.1l1.6 1.6","M18.7 5.3l-1.6 1.6","M6.9 17.1l-1.6 1.6"]},"orbit":{"viewBox":"0 0 24 24","strokeWidth":1.5,"paths":["M12 4.5a7.5 7.5 0 1 0 0 15a7.5 7.5 0 1 0 0-15Z","M3.8 12c0-1.6 3.7-2.9 8.2-2.9s8.2 1.3 8.2 2.9-3.7 2.9-8.2 2.9-8.2-1.3-8.2-2.9Z","M12 10.8a1.2 1.2 0 1 0 0 2.4a1.2 1.2 0 1 0 0-2.4Z"]}}};
+// @engram-generated type-visual end
+const TYPE_VISUAL = ENGRAM_TYPE_VISUAL_DATA;
+const GEOMETRY_DEFS = TYPE_VISUAL.geometries;
+const SHAPE_RADIUS = new Map([...Object.values(GEOMETRY_DEFS).map((geometry) => [geometry.id, geometry.radius]), ['flat', GEOMETRY_DEFS.sphere.radius]]);
 
 function isPlainObject(value) { if (!value || typeof value !== 'object' || Array.isArray(value)) return false; const p = Object.getPrototypeOf(value); return p === Object.prototype || p === null; }
 function finite(value) { return typeof value === 'number' && Number.isFinite(value); }
@@ -35,6 +40,7 @@ function opts(input) {
 }
 
 function makeGeometry() {
+  const tetra = [[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]];
   const octa = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
   const cube = []; for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) cube.push([x, y, z]);
   const ico = []; for (const s1 of [-1, 1]) for (const s2 of [-1, 1]) { ico.push([0, s1, s2 * PHI], [s1, s2 * PHI, 0], [s2 * PHI, 0, s1]); }
@@ -42,15 +48,23 @@ function makeGeometry() {
   for (const s1 of [-1, 1]) for (const s2 of [-1, 1]) { dodec.push([0, s1 / PHI, s2 * PHI], [s1 / PHI, s2 * PHI, 0], [s2 * PHI, 0, s1 / PHI]); }
   const edgeFor = (verts, test) => { const edges = []; for (let i = 0; i < verts.length; i += 1) for (let j = i + 1; j < verts.length; j += 1) if (test(verts[i], verts[j])) edges.push([i, j]); return { vertices: verts, edges }; };
   const dist2 = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
-  return new Map([
+  const builders = new Map([
     ['octahedron', edgeFor(octa, (a, b) => Math.abs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) < 0.01)],
     ['cube', edgeFor(cube, (a, b) => Math.abs(dist2(a, b) - 4) < 0.01)],
     ['icosahedron', edgeFor(ico, (a, b) => Math.abs(dist2(a, b) - 4) < 0.01)],
     ['dodecahedron', edgeFor(dodec, (a, b) => dist2(a, b) < 1.6)],
+    ['tetrahedron', edgeFor(tetra, () => true)],
     ['sphere', edgeFor(octa, () => false)],
   ]);
+  const out = new Map();
+  for (const id of Object.keys(GEOMETRY_DEFS)) if (builders.has(id)) out.set(id, builders.get(id));
+  return out;
 }
 const GEOMETRY = makeGeometry();
+function knownShape(shape) { return typeof shape === 'string' && Object.prototype.hasOwnProperty.call(GEOMETRY_DEFS, shape) ? shape : null; }
+function nodeShape(shape) { return knownShape(shape) ?? 'flat'; }
+function themeShape() { return TYPE_VISUAL.visual.theme.geometry; }
+function rootShape(shape) { return knownShape(shape) ?? TYPE_VISUAL.visual.root.geometry; }
 
 function layerOfType(typeId) { return TYPE_LAYER.get(typeId) ?? 0; }
 function rotateAbout(x, y, z, yaw, pitch) {
@@ -102,7 +116,7 @@ export function buildStarMapScene(viewModelInput, input) {
     const themeCount = viewModel.themes.length || 1; const themeStep = (width * 0.62) / Math.max(1, themeCount); const themeSpan = themeStep * (themeCount - 1);
     viewModel.themes.forEach((theme, i) => {
       const x = centerX - themeSpan / 2 + i * themeStep; const pos = project([x, topY - height * 0.08, 0], cam);
-      themes.push({ id: theme.id, label: theme.label ?? theme.theme ?? 'Uncategorized', shape: theme.shape ?? 'dodecahedron', count: theme.count ?? 0, color: themeColorMap.get(theme.id), x, y: topY - height * 0.08, z: 0, screenX: pos.x, screenY: pos.y, scale: pos.scale });
+      themes.push({ id: theme.id, label: theme.label ?? theme.theme ?? 'Uncategorized', shape: themeShape(), count: theme.count ?? 0, color: themeColorMap.get(theme.id), x, y: topY - height * 0.08, z: 0, screenX: pos.x, screenY: pos.y, scale: pos.scale });
       themePositions.set(theme.id, { x, z: 0 });
     });
     const byThemeLayer = new Map();
@@ -111,18 +125,18 @@ export function buildStarMapScene(viewModelInput, input) {
       const layer = layerOfType(node.typeId); const tp = themePositions.get(node.themeId) ?? { x: centerX, z: 0 }; const peers = byThemeLayer.get(node.themeId + '|' + layer) ?? [node]; const at = peers.indexOf(node);
       const x = tp.x + (at - (peers.length - 1) / 2) * Math.min(26, width * 0.022); const z = ((at % 4) - 1.5) * min * 0.035; const y3 = layerY[layer];
       const p = project([x, y3, z], cam);
-      nodes.push({ id: node.id, typeId: node.typeId, state: node.state, title: node.title, shape: node.shape ?? 'sphere', themeId: node.themeId, color: themeColorMap.get(node.themeId) ?? 'hsl(210, 20%, 80%)', layer, x, y: y3, z, screenX: p.x, screenY: p.y, scale: p.scale, radius: SHAPE_RADIUS.get(node.shape ?? 'sphere') ?? 12, rotation: (o.motion ? motionTime * 0.42 : 0) + at * 0.57 });
+      nodes.push({ id: node.id, typeId: node.typeId, state: node.state, title: node.title, shape: nodeShape(node.shape), themeId: node.themeId, color: themeColorMap.get(node.themeId) ?? 'hsl(210, 20%, 80%)', layer, x, y: y3, z, screenX: p.x, screenY: p.y, scale: p.scale, radius: SHAPE_RADIUS.get(nodeShape(node.shape)) ?? SHAPE_RADIUS.get('flat'), rotation: (o.motion ? motionTime * 0.42 : 0) + at * 0.57 });
     });
     viewModel.themes.forEach((theme) => { const pos = project([themePositions.get(theme.id).x, lowY + height * 0.015, 0], cam); const top = themes.find((t) => t.id === theme.id); scene.spines.push({ spine: true, themeId: theme.id, screenX: top.screenX, topY: top.screenY, bottomX: pos.x, bottomY: pos.y, color: themeColorMap.get(theme.id) }); });
     const rootPos = project([centerX, topY - height * 0.18, 0], cam);
-    scene.root = { id: viewModel.root.id, title: viewModel.root.title ?? 'Engram', shape: viewModel.root.shape ?? 'icosahedron', color: 'hsl(215, 55%, 88%)', x: centerX, y: topY - height * 0.18, z: 0, screenX: rootPos.x, screenY: rootPos.y, scale: rootPos.scale, radius: 21 };
+    scene.root = { id: viewModel.root.id, title: viewModel.root.title ?? 'Engram', shape: rootShape(viewModel.root.shape), color: 'hsl(215, 55%, 88%)', x: centerX, y: topY - height * 0.18, z: 0, screenX: rootPos.x, screenY: rootPos.y, scale: rootPos.scale, radius: 21 };
     for (const edge of viewModel.edges) { const a = nodes.find((n) => n.id === edge.fromId), b = nodes.find((n) => n.id === edge.toId); if (a && b) scene.edges.push({ id: edge.id, relation: edge.relation, fromId: edge.fromId, toId: edge.toId, fromX: a.screenX, fromY: a.screenY, toX: b.screenX, toY: b.screenY, color: a.color, fromLayer: a.layer, toLayer: b.layer }); }
   } else if (o.layout === 'orbit') {
     const themeCount = viewModel.themes.length; const ring = viewModel.themes.length ? min * 0.30 : 0;
     viewModel.themes.forEach((theme, i) => {
       const angle = -Math.PI / 2 + (themeCount ? (TAU * i) / themeCount : 0) + (o.motion ? motionTime * 0.045 : 0);
       const x = centerX + Math.cos(angle) * ring * 1.25, y = centerY + Math.sin(angle) * ring * 0.70;
-      themes.push({ id: theme.id, label: theme.label ?? theme.theme ?? 'Uncategorized', shape: theme.shape ?? 'dodecahedron', count: theme.count ?? 0, color: themeColorMap.get(theme.id), x, y, z: 0, screenX: x, screenY: y, scale: 1 });
+      themes.push({ id: theme.id, label: theme.label ?? theme.theme ?? 'Uncategorized', shape: themeShape(), count: theme.count ?? 0, color: themeColorMap.get(theme.id), x, y, z: 0, screenX: x, screenY: y, scale: 1 });
       themePositions.set(theme.id, { x, y });
     });
     const layerRadii = [min * 0.065, min * 0.105, min * 0.15];
@@ -138,10 +152,10 @@ export function buildStarMapScene(viewModelInput, input) {
       const layer = layerOfType(node.typeId); const key = node.themeId + '|' + layer; const at = seen.get(key) ?? 0; seen.set(key, at + 1); const count = counts.get(key) ?? 1; const t = themePositions.get(node.themeId) ?? { x: centerX, y: centerY };
       const angle = -Math.PI / 2 + (TAU * at) / Math.max(1, count) + layer * 0.7 + (o.motion ? motionTime * 0.12 : 0); const r = layerRadii[layer];
       const x = t.x + Math.cos(angle) * r * 1.45, y = t.y + Math.sin(angle) * r * 0.72;
-      nodes.push({ id: node.id, typeId: node.typeId, state: node.state, title: node.title, shape: node.shape ?? 'sphere', themeId: node.themeId, color: themeColorMap.get(node.themeId) ?? 'hsl(210, 20%, 80%)', layer, x, y, z: Math.sin(angle) * 20, screenX: x, screenY: y, scale: 1, radius: SHAPE_RADIUS.get(node.shape ?? 'sphere') ?? 12, rotation: (o.motion ? motionTime * 0.42 : 0) + at * 0.57 });
+      nodes.push({ id: node.id, typeId: node.typeId, state: node.state, title: node.title, shape: nodeShape(node.shape), themeId: node.themeId, color: themeColorMap.get(node.themeId) ?? 'hsl(210, 20%, 80%)', layer, x, y, z: Math.sin(angle) * 20, screenX: x, screenY: y, scale: 1, radius: SHAPE_RADIUS.get(nodeShape(node.shape)) ?? SHAPE_RADIUS.get('flat'), rotation: (o.motion ? motionTime * 0.42 : 0) + at * 0.57 });
     }
     for (const edge of viewModel.edges) { const a = nodes.find((n) => n.id === edge.fromId), b = nodes.find((n) => n.id === edge.toId); if (a && b) scene.edges.push({ id: edge.id, relation: edge.relation, fromId: edge.fromId, toId: edge.toId, fromX: a.screenX, fromY: a.screenY, toX: b.screenX, toY: b.screenY, color: a.color, fromLayer: a.layer, toLayer: b.layer }); }
-    scene.root = { id: viewModel.root.id, title: viewModel.root.title ?? 'Engram', shape: viewModel.root.shape ?? 'icosahedron', color: 'hsl(215, 55%, 88%)', x: centerX, y: centerY, z: 0, screenX: centerX, screenY: centerY, scale: 1, radius: 21 };
+    scene.root = { id: viewModel.root.id, title: viewModel.root.title ?? 'Engram', shape: rootShape(viewModel.root.shape), color: 'hsl(215, 55%, 88%)', x: centerX, y: centerY, z: 0, screenX: centerX, screenY: centerY, scale: 1, radius: 21 };
   }
   return scene;
 }
@@ -157,7 +171,7 @@ function poly(ctx, points, fillStyle, alpha) {
 }
 function drawPolyhedron(ctx, shape, x, y, radius, color, rotation) {
   const geo = GEOMETRY.get(shape);
-  if (!geo || shape === 'sphere') { setStyle(ctx, 'strokeStyle', color); setStyle(ctx, 'lineWidth', 1.3); setStyle(ctx, 'globalAlpha', 0.2); setStyle(ctx, 'fillStyle', color); ctx.beginPath(); ctx.arc(x, y, radius, 0, TAU); ctx.fill(); setStyle(ctx, 'globalAlpha', 0.9); ctx.stroke(); setStyle(ctx, 'globalAlpha', 1); return; }
+  if (!geo || shape === 'sphere' || shape === 'flat') { setStyle(ctx, 'strokeStyle', color); setStyle(ctx, 'lineWidth', 1.3); setStyle(ctx, 'globalAlpha', 0.2); setStyle(ctx, 'fillStyle', color); ctx.beginPath(); ctx.arc(x, y, radius, 0, TAU); ctx.fill(); setStyle(ctx, 'globalAlpha', 0.9); ctx.stroke(); setStyle(ctx, 'globalAlpha', 1); return; }
   const pts = geo.vertices.map(([vx, vy, vz]) => { const r = rotateAbout(vx, vy, vz, rotation, 0.42); const s = 1 / (1 + r[2] * 0.22); return { x: x + r[0] * radius * s, y: y - r[1] * radius * s }; });
   setStyle(ctx, 'strokeStyle', color); setStyle(ctx, 'lineWidth', shape === 'dodecahedron' ? 1.3 : 1.15);
   for (const [i, j] of geo.edges) { ctx.beginPath(); ctx.moveTo(pts[i].x, pts[i].y); ctx.lineTo(pts[j].x, pts[j].y); ctx.stroke(); }
