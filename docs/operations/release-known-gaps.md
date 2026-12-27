@@ -108,12 +108,16 @@
 | S6 验证发现：kernel 静态 lock 清单滞后 | **关闭（已修，141/141）** | lead 追加授权仅修 `packages/engram-kernel/test/package-boundary.test.js:317` 的 root lockfile 静态期望：`:324/:327/:335` 的期望节点/目录/本地包集合补入 `engram-rule-pack`／`packages/packs/rule`，`:360` 链接映射补入对应项，对齐 S1/S2a 已更新的实际 lockfile；未改 kernel 源码、lockfile 或其他断言。重跑 kernel 全套 **141/141 pass、0 fail、exit 0**（`_tmp/m7/impl/s6/logs/final3-kernel.log`）；S6 相关 12 组共 **783/783**。 |
 | 迁移接收 P2-1 本机无真实库回读证据 | **保留（待老机对账）** | 迁移后本机无真实库回读证据；S4t 预期数字（规则 draft29/active0、偏好14 不变）待老机工作台批核时对账确认。 |
 
-## 9. 召回链新增 DEF（2026-12-27，修复计划批准，实施中）
+## 9. 召回链新增 DEF（2026-12-27，修复已实现并经独立复核；真实库效果待授权回读）
 
-状态：以下两项 DEF 已批准修复计划、正在实施，**尚未关闭**；完成前不记为已修复，关闭以独立复核与真实回读证据为准（k10/k11 为召回诊断编号）。
+状态：以下两项 DEF 的修复已实现，K10/K11 的 VC 全部经独立复核第二轮通过（P0=0、P1=0；全量测试 1819/1819；见 `_tmp/k11-review/review-report.md` §7）。按代码/测试/回放层可关闭；真实库效果仍以用户授权后的回读对账为准，不宣称真实库已修复。真实库历史 24 条 active ledger 未在本批自愈（见新增 DEF-19）；断链 D（2007 legacy candidate 不入自动队列，仍在增长）转 K12（见新增 DEF-20）。
 
 | ID | 来源 | 当前边界／未来修复方向 |
 |---|---|---|
-| DEF-17（k10） | 召回诊断（2026-12-27），断链 A | **自动转正调度缺失。** 候选入表后没有任何自动 organize 调度，真实库 `memory.fact` 判定记录 0 条，候选只进不出（断链 A）。修复计划已批准、实施中：补齐候选入表后的自动 organize 转正调度，并保持幂等、可观察、可按功能开关关闭；真实库效果以授权后的回读对账为准，完成前不记为已修复。 |
-| DEF-18（k11） | 召回诊断（2026-12-27） | **L0 采集范围不全。** `agent/pre-step` 只采最后一条用户消息（`host-hooks.js:94–131`），会话完成源只保留 `user/message` 与 `assistant/message` 两类并截断为最近 24 条（`host-hooks.js:591–655`），工具调用/结果/命令/任务状态没有采集入口。修复计划已批准、实施中：按长期开发纪律以独立功能开关（采集类默认关）接入采集，扩大 L0 采集范围并保留纠错/日志与完整报错；本批已实现按类别采集开关（工具调用/命令/工具结果/任务状态默认关、助手可见输出默认开）与工具结果 8KB 截断、24 条会话窗口保留并按类扩展；30 天稳态 200MB 验收只能由 8KB 截断+assistant 默认开+工具类默认关推算支撑，滚动清理与水位观测留待后续立项，不得写成完整通过；完成前不记为已修复。 |
+| DEF-17（k10） | 召回诊断（2026-12-27），断链 A | **已关闭（代码/测试/回放层，2026-12-27；待 lead 登记）**。修复：新增 graph-organize.organize-due 自动转正调度（graph-organize.js:592-623；plugin.js:49-71,73-127）：每 15s、每轮≤20 条、失败不写 ledger 下轮重试（:570-588）、独立开关 graph-organize.organize-due（:34-40，默认 true）、幂等（:889-896）。证据：独立复核第二轮 P0=0/P1=0，VC-K10-1..7 全通过，全量 1819/1819；隔离副本臂 B 29→0（24 draft+5 dormant+0 active+0 error，_tmp/k10/replay/ledger-report.md）。保留边界：真实库效果以授权后的回读对账为准；真实库历史 ledger 仍 24 条 active（DEF-19）；断链 D 转 K12（DEF-20）。 |
+| DEF-18（k11） | 召回诊断（2026-12-27） | **已关闭（代码/测试/回放层，2026-12-27；待 lead 登记）**。修复：5 个按类别 capture.* 开关（event-journal.js:31-44；plugin.js:15-19；工具调用/命令/工具结果/任务状态默认 false、assistant 默认 true）；host-hooks 按类别采集/8KB 截断/24 条窗口/自身注入过滤，并修复 task-state 对真实 DSH payload 的字段投影（P1-1，第二轮复核闭合）。证据：独立复核第二轮 P0=0/P1=0，VC-K11-1..7 全通过，全量 1819/1819。保留边界：30 天稳态 200MB 仍只是“8KB 截断+assistant 默认开+工具类默认关”的推算，滚动清理与水位观测未立项；真实库采集效果以授权后回读为准。 |
+| DEF-19（真实库历史 ledger） | 召回诊断（2026-12-27），K12 复核 | **OPEN（待授权窗口，K12b）**。真实库 engram_graph_organize_items 仍有 24 条 status=decision=active 的 rule.directive（对应节点已 retired；另有 24 个 m7-rule-demote draft 节点）。K10 调度不会自愈（已存在 ledger 的候选直接返回，`:889-896`）。建议单列授权窗口处理，K12 代码不改真实库历史台账。 |
+| DEF-20（断链 D） | 召回诊断（2026-12-27），K12 修复（代码/测试/回放层） | **已实现 K12（代码/测试/回放层；真实库效果待授权回读）**。gam_nodes 中 2007 条 state=candidate 的 memory.fact/experience.lesson（持续增长；来源 sleep-runtime 直写，sleep-runtime.js:280,283,301）不入 engram_auto_candidates，K10 修复后仍不被判定。K12 以路径 A 回填+增量导入兜底（graph-organize.legacy-adopt 默认 false、legacy-retire-source 默认 false；auto-production.enqueueLegacyCandidate）；真实库尚未启用/回填，效果以授权后回读对账为准。 |
+| DEF-21（organizer 去重/冲突不看 retired） | 召回诊断（2026-12-27），K12 登记 | **OPEN（后续切片）**。liveRows 仅取 ledger 中非终态（graph-organize.js:1166-1189；TERMINAL_STATES :76；语义判重 :953-992 同样只看 ledger），retired 节点对判重不可见；异常 5 中 29/29 是 rule vs retired memory.fact 的跨类型标题相等，同类型 24/29 已由历史 ledger 覆盖，不能据此定罪；K12 仅做导入侧预筛（含 retired 的正文/标题），未改判定逻辑；未来单独切片明确“终态是否参与判重”的产品语义。 |
+| DEF-22（写路径根因，可选） | 召回诊断（2026-12-27），K12 登记 | **OPEN（后续立项）**。engram_sleep→sleepRuntime.run 直接 memoryPack/experiencePack.capture 写 gam_nodes candidate，绕过 auto-production 队列；K12 以周期增量导入兜底（分钟级滞后），统一写路径留后续立项。 |
 

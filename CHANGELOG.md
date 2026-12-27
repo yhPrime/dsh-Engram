@@ -76,3 +76,7 @@
 - **k10 自动转正调度缺失**（修复计划批准，实施中）：候选入表后无任何自动 organize 调度，真实库 `memory.fact` 判定记录 0 条（断链 A）；修复计划已批准并进入实施，完成与签收证据另记，完成前不记为已修复。登记见 [release-known-gaps.md](docs/operations/release-known-gaps.md) §9（DEF-17）。
 - **k11 L0 采集范围不全**（修复计划批准，实施中）：`agent/pre-step` 只采最后一条用户消息，会话完成源只留 `user`/`assistant` 两类（截断 24 条），工具调用/结果/命令/任务状态无采集入口；修复计划已批准并进入实施，完成与签收证据另记，完成前不记为已修复。登记见 [release-known-gaps.md](docs/operations/release-known-gaps.md) §9（DEF-18）。
 
+### 断链 D 修复（k12，2026-12-27）
+
+- **k12 legacy 候选导入**：新增 auto-production enqueueLegacyCandidate 幂等导入器与 graph-organize legacy-adopt 后台任务（60s、每轮 200 条），把 gam_nodes 中 2007 条历史候选回填进自动判定队列；两新开关 graph-organize.legacy-adopt / graph-organize.legacy-retire-source（默认关）；legacy 文本 canonicalKey 去重、provenance 从 engram_sleep_items 恢复（2007/2007 可回溯）；判定核心零改动，规则候选仍 draft-only；retire 阶段每轮上限 500。独立复核 P0=0/P1=0，根测试 1831/1831，副本回放 2007 全量消化（2005 dormant+2 duplicate）。
+
