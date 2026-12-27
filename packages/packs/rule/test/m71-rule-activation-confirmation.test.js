@@ -13,7 +13,7 @@ import { bootRule } from './helpers.js';
 import { S1_REVIEW_ORACLE_FIXTURES } from './s1-review-oracle-fixtures.js';
 import { S1_REVIEW_FIX3_FIXTURES } from './s1-review-fix3-fixtures.js';
 
-const DATA = { title: '回答格式', text: '用户明确要求：所有回答先给结论。' };
+const DATA = { title: '回答格式', text: '用户明确要求：所有回答先给结论。', recall: { positions: ['session-assembly'], text: '所有回答的格式与结论顺序' } };
 const ruleError = (code) => (error) => error instanceof RulePackError && error.code === code;
 const digestOf = (node) => ruleConfirmationDigest({ typeId: node.typeId, schemaVersion: node.schemaVersion, data: node.data });
 const candidate = (overrides = {}) => ({ kind: 'rule', operation: 'remember', data: DATA, ...overrides });
@@ -78,7 +78,7 @@ test('M7.1-03 stale expectedRevision or stale digest after a real draft revise i
 
 test('M7.1-04 valid confirmation writes exactly one versioned approve evidence row and transitions with data unchanged', async (t) => {
   const b = await bootRule(t);
-  const data = { text: '每次磁盘清理完成后，必须复扫并与清理前账本对账。', title: '清理对账', scope: 'disk-cleanup', environment: 'production', conditional: false, validFrom: '2026-01-01T00:00:00Z', validUntil: '2027-01-01T00:00:00Z' };
+  const data = { text: '每次磁盘清理完成后，必须复扫并与清理前账本对账。', title: '清理对账', scope: 'disk-cleanup', environment: 'production', conditional: false, validFrom: '2026-01-01T00:00:00Z', validUntil: '2027-01-01T00:00:00Z', recall: { positions: ['task-before'], text: '每次磁盘清理完成后的复扫与对账' } };
   const draft = b.pack.capture(data);
   const digest = digestOf(draft);
   const active = b.pack.activate({ nodeId: draft.id, expectedRevision: 1, reviewer: 'alice', note: 'I read this exact text', confirmationDigest: digest, actor: 'ui:inbox', reason: 'ui:rule.activate' });
@@ -228,14 +228,14 @@ test('M7.1-10 a transition failure after recordReview rolls the confirmation bac
 
 test('M7.1-11 four-state table/schema stay exact; two drafts can be confirmed, retire keeps old semantics, superseded/retired are terminal', async (t) => {
   const b = await bootRule(t);
-  assert.equal(RULE_SCHEMA_VERSION, 1);
+  assert.equal(RULE_SCHEMA_VERSION, 2);
   assert.deepEqual([...RULE_TYPE_DEFINITION.states], ['draft', 'active', 'superseded', 'retired']);
   assert.deepEqual(RULE_TYPE_DEFINITION.transitions, { draft: ['active', 'retired'], active: ['superseded', 'retired'] });
   assert.equal(RULE_TYPE_DEFINITION.transitions.superseded, undefined);
   assert.equal(RULE_TYPE_DEFINITION.transitions.retired, undefined);
-  assert.deepEqual(Object.keys(RULE_TYPE_DEFINITION.schema.properties).sort(), ['conditional', 'environment', 'scope', 'text', 'title', 'validFrom', 'validUntil'].sort());
+  assert.deepEqual(Object.keys(RULE_TYPE_DEFINITION.schema.properties).sort(), ['conditional', 'environment', 'proposedRecall', 'recall', 'scope', 'text', 'title', 'validFrom', 'validUntil'].sort());
   const a = b.pack.capture(DATA);
-  const c = b.pack.capture({ title: '另一条', text: '用户明确要求：另一条规则先给风险。' });
+  const c = b.pack.capture({ title: '另一条', text: '用户明确要求：另一条规则先给风险。', recall: { positions: ['topic-hit'], text: '另一条规则的召回条件' } });
   const aInput = { nodeId: a.id, expectedRevision: 1, reviewer: 'alice', confirmationDigest: digestOf(a) };
   const cInput = { nodeId: c.id, expectedRevision: 1, reviewer: 'carol', confirmationDigest: digestOf(c) };
   const activeA = b.pack.activate(aInput);

@@ -91,7 +91,7 @@ const MECHANISM_ROLES = Object.freeze([
 
 const MEMORY_GATE_KINDS = new Set(['memory', 'memory.fact', 'memory.fact@1']);
 const EXPERIENCE_GATE_KINDS = new Set(['experience', 'experience.lesson', 'experience.lesson@1']);
-const RULE_GATE_KINDS = new Set(['rule', 'rule.directive', 'rule.directive@1']);
+const RULE_GATE_KINDS = new Set(['rule', 'rule.directive', 'rule.directive@1', 'rule.directive@2']);
 const NO_THRESHOLD_PROVIDER = Object.freeze({
   decision: 'dormant', rules: Object.freeze(['no-threshold-provider']), reason: 'no gate provider for candidate kind',
 });

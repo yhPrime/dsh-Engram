@@ -20,7 +20,7 @@ const LEDGER = 'engram_graph_organize_items';
 const AUDIT = 'engram_graph_organize_audit';
 const BASE_TIME = Date.parse('2026-12-24T12:00:00.000Z');
 const nodeIdOf = (candidateId) => 'auto:' + candidateId;
-const STRONG = { title: '回答格式', text: '用户明确要求：所有回答先给结论。', scope: 'project', environment: 'production' };
+const STRONG = { title: '回答格式', text: '用户明确要求：所有回答先给结论。', scope: 'project', environment: 'production', recall: { positions: ['task-before'], text: '回答前检查格式规则' } };
 const digestOf = (node) => ruleConfirmationDigest({ typeId: node.typeId, schemaVersion: node.schemaVersion, data: node.data });
 
 function seedCandidate(store, seqState, overrides = {}) {

@@ -14,7 +14,7 @@ Engram 的规则管家。它管理**用户明确要求长期遵守的约束**，
 
 ## 类型与生命周期
 
-`rule.directive@1` 是规则包自己的类型，归属 `rule-pack`。它的数据是封闭对象：
+`rule.directive@2` 是规则包当前新写入的类型，归属 `rule-pack`；`rule.directive@1` 原样保留为只读兼容旧版（`RULE_LEGACY_TYPE_DEFINITION`，不再新写、也不得原地升级）。@2 沿用下表全部 @1 字段，并新增 `recall` 与 `proposedRecall`；它的数据是封闭对象：
 
 | 字段 | 必填 | 含义 |
 |---|---|---|
@@ -25,6 +25,20 @@ Engram 的规则管家。它管理**用户明确要求长期遵守的约束**，
 | `validFrom`／`validUntil` | 否 | 严格 ISO-8601 生效窗口，带 `Z` 或数值时区；两者都有时必须前者早于后者 |
 
 普通记忆才有的 `theme`、`tags`、`kind`、`confidence` 不属于规则数据；类型名本身已说明它是规则，不再在内容里写 `data.kind`。
+
+### rule.directive@2 语义召回字段（M7.2a1）
+
+| 字段 | 必填 | 含义 |
+|---|---|---|
+| `recall` | 否（草稿可缺；激活前必须有） | 用户确认的语义触发条件，`{positions,text}`，`additionalProperties:false`；`this-session` 时由系统附 `sessionId` |
+| `recall.positions` | 是（recall 内） | `session-assembly` 会话组装／`task-before` 任务前、做某事之前／`topic-hit` 任务途中、主题命中／`this-session` 仅本次会话；1–4 个不重复值 |
+| `recall.text` | 是（recall 内） | 用户自由语义条件，1–800 码点（Unicode 码点，`\S` 非空白） |
+| `recall.sessionId` | 仅 `this-session` 时系统写 | 来自 `capture(input, {sessionId})` 受信第二参；非空白、≤256 码点、无控制字符；调用方自带一律拒，非 `this-session` 不得带 |
+| `proposedRecall` | 否 | 仅草稿建议 `{positions,text}`，无 `sessionId`；永远不算有效 recall，不参与派生、不满足激活前置 |
+
+@2 **没有** `tier`、`weight`、`stability` 这类独立档位字段。等级只读派生：`deriveRuleRecallTier(recall.positions)` 由 `engram-contracts` 提供；优先级 `this-session`→`session`（单会话），否则 `session-assembly`→`constitution`（宪法级）＞`task-before`→`large`（大规则）＞`topic-hit`→`small`（小规则）。派生值不写进节点 data，不建列、不缓存；写入与读模型共用同一枚举。
+
+语义层还拒重复 positions、空白/超长 recall.text、未知 recall 键，以及 `this-session` 与 `sessionId` 的双向绑定错误：缺 recall 的激活报 `RULE_RECALL_REQUIRED`，坏 recall 报 `RULE_RECALL_INVALID`（都在写 review 之前）。旧 `rule.directive@1` 仍可 `get`/`list`/`retire`，但其草稿不能激活（无 recall）；批准旧规则必须先由用户同意创建 @2 草稿。认领器不替用户填 positions，也不产 `proposedRecall`。
 
 ```text
 draft ──activate（必须带 reviewer + expectedRevision + confirmationDigest）──▶ active ──显式治理动作──▶ superseded
@@ -85,7 +99,7 @@ draft ──activate（必须带 reviewer + expectedRevision + confirmationDiges
 
 | 方法 | 作用 |
 |---|---|
-| `capture(input)` | 创建规则 `draft`，受 `rule.capture` 与类型校验保护 |
+| `capture(input, context?)` | 只创建 `rule.directive@2` `draft`，受 `rule.capture` 与类型校验保护；可无 recall，`this-session` 时从受信 `context.sessionId` 写入 |
 | `get(nodeId)` | 读取规则节点；非规则类型或版本不匹配会明确报错 |
 | `list({ state?, scope?, environment?, limit? }?)` | 列出规则，可组合筛选 |
 | `activate({ nodeId, expectedRevision, reviewer, confirmationDigest, note?, actor?, reason? })` | 仅 `draft → active`；必须有非空审核人与当前草稿摘要；同事务记录用户确认 envelope，同入参重试幂等 |
@@ -93,9 +107,9 @@ draft ──activate（必须带 reviewer + expectedRevision + confirmationDiges
 | `assessGate(candidate)` | 只读返回 `{decision, reasons, policyVersion}`；判定不写任何表 |
 | `claim(input)` | 纯认领入口，委托 `claimRuleCandidates`／`RuleClaimExtractor.extract` |
 
-错误包括 `RULE_INVALID`、`RULE_REVIEW_REQUIRED`、`RULE_STATE_INVALID`、`RULE_WRONG_TYPE`、`RULE_NODE_NOT_FOUND`、`RULE_FEATURE_DISABLED`、`RULE_SCHEMA_CONFLICT`、`RULE_CONFIRMATION_REQUIRED`、`RULE_CONFIRMATION_INVALID`、`RULE_CONFIRMATION_STALE`、`RULE_CONFIRMATION_CONFLICT`；底层写入闸门、schema、治理异常原样传递。未知字段、陈旧版本和被拒绝的状态迁移都 fail-closed。
+错误包括 `RULE_INVALID`、`RULE_REVIEW_REQUIRED`、`RULE_STATE_INVALID`、`RULE_WRONG_TYPE`、`RULE_NODE_NOT_FOUND`、`RULE_FEATURE_DISABLED`、`RULE_SCHEMA_CONFLICT`、`RULE_CONFIRMATION_REQUIRED`、`RULE_CONFIRMATION_INVALID`、`RULE_CONFIRMATION_STALE`、`RULE_CONFIRMATION_CONFLICT`、`RULE_RECALL_REQUIRED`、`RULE_RECALL_INVALID`；底层写入闸门、schema、治理异常原样传递。未知字段、陈旧版本和被拒绝的状态迁移都 fail-closed。
 
-`engram-contracts` 的 `ruleConfirmationDigest`、`ruleActivationFingerprint` 与 `readRuleActivationConfirmation` 是摘要／指纹／envelope 解析的纯函数真源。
+`engram-contracts` 的 `ruleConfirmationDigest`、`ruleActivationFingerprint` 与 `readRuleActivationConfirmation` 是摘要／指纹／envelope 解析的纯函数真源；`RULE_RECALL_POSITIONS`、`RULE_RECALL_TIERS`、`RULE_RECALL_TIER_LABELS`、`deriveRuleRecallTier` 是位置枚举与等级派生的纯函数真源。规则包另导出 `validateRuleRecall`／`validateProposedRecall`、上限常量 `RULE_RECALL_TEXT_MAX`／`RULE_RECALL_SESSION_ID_MAX` 与 `RULE_LEGACY_SCHEMA_VERSION`／`RULE_SUPPORTED_SCHEMA_VERSIONS`／`RULE_LEGACY_TYPE_DEFINITION`。
 
 ## 在 Engram 中如何使用
 
@@ -111,7 +125,7 @@ draft ──activate（必须带 reviewer + expectedRevision + confirmationDiges
 
 ## 技术契约
 
-- 类型：`rule.directive@1`，`owner: 'rule-pack'`，初始状态 `draft`，状态 `draft/active/superseded/retired`，允许 `draft→active|retired`、`active→superseded|retired`。
+- 类型：当前写入 `rule.directive@2`（`rule.directive@1` 原样作为 legacy 只读兼容，`RULE_LEGACY_TYPE_DEFINITION`），两者 `owner: 'rule-pack'`，初始状态 `draft`，状态 `draft/active/superseded/retired`，允许 `draft→active|retired`、`active→superseded|retired`。schema-registry 并存 @1+@2，最新 @2；plugin 每次加载幂等注册两版。
 - 开关：`rule.pack`、`rule.capture`、`rule.review`、`rule.lifecycle`，所有写入先检查开关。
 - 认领与分类：`classifyRuleClaim(data)`、`RuleClaimExtractor.extract(input)`、`claimRuleCandidates(input)`、`rulePack.claim(input)`；结果为冻结值，错误输入返回无候选或只读拒绝。
 - 服务插件：`rulePackPlugin` → `rulePack`，注入写入闸门、schema 注册表、功能开关、图谱、治理与 SQLite 存储；注册定义冲突以 `RULE_SCHEMA_CONFLICT` 拒绝。

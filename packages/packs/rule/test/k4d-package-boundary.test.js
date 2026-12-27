@@ -14,7 +14,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PKG_ROOT = path.resolve(HERE, '..');
 const REPO_ROOT = path.resolve(PKG_ROOT, '..', '..', '..');
 const ITEM = { dir: 'packages/packs/rule', name: 'engram-rule-pack', version: '0.1.0-k4.0' };
-const SOURCE_FILES = ['claim-extractor.js', 'index.js', 'plugin.js', 'rule-pack.js'];
+const SOURCE_FILES = ['claim-extractor.js', 'index.js', 'plugin.js', 'rule-pack.js', 'rule-recall.js'];
 const DEPENDENCIES = {
   'engram-contracts': '0.1.0-k1.0',
   'engram-feature-switch-hub': '0.1.0-k3.0',
@@ -26,9 +26,10 @@ const DEPENDENCIES = {
 };
 const EXPECTED_IMPORTS = {
   'claim-extractor.js': { builtins: ['node:crypto'], bare: [], relative: [] },
-  'index.js': { builtins: [], bare: [], relative: ['./claim-extractor.js', './plugin.js', './rule-pack.js'] },
+  'index.js': { builtins: [], bare: ['engram-contracts'], relative: ['./claim-extractor.js', './plugin.js', './rule-pack.js', './rule-recall.js'] },
   'plugin.js': { builtins: ['node:util'], bare: [], relative: ['./rule-pack.js'] },
-  'rule-pack.js': { builtins: ['node:crypto'], bare: ['engram-contracts'], relative: ['./claim-extractor.js'] },
+  'rule-pack.js': { builtins: ['node:crypto'], bare: ['engram-contracts'], relative: ['./claim-extractor.js', './rule-recall.js'] },
+  'rule-recall.js': { builtins: [], bare: ['engram-contracts'], relative: [] },
 };
 const L = String.fromCharCode(10);
 const toPosix = (value) => value.split(path.sep).join('/');
@@ -90,7 +91,7 @@ test('K4d engram-rule-pack manifest is MIT, allowlists only src/README/LICENSE a
   assert.ok(license.length > 900);
   assert.equal(license, readFileSync(path.join(REPO_ROOT, 'LICENSE'), 'utf8'));
   const readme = readFileSync(path.join(PKG_ROOT, 'README.md'), 'utf8');
-  for (const phrase of ['engram-rule-pack', 'rule.directive@1', 'rule-gate-v1', 'rule-gate-v2', 'confirmationDigest', 'rule.pack', 'RULE_PACK_CONTRACT', 'rule-claim-extractor']) {
+  for (const phrase of ['engram-rule-pack', 'rule.directive@1', 'rule.directive@2', 'rule-gate-v1', 'rule-gate-v2', 'confirmationDigest', 'rule.pack', 'RULE_PACK_CONTRACT', 'rule-claim-extractor', 'deriveRuleRecallTier', 'RULE_LEGACY_TYPE_DEFINITION']) {
     assert.ok(readme.includes(phrase), 'README must document ' + phrase);
   }
   assert.ok(readme.length > 2000, 'README must be a real package document');
@@ -150,25 +151,30 @@ test('shipped rule-pack sources stay in src with the exact relative/builtin allo
   }
 });
 
-test('public K4d surface resolves only through the root export, keeps the exact 16-export/7-method contract and appends rule after the old K4 trio', async () => {
+test('public K4d surface resolves only through the root export, keeps the exact 27-export/7-method contract and appends rule after the old K4 trio', async () => {
   const mod = await import('engram-rule-pack');
   const expectedKeys = [
     'RulePack', 'RulePackError', 'RuleClaimExtractor', 'RULE_PACK_SERVICE', 'RULE_TYPE_ID', 'RULE_SCHEMA_VERSION',
     'RULE_TYPE_DEFINITION', 'RULE_SWITCHES', 'RULE_GATE_POLICY_VERSION', 'RULE_CLAIM_EVIDENCE',
     'RULE_CLAIM_EXTRACTOR_ID', 'RULE_CLAIM_POLICY_VERSION', 'claimRuleCandidates', 'classifyRuleClaim',
     'rulePackPlugin', 'registerRuleDefinition',
+    'RULE_LEGACY_SCHEMA_VERSION', 'RULE_SUPPORTED_SCHEMA_VERSIONS', 'RULE_LEGACY_TYPE_DEFINITION',
+    'RULE_RECALL_TEXT_MAX', 'RULE_RECALL_SESSION_ID_MAX', 'validateRuleRecall', 'validateProposedRecall',
+    'RULE_RECALL_POSITIONS', 'RULE_RECALL_TIERS', 'RULE_RECALL_TIER_LABELS', 'deriveRuleRecallTier',
   ];
   assert.deepEqual(Object.keys(mod).sort(), [...expectedKeys].sort());
   assert.equal('default' in mod, false);
   const byPath = await import(pathToFileURL(path.join(PKG_ROOT, 'src', 'index.js')).href);
   assert.deepEqual(Object.keys(mod).sort(), Object.keys(byPath).sort());
   for (const key of expectedKeys) assert.equal(mod[key], byPath[key], 'export identity: ' + key);
-  for (const deep of ['src/index.js', 'src/rule-pack.js', 'src/claim-extractor.js', 'src/plugin.js', 'package.json']) {
+  for (const deep of ['src/index.js', 'src/rule-pack.js', 'src/claim-extractor.js', 'src/plugin.js', 'src/rule-recall.js', 'package.json']) {
     await assert.rejects(() => import(ITEM.name + '/' + deep), (error) => error && error.code === 'ERR_PACKAGE_PATH_NOT_EXPORTED', deep);
   }
   assert.equal(mod.RULE_PACK_SERVICE, 'rulePack');
   assert.equal(mod.RULE_TYPE_ID, 'rule.directive');
-  assert.equal(mod.RULE_SCHEMA_VERSION, 1);
+  assert.equal(mod.RULE_SCHEMA_VERSION, 2);
+  assert.equal(mod.RULE_LEGACY_SCHEMA_VERSION, 1);
+  assert.deepEqual([...mod.RULE_SUPPORTED_SCHEMA_VERSIONS], [1, 2]);
   assert.equal(mod.RULE_GATE_POLICY_VERSION, 'rule-gate-v2');
   assert.equal(mod.RULE_CLAIM_EVIDENCE, 'explicit-user-rule');
   assert.equal(mod.RULE_CLAIM_EXTRACTOR_ID, 'rule-claim-extractor');
@@ -178,7 +184,10 @@ test('public K4d surface resolves only through the root export, keeps the exact 
   assert.equal(typeof mod.rulePackPlugin.apply, 'function');
   assert.equal(typeof mod.registerRuleDefinition, 'function');
   assert.equal(mod.RULE_TYPE_DEFINITION.typeId, 'rule.directive');
-  assert.equal(mod.RULE_TYPE_DEFINITION.schemaVersion, 1);
+  assert.equal(mod.RULE_TYPE_DEFINITION.schemaVersion, 2);
+  assert.equal(mod.RULE_LEGACY_TYPE_DEFINITION.schemaVersion, 1);
+  assert.deepEqual(Object.keys(mod.RULE_LEGACY_TYPE_DEFINITION.schema.properties).sort(), ['conditional', 'environment', 'scope', 'text', 'title', 'validFrom', 'validUntil'].sort());
+  assert.deepEqual(Object.keys(mod.RULE_TYPE_DEFINITION.schema.properties).sort(), ['conditional', 'environment', 'proposedRecall', 'recall', 'scope', 'text', 'title', 'validFrom', 'validUntil'].sort());
   assert.equal(mod.RULE_TYPE_DEFINITION.owner, 'rule-pack');
   assert.equal(mod.RULE_TYPE_DEFINITION.initialState, 'draft');
   assert.deepEqual(mod.RULE_TYPE_DEFINITION.states, ['draft', 'active', 'superseded', 'retired']);

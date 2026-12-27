@@ -91,7 +91,7 @@ test('malformed candidates and malformed rule data fail closed to reject with fr
   const b = await bootRule(t);
   const cases = [
     [null, 'invalid-candidate'], [[], 'invalid-candidate'], ['rule', 'invalid-candidate'], [42, 'invalid-candidate'],
-    [candidate({ kind: 'memory' }), 'wrong-candidate-kind'], [candidate({ kind: 'rule.directive@2' }), 'wrong-candidate-kind'],
+    [candidate({ kind: 'memory' }), 'wrong-candidate-kind'], [candidate({ kind: 'rule.directive@9' }), 'wrong-candidate-kind'],
     [candidate({ typeId: 'memory.fact' }), 'wrong-candidate-kind'], [candidate({ operation: null }), 'invalid-operation'],
     [candidate({ operation: '   ' }), 'invalid-operation'], [candidate({ operation: 7 }), 'invalid-operation'],
     [candidate({ data: null }), 'invalid-data'], [candidate({ data: { text: '用户明确要求：先给结论。' } }), 'invalid-data'],
@@ -108,6 +108,10 @@ test('malformed candidates and malformed rule data fail closed to reject with fr
     assert.ok(Object.isFrozen(verdict) && Object.isFrozen(verdict.reasons));
   }
   assert.equal(b.pack.list().length, 0);
+  assert.equal(b.pack.assessGate(candidate({ kind: 'rule.directive@2' })).decision, 'draft');
+  assert.equal(b.pack.assessGate(candidate({ kind: 'rule.directive@1' })).decision, 'draft');
+  assert.equal(b.pack.assessGate(candidate({ data: { ...BASE.data, proposedRecall: { positions: ['task-before'], text: '仅为建议' } } })).decision, 'draft');
+  assert.deepEqual(b.pack.assessGate(candidate({ data: { ...BASE.data, recall: { positions: ['topic-hit', 'topic-hit'], text: '重复位置' } } })).reasons, ['invalid-data']);
 });
 
 test('correct activates only with an explicit stable canonical key, not an auto-derived hash; weak text is not reclassified', async (t) => {

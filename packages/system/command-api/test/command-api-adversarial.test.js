@@ -260,7 +260,7 @@ test('all 20 commands reach the real packs/hub, return their result unchanged an
   assert.equal(b.skill.get(imported.node.id).state, 'draft'); assert.equal(b.skill.history(imported.node.id)[0].actor, 'skill-import');
 
   // --- rule: activation records the human review through rule-pack; retirement uses the rule lifecycle ---
-  const ruleDraft = b.rule.capture({ title: '回答格式', text: '用户明确要求：所有回答先给结论。' });
+  const ruleDraft = b.rule.capture({ title: '回答格式', text: '用户明确要求：所有回答先给结论。', recall: { positions: ['task-before'], text: '回答前检查格式规则' } });
   const ruleDigest = ruleConfirmationDigest({ typeId: ruleDraft.typeId, schemaVersion: ruleDraft.schemaVersion, data: ruleDraft.data });
   const ruleActive = runCommand(b.command, 'rule.activate', { nodeId: ruleDraft.id, expectedRevision: ruleDraft.revision, reviewer: 'dana', note: 'policy approved', confirmationDigest: ruleDigest }, { actor: 'ui:inbox', reason: 'ui:rule.activate' });
   assert.equal(ruleActive.state, 'active'); assert.equal(b.rule.get(ruleDraft.id).state, 'active');

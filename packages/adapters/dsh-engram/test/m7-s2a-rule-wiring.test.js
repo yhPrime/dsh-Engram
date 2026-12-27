@@ -69,7 +69,7 @@ test('default assembly mounts the real RulePack as service 22 in the memory-type
   assert.equal(rt.services.featureSwitches.isEnabled('rule.pack'), true);
 });
 
-test('kind=rule candidates route through rulePack gate to draft-only rules; explicit confirmation activates an on-demand rule; conditional/weak remain non-recallable drafts', async (t) => {
+test('kind=rule candidates route through rulePack gate to @2 draft-only rules; implicit recall stays empty; only a legacy @1 active fixture is recallable until a3', async (t) => {
   const farm = createFarm(t);
   const rt = farm.track(await createEngramRuntime({ dataRoot: farm.root('engram-m7-s2a-recall-') }));
   rt.services.autoProduction.status();
@@ -81,6 +81,7 @@ test('kind=rule candidates route through rulePack gate to draft-only rules; expl
     title: '回答格式 ruleverifytitle',
     text: `The user requires every final answer to start with ${ACTIVE_TOKEN} and cite the release verification rule.`,
     scope: 'project', environment: 'production',
+    recall: { positions: ['task-before'], text: '回答格式任务前以及主题命中时召回这条规则' },
   });
   const conditionalData = Object.freeze({
     title: '构建条件规则',
@@ -130,7 +131,7 @@ test('kind=rule candidates route through rulePack gate to draft-only rules; expl
   const weakNode = graph.getNode(nodeIdOf('m7-s2a-weak'));
   for (const node of [activeNode, conditionalNode, weakNode]) {
     assert.equal(node.typeId, RULE_TYPE_ID);
-    assert.equal(node.schemaVersion, 1);
+    assert.equal(node.schemaVersion, 2);
   }
   assert.equal(activeNode.state, 'draft');
   assert.equal(conditionalNode.state, 'draft');
@@ -158,11 +159,19 @@ test('kind=rule candidates route through rulePack gate to draft-only rules; expl
   assert.deepEqual(pack.list({ state: 'active' }).map((node) => node.id), [activeNode.id]);
   assert.deepEqual(pack.list({ state: 'draft' }).map((node) => node.id).sort(), [conditionalNode.id, weakNode.id].sort());
 
+  // M7.2a1: a1 does not widen recall. Active @2 stays outside T1-T3/index (a3 owns that);
+  // keep the existing active recall regression on a pre-existing @1 active fixture.
+  const legacyData = { title: activeData.title, text: activeData.text, scope: activeData.scope, environment: activeData.environment };
+  const legacyDraft = rt.services.writeGate.submit({ kind: 'node.create', typeId: RULE_TYPE_ID, schemaVersion: 1, data: legacyData });
+  const legacyActive = rt.services.writeGate.submit({ kind: 'node.transition', nodeId: legacyDraft.id, expectedRevision: legacyDraft.revision, toState: 'active', actor: 'm7-s2a-legacy-fixture' });
+  assert.equal(legacyActive.schemaVersion, 1); assert.equal(legacyActive.state, 'active');
+
   // T1: an active rule is an on-demand reference-only card. Dormant drafts never surface.
   const t1 = gate.propose(ACTIVE_TOKEN);
   assert.equal(t1.tier, 1);
   assert.equal(t1.injected, true);
   assert.equal(t1.refs.length, 1);
+  assert.equal(nodeIdOfRef(t1.refs[0]), legacyActive.id, 'only legacy @1 is recallable in a1; active @2 is not');
   assert.equal(t1.messages.length, 1);
   assert.equal(t1.messages[0].role, 'user');
   assert.equal(t1.messages[0].channel, 'source');
@@ -172,12 +181,13 @@ test('kind=rule candidates route through rulePack gate to draft-only rules; expl
   for (const token of [CONDITIONAL_TOKEN, WEAK_TOKEN]) {
     const proposedForDraft = gate.propose(token);
     for (const ref of proposedForDraft.refs) {
-      assert.equal(nodeIdOfRef(ref), activeNode.id, token + ': only the active rule may be proposed; draft must stay non-recallable');
+      assert.equal(nodeIdOfRef(ref), legacyActive.id, token + ': only the active legacy rule may be proposed; draft and active @2 stay non-recallable in a1');
     }
     for (const hit of gate.find(token).results) {
-      assert.equal(nodeIdOfRef(hit.ref), activeNode.id, token + ': only the active rule may be found; draft must stay non-recallable');
+      assert.equal(nodeIdOfRef(hit.ref), legacyActive.id, token + ': only the active legacy rule may be found; draft and active @2 stay non-recallable in a1');
     }
   }
+  assert.equal(gate.find(ACTIVE_TOKEN).results.some((hit) => nodeIdOfRef(hit.ref) === activeNode.id), false, 'a1 does not recall active @2');
 
   // T2: explicit find/open returns rule metadata and counts only active, usable rule.directive.
   const found = gate.find(ACTIVE_TOKEN);
@@ -217,7 +227,7 @@ test('kind=rule candidates route through rulePack gate to draft-only rules; expl
   assert.equal(card.tier, 1);
   assert.equal(card.injected, true);
   assert.equal(card.materials.length, 1);
-  assert.equal(card.materials[0].nodeId, activeNode.id);
+  assert.equal(card.materials[0].nodeId, legacyActive.id);
   assert.equal(card.materials[0].typeId, RULE_TYPE_ID);
   assert.equal(card.materials[0].materialKind, 'rule');
   assert.equal(card.refs.length, 1);

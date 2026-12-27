@@ -3,9 +3,13 @@
 import { createHash } from 'node:crypto';
 import {
   ruleConfirmationDigest, ruleActivationFingerprint, readRuleActivationConfirmation,
-  RULE_CONFIRMATION_KIND, RULE_CONFIRMATION_VERSION, RULE_CONFIRMATION_ACTION,
+  RULE_CONFIRMATION_KIND, RULE_CONFIRMATION_VERSION, RULE_CONFIRMATION_ACTION, RULE_RECALL_POSITIONS,
 } from 'engram-contracts';
 import { claimRuleCandidates, classifyRuleClaim } from './claim-extractor.js';
+import {
+  RULE_RECALL_TEXT_MAX, RULE_RECALL_SESSION_ID_MAX, ruleRecallDraftIssue, ruleRecallIssue,
+  proposedRecallIssue, validRuleRecallSessionId,
+} from './rule-recall.js';
 
 export class RulePackError extends Error {
   constructor(code, message, details) {
@@ -28,10 +32,14 @@ const ISO_INSTANT_PATTERN = '^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2}):(\\d{
 const ISO_INSTANT_RE = new RegExp(ISO_INSTANT_PATTERN, 'u');
 
 export const RULE_TYPE_ID = 'rule.directive';
-export const RULE_SCHEMA_VERSION = 1;
-export const RULE_TYPE_DEFINITION = deepFreeze({
+export const RULE_LEGACY_SCHEMA_VERSION = 1;
+export const RULE_SCHEMA_VERSION = 2;
+export const RULE_SUPPORTED_SCHEMA_VERSIONS = Object.freeze([RULE_LEGACY_SCHEMA_VERSION, RULE_SCHEMA_VERSION]);
+
+// The @1 definition is frozen verbatim for read-only compatibility; new writes are @2 only.
+export const RULE_LEGACY_TYPE_DEFINITION = deepFreeze({
   typeId: RULE_TYPE_ID,
-  schemaVersion: RULE_SCHEMA_VERSION,
+  schemaVersion: RULE_LEGACY_SCHEMA_VERSION,
   owner: 'rule-pack',
   schema: {
     type: 'object',
@@ -55,6 +63,59 @@ export const RULE_TYPE_DEFINITION = deepFreeze({
   },
 });
 
+// M7.2a1: @2 adds optional semantic recall (required to activate) and suggestion-only proposedRecall.
+// Tier labels are never stored here; they are derived read-only from recall.positions.
+export const RULE_TYPE_DEFINITION = deepFreeze({
+  typeId: RULE_TYPE_ID,
+  schemaVersion: RULE_SCHEMA_VERSION,
+  owner: 'rule-pack',
+  schema: {
+    type: 'object',
+    required: ['text', 'title'],
+    additionalProperties: false,
+    properties: {
+      text: { type: 'string', minLength: 1, maxLength: 4000, pattern: '\\S' },
+      title: { type: 'string', minLength: 1, maxLength: 120, pattern: '\\S' },
+      scope: { type: 'string', minLength: 1, maxLength: 160, pattern: '\\S' },
+      environment: { type: 'string', minLength: 1, maxLength: 160, pattern: '\\S' },
+      conditional: { type: 'boolean' },
+      validFrom: { type: 'string', pattern: ISO_INSTANT_PATTERN },
+      validUntil: { type: 'string', pattern: ISO_INSTANT_PATTERN },
+      recall: {
+        type: 'object',
+        required: ['positions', 'text'],
+        additionalProperties: false,
+        properties: {
+          positions: {
+            type: 'array', minItems: 1, maxItems: RULE_RECALL_POSITIONS.length,
+            items: { type: 'string', enum: [...RULE_RECALL_POSITIONS] },
+          },
+          text: { type: 'string', minLength: 1, maxLength: RULE_RECALL_TEXT_MAX, pattern: '\\S' },
+          sessionId: { type: 'string', minLength: 1, maxLength: RULE_RECALL_SESSION_ID_MAX, pattern: '\\S' },
+        },
+      },
+      proposedRecall: {
+        type: 'object',
+        required: ['positions', 'text'],
+        additionalProperties: false,
+        properties: {
+          positions: {
+            type: 'array', minItems: 1, maxItems: RULE_RECALL_POSITIONS.length,
+            items: { type: 'string', enum: [...RULE_RECALL_POSITIONS] },
+          },
+          text: { type: 'string', minLength: 1, maxLength: RULE_RECALL_TEXT_MAX, pattern: '\\S' },
+        },
+      },
+    },
+  },
+  states: ['draft', 'active', 'superseded', 'retired'],
+  initialState: 'draft',
+  transitions: {
+    draft: ['active', 'retired'],
+    active: ['superseded', 'retired'],
+  },
+});
+
 export const RULE_SWITCHES = deepFreeze([
   { id: 'rule.pack', title: 'Rule pack', owner: 'rule-pack', default: true, effect: { frontend: 'controls.rule.pack', backend: 'rule-pack.enabled' } },
   { id: 'rule.capture', title: 'Rule capture', owner: 'rule-pack', default: true, dependsOn: ['rule.pack'], effect: { frontend: 'controls.rule.capture', backend: 'rule-pack.capture' } },
@@ -62,11 +123,11 @@ export const RULE_SWITCHES = deepFreeze([
   { id: 'rule.lifecycle', title: 'Rule supersede and retirement', owner: 'rule-pack', default: true, dependsOn: ['rule.pack'], effect: { frontend: 'controls.rule.lifecycle', backend: 'rule-pack.lifecycle' } },
 ]);
 
-const DATA_FIELDS = new Set(['text', 'title', 'scope', 'environment', 'conditional', 'validFrom', 'validUntil']);
+const DATA_FIELDS = new Set(['text', 'title', 'scope', 'environment', 'conditional', 'validFrom', 'validUntil', 'recall', 'proposedRecall']);
 const TRANSITION_FIELDS = new Set(['nodeId', 'expectedRevision', 'actor', 'reason', 'reviewer', 'note']);
 const ACTIVATE_FIELDS = new Set([...TRANSITION_FIELDS, 'confirmationDigest']);
 const RETIRE_FIELDS = new Set(TRANSITION_FIELDS);
-const RULE_CANDIDATE_KINDS = new Set(['rule', RULE_TYPE_ID, `${RULE_TYPE_ID}@${RULE_SCHEMA_VERSION}`]);
+const RULE_CANDIDATE_KINDS = new Set(['rule', RULE_TYPE_ID, ...RULE_SUPPORTED_SCHEMA_VERSIONS.map((version) => `${RULE_TYPE_ID}@${version}`)]);
 const CONFIRMATION_DIGEST_RE = /^[0-9a-f]{64}$/u;
 
 export const RULE_GATE_POLICY_VERSION = 'rule-gate-v2';
@@ -143,12 +204,25 @@ function validateRuleData(data) {
     if (length < 1 || length > max) return false;
   }
   if (hasOwn(data, 'conditional') && typeof data.conditional !== 'boolean') return false;
+  if (hasOwn(data, 'recall') && ruleRecallIssue(data.recall) !== null) return false;
+  if (hasOwn(data, 'proposedRecall') && proposedRecallIssue(data.proposedRecall) !== null) return false;
   if (validityIssue(data) !== null) return false;
   return true;
 }
 
 function ruleGateResult(decision, reasons) {
   return deepFreeze({ decision, reasons: [...reasons], policyVersion: RULE_GATE_POLICY_VERSION });
+}
+
+function activationRecallError(node) {
+  if (node.schemaVersion === RULE_LEGACY_SCHEMA_VERSION) {
+    return new RulePackError('RULE_RECALL_REQUIRED', `rule.directive@${RULE_LEGACY_SCHEMA_VERSION} is read-only and has no recall; capture and confirm a @${RULE_SCHEMA_VERSION} draft`);
+  }
+  if (!isPlainObject(node.data) || !hasOwn(node.data, 'recall') || node.data.recall === undefined) {
+    return new RulePackError('RULE_RECALL_REQUIRED', 'recall is required before a rule can be activated', { nodeId: node.id });
+  }
+  const issue = ruleRecallIssue(node.data.recall);
+  return issue === null ? null : new RulePackError('RULE_RECALL_INVALID', issue, { nodeId: node.id });
 }
 
 export class RulePack {
@@ -173,8 +247,8 @@ export class RulePack {
     if (!text(nodeId)) throw new RulePackError('RULE_INVALID', 'nodeId must be a non-empty string');
     const node = this.#graph.getNode(nodeId);
     if (!node) throw new RulePackError('RULE_NODE_NOT_FOUND', `rule node not found: ${nodeId}`, { nodeId });
-    if (node.typeId !== RULE_TYPE_ID || node.schemaVersion !== RULE_SCHEMA_VERSION) {
-      throw new RulePackError('RULE_WRONG_TYPE', `node is not ${RULE_TYPE_ID}@${RULE_SCHEMA_VERSION}: ${nodeId}`, { nodeId, typeId: node.typeId, schemaVersion: node.schemaVersion });
+    if (node.typeId !== RULE_TYPE_ID || !RULE_SUPPORTED_SCHEMA_VERSIONS.includes(node.schemaVersion)) {
+      throw new RulePackError('RULE_WRONG_TYPE', `node is not supported ${RULE_TYPE_ID}@1/@2: ${nodeId}`, { nodeId, typeId: node.typeId, schemaVersion: node.schemaVersion });
     }
     return node;
   }
@@ -232,15 +306,30 @@ export class RulePack {
     return ruleGateResult('dormant', reasons);
   }
 
-  capture(input) {
+  capture(input, context) {
     this.#requireFeature('rule.capture');
     if (!isPlainObject(input)) throw new RulePackError('RULE_INVALID', 'capture input must be an object');
     input = { ...input };
     const data = {};
     for (const key of Object.keys(input)) {
       if (key === 'actor' || key === 'reason') continue;
-      if (!DATA_FIELDS.has(key)) throw new RulePackError('RULE_INVALID', `unknown capture field: ${key}`);
+      if (!DATA_FIELDS.has(key)) throw new RulePackError('WRITE_VALIDATION_FAILED', `data does not satisfy ${RULE_TYPE_ID}@${RULE_SCHEMA_VERSION}`, { issues: [`data.${key} is not allowed`] });
       if (input[key] !== undefined) data[key] = input[key];
+    }
+    if (hasOwn(data, 'recall')) {
+      const issue = ruleRecallDraftIssue(data.recall);
+      if (issue !== null) throw new RulePackError('RULE_RECALL_INVALID', issue);
+      if (data.recall.positions.includes('this-session')) {
+        const sessionId = isPlainObject(context) ? context.sessionId : undefined;
+        if (!validRuleRecallSessionId(sessionId)) throw new RulePackError('RULE_RECALL_INVALID', 'a trusted non-blank sessionId (max 256 code points, no control characters) is required for this-session recall');
+        data.recall = { ...data.recall, sessionId };
+      }
+      const invalidStoredRecall = ruleRecallIssue(data.recall);
+      if (invalidStoredRecall !== null) throw new RulePackError('RULE_RECALL_INVALID', invalidStoredRecall);
+    }
+    if (hasOwn(data, 'proposedRecall')) {
+      const issue = proposedRecallIssue(data.proposedRecall);
+      if (issue !== null) throw new RulePackError('RULE_RECALL_INVALID', issue);
     }
     const invalidValidity = validityIssue(data);
     if (invalidValidity !== null) throw new RulePackError('RULE_INVALID', invalidValidity);
@@ -260,7 +349,7 @@ export class RulePack {
     }
     if (limit !== undefined && (!Number.isSafeInteger(limit) || limit < 1)) throw new RulePackError('RULE_INVALID', 'limit must be a positive integer');
     let nodes = this.#graph.listNodes({ typeId: RULE_TYPE_ID, state })
-      .filter((node) => node.schemaVersion === RULE_SCHEMA_VERSION);
+      .filter((node) => RULE_SUPPORTED_SCHEMA_VERSIONS.includes(node.schemaVersion));
     if (scope !== undefined) nodes = nodes.filter((node) => node.data.scope === scope);
     if (environment !== undefined) nodes = nodes.filter((node) => node.data.environment === environment);
     return limit === undefined ? nodes : nodes.slice(0, limit);
@@ -283,6 +372,8 @@ export class RulePack {
     if (!Number.isSafeInteger(input.expectedRevision) || input.expectedRevision < 1) {
       throw new RulePackError('RULE_INVALID', 'expectedRevision must be a positive integer');
     }
+    const recallError = activationRecallError(node);
+    if (recallError !== null) throw recallError;
     const actor = input.actor ?? 'rule-pack';
     const reason = input.reason ?? null;
     const note = input.note ?? null;

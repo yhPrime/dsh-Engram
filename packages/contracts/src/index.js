@@ -63,3 +63,9 @@ export {
   ruleActivationFingerprint,
   readRuleActivationConfirmation,
 } from './rule-confirmation.js';
+export {
+  RULE_RECALL_POSITIONS,
+  RULE_RECALL_TIERS,
+  RULE_RECALL_TIER_LABELS,
+  deriveRuleRecallTier,
+} from './rule-recall.js';

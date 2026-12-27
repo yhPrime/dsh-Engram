@@ -1,7 +1,7 @@
 // plan: K7a read-only View API. It composes DTOs from graph/governance/feature switches only;
 // it never writes GAM or any structured store and never returns skill bodies.
 import { createHash } from 'node:crypto';
-import { ruleConfirmationDigest, readRuleActivationConfirmation } from 'engram-contracts';
+import { ruleConfirmationDigest, readRuleActivationConfirmation, deriveRuleRecallTier } from 'engram-contracts';
 
 export class ViewApiError extends Error {
   constructor(code, message, details) {
@@ -26,7 +26,7 @@ const KNOWLEDGE_DETAIL_FIELDS = new Map([
   ['memory.fact', ['text', 'title', 'theme', 'tags', 'scope', 'kind', 'confidence']],
   ['experience.lesson', ['text', 'title', 'theme', 'conditions', 'tags', 'scope', 'confidence']],
   ['skill.entry', ['name', 'description', 'whenToUse', 'tags', 'disableModelInvocation', 'userInvocable', 'revHash', 'files']],
-  ['rule.directive', ['text', 'title', 'scope', 'environment', 'validFrom', 'validUntil', 'conditional']],
+  ['rule.directive', ['text', 'title', 'scope', 'environment', 'validFrom', 'validUntil', 'conditional', 'recall', 'proposedRecall']],
 ]);
 const SKILL_ACTIONS = new Map([['draft', ['activate', 'revise', 'retire']], ['active', ['deprecate', 'retire', 'revise']], ['deprecated', ['retire', 'revise']], ['retired', ['restore']]]);
 const RULE_STATES = ['draft', 'active', 'superseded', 'retired'];
@@ -157,7 +157,12 @@ export class ViewApi {
       }
       const fields = KNOWLEDGE_DETAIL_FIELDS.get(node.typeId) ?? [];
       const data = {}; for (const field of fields) if (node.data && Object.prototype.hasOwnProperty.call(node.data, field)) data[field] = JSON.parse(JSON.stringify(node.data[field]));
-      out.detail = { id: base.id, typeId: base.typeId, schemaVersion: base.schemaVersion, state: base.state, revision: base.revision, title: base.title, theme: base.theme, themeId: base.themeId, shape: base.shape, updatedAt: base.updatedAt, data, relations };
+      const detail = { id: base.id, typeId: base.typeId, schemaVersion: base.schemaVersion, state: base.state, revision: base.revision, title: base.title, theme: base.theme, themeId: base.themeId, shape: base.shape, updatedAt: base.updatedAt, data, relations };
+      if (node.typeId === 'rule.directive') {
+        // Derived read-only from the confirmed recall condition only; proposedRecall never grants a tier.
+        detail.recallTier = data.recall && Array.isArray(data.recall.positions) ? deriveRuleRecallTier(data.recall.positions) : null;
+      }
+      out.detail = detail;
     }
     return out;
   }

@@ -7,7 +7,7 @@ import { CommandApi, CommandApiError } from '../src/index.js';
 import { RulePackError } from '../../../packs/rule/src/index.js';
 import { bootRule } from '../../../packs/rule/test/helpers.js';
 
-const DATA = { title: '回答格式', text: '用户明确要求：所有回答先给结论。' };
+const DATA = { title: '回答格式', text: '用户明确要求：所有回答先给结论。', recall: { positions: ['task-before'], text: '回答前检查格式规则' } };
 const digestOf = (node) => ruleConfirmationDigest({ typeId: node.typeId, schemaVersion: node.schemaVersion, data: node.data });
 const cErr = (code) => (error) => error instanceof CommandApiError && error.code === code;
 

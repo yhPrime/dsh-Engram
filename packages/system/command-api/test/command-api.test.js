@@ -54,7 +54,7 @@ test('action catalogue is complete, fresh, frozen and has the 20 UI command desc
 
 test('M7 rule review commands delegate to the real Rule Pack: activation needs a reviewer and records review, retirement follows draft lifecycle', async (t) => {
   const b = await boot(t);
-  const draft = b.rule.capture({ title: '回答格式', text: '用户明确要求：所有回答先给结论。' });
+  const draft = b.rule.capture({ title: '回答格式', text: '用户明确要求：所有回答先给结论。', recall: { positions: ['task-before'], text: '回答前检查格式规则' } });
   assert.equal(draft.state, 'draft');
   const digest = ruleConfirmationDigest({ typeId: draft.typeId, schemaVersion: draft.schemaVersion, data: draft.data });
   assert.throws(() => b.command.execute('rule.activate', { nodeId: draft.id, expectedRevision: draft.revision }), cErr('COMMAND_INVALID'));

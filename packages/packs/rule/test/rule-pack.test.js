@@ -16,7 +16,7 @@ const gateError = (code) => (error) => error && error.code === code;
 
 test('exports the minimal Rule Pack surface with frozen own type definition, switches and contract table', () => {
   assert.equal(RULE_TYPE_ID, 'rule.directive');
-  assert.equal(RULE_SCHEMA_VERSION, 1);
+  assert.equal(RULE_SCHEMA_VERSION, 2);
   assert.equal(RULE_TYPE_DEFINITION.owner, 'rule-pack');
   assert.deepEqual(Object.keys(RULE_TYPE_DEFINITION).sort(), ['initialState', 'owner', 'schema', 'schemaVersion', 'states', 'transitions', 'typeId'].sort());
   assert.deepEqual([...RULE_TYPE_DEFINITION.states], ['draft', 'active', 'superseded', 'retired']);
@@ -28,8 +28,13 @@ test('exports the minimal Rule Pack surface with frozen own type definition, swi
   assert.equal(RULE_TYPE_DEFINITION.transitions.retired, undefined);
   assert.deepEqual(RULE_TYPE_DEFINITION.schema.required, ['text', 'title']);
   assert.equal(RULE_TYPE_DEFINITION.schema.additionalProperties, false);
-  assert.deepEqual(Object.keys(RULE_TYPE_DEFINITION.schema.properties).sort(), ['conditional', 'environment', 'scope', 'text', 'title', 'validFrom', 'validUntil'].sort());
+  assert.deepEqual(Object.keys(RULE_TYPE_DEFINITION.schema.properties).sort(), ['conditional', 'environment', 'proposedRecall', 'recall', 'scope', 'text', 'title', 'validFrom', 'validUntil'].sort());
   assert.deepEqual(RULE_TYPE_DEFINITION.schema.properties.conditional, { type: 'boolean' });
+  assert.equal(RULE_TYPE_DEFINITION.schema.properties.recall.additionalProperties, false);
+  assert.deepEqual(Object.keys(RULE_TYPE_DEFINITION.schema.properties.recall.properties).sort(), ['positions', 'sessionId', 'text']);
+  assert.deepEqual(Object.keys(RULE_TYPE_DEFINITION.schema.properties.proposedRecall.properties).sort(), ['positions', 'text']);
+  assert.equal(rulesModule.RULE_LEGACY_TYPE_DEFINITION.schemaVersion, 1);
+  assert.equal(Object.hasOwn(rulesModule.RULE_LEGACY_TYPE_DEFINITION.schema.properties, 'recall'), false);
   assert.equal(RULE_TYPE_DEFINITION.schema.properties.text.maxLength, 4000);
   assert.equal(RULE_TYPE_DEFINITION.schema.properties.title.maxLength, 120);
   assert.equal(RULE_TYPE_DEFINITION.schema.properties.scope.maxLength, 160);
@@ -47,6 +52,9 @@ test('exports the minimal Rule Pack surface with frozen own type definition, swi
     'RULE_TYPE_ID', 'RULE_SCHEMA_VERSION', 'RULE_TYPE_DEFINITION', 'RULE_SWITCHES', 'RULE_GATE_POLICY_VERSION',
     'RULE_CLAIM_EVIDENCE', 'RULE_CLAIM_EXTRACTOR_ID', 'RULE_CLAIM_POLICY_VERSION',
     'rulePackPlugin', 'RULE_PACK_SERVICE', 'registerRuleDefinition',
+    'RULE_LEGACY_SCHEMA_VERSION', 'RULE_SUPPORTED_SCHEMA_VERSIONS', 'RULE_LEGACY_TYPE_DEFINITION',
+    'RULE_RECALL_TEXT_MAX', 'RULE_RECALL_SESSION_ID_MAX', 'validateRuleRecall', 'validateProposedRecall',
+    'RULE_RECALL_POSITIONS', 'RULE_RECALL_TIERS', 'RULE_RECALL_TIER_LABELS', 'deriveRuleRecallTier',
   ].sort();
   assert.deepEqual(Object.keys(rulesModule).sort(), expectedExports);
   assert.deepEqual(RULE_SWITCHES.map((entry) => entry.id), ['rule.pack', 'rule.capture', 'rule.review', 'rule.lifecycle']);
@@ -132,8 +140,8 @@ test('schema validation fails closed: missing/blank fields, unknown fields, leng
   for (const validity of invalidValidity) {
     assert.throws(() => b.pack.capture({ ...valid(), ...validity }), ruleError('RULE_INVALID'), JSON.stringify(validity));
   }
-  for (const extra of [{ extra: true }, { kind: 'rule' }, { theme: 'x' }, { confidence: 1 }]) {
-    assert.throws(() => b.pack.capture({ ...valid(), ...extra }), ruleError('RULE_INVALID'), JSON.stringify(extra));
+  for (const extra of [{ extra: true }, { kind: 'rule' }, { theme: 'x' }, { confidence: 1 }, { tier: 'constitution' }, { weight: 2 }, { stability: 'stable' }]) {
+    assert.throws(() => b.pack.capture({ ...valid(), ...extra }), gateError('WRITE_VALIDATION_FAILED'), JSON.stringify(extra));
   }
   assert.throws(() => b.pack.capture(null), ruleError('RULE_INVALID'));
   assert.equal(b.graph.listNodes({ typeId: RULE_TYPE_ID }).length, 0, 'no invalid capture may write a node');
@@ -151,7 +159,7 @@ test('feature switches refuse capture/review/lifecycle writes and pack-off casca
   assert.throws(() => b.pack.capture(valid()), ruleError('RULE_FEATURE_DISABLED'));
   assert.equal(b.graph.listNodes({ typeId: RULE_TYPE_ID }).length, 0);
   b.switches.setEnabled('rule.capture', true);
-  const draft = b.pack.capture(valid());
+  const draft = b.pack.capture({ ...valid(), recall: { positions: ['topic-hit'], text: '主题命中时召回这条规则' } });
   b.switches.setEnabled('rule.review', false);
   assert.throws(() => b.pack.activate({ nodeId: draft.id, expectedRevision: 1, reviewer: 'alice' }), ruleError('RULE_FEATURE_DISABLED'));
   assert.equal(b.pack.get(draft.id).state, 'draft');
@@ -174,7 +182,7 @@ test('feature switches refuse capture/review/lifecycle writes and pack-off casca
 
 test('activate/retire follow draft→active→retired, require a reviewer for activation and record governance review', async (t) => {
   const b = await bootRule(t);
-  const draft = b.pack.capture(valid());
+  const draft = b.pack.capture({ ...valid(), recall: { positions: ['task-before'], text: '任务前召回这条规则' } });
   assert.throws(() => b.pack.activate({ nodeId: draft.id, expectedRevision: 1 }), ruleError('RULE_REVIEW_REQUIRED'));
   assert.throws(() => b.pack.activate({ nodeId: draft.id, expectedRevision: 1, reviewer: '   ' }), ruleError('RULE_REVIEW_REQUIRED'));
   assert.equal(b.pack.get(draft.id).state, 'draft');
@@ -214,7 +222,7 @@ test('activate/retire follow draft→active→retired, require a reviewer for ac
 
 test('superseded is a terminal state reachable only through the type transition table; RulePack getters reject foreign types', async (t) => {
   const b = await bootRule(t, { memory: true });
-  const old = b.pack.capture(valid());
+  const old = b.pack.capture({ ...valid(), recall: { positions: ['this-session'], text: '本会话内召回这条规则' } }, { sessionId: 'rule-pack-test-session' });
   const active = b.pack.activate({ nodeId: old.id, expectedRevision: 1, reviewer: 'alice', confirmationDigest: digestOf(old) });
   const superseded = b.gate.submit({ kind: 'node.transition', nodeId: old.id, expectedRevision: active.revision, toState: 'superseded', actor: 'test' });
   assert.equal(superseded.state, 'superseded');

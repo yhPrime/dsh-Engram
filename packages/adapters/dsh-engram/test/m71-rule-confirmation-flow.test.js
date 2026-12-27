@@ -102,7 +102,7 @@ test('real runtime L1 auto path lands in draft only; HTTP inbox exposes rules di
   const farm = createFarm(t); const rt = farm.track(await createEngramRuntime({ dataRoot: farm.root('engram-m71b-real-') }));
   rt.services.autoProduction.status(); const store = rt.services.sqliteStore;
   const token = 'm71brealtoken';
-  const data = { title: 'M71 real rule title', text: 'The user requires every final answer to include ' + token + ' with a verification record.', scope: 'project', environment: 'production' };
+  const data = { title: 'M71 real rule title', text: 'The user requires every final answer to include ' + token + ' with a verification record.', scope: 'project', environment: 'production', recall: { positions: ['task-before'], text: 'Before a final answer, include the required token and verification record.' } };
   seedRuleCandidate(store, 1, { candidateId: 'm71b-real', data, canonicalKey: 'rule:m71b:real' });
   const report = rt.services.graphOrganize.organize({ limit: 10 });
   assert.equal(report.status, 'ok'); assert.equal(report.active, 0); assert.equal(report.draft, 1);

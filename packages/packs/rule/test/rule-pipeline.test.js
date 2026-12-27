@@ -123,7 +123,7 @@ test('real pipeline correct and forget stay advisory drafts; only a confirmed ma
   const canonicalKey = 'rule:format:verbosity';
   const original = seedCandidate(b.store, seq, {
     candidateId: 'rules-original', canonicalKey, independenceKey: 'user:rule-original',
-    data: { title: '回答详细度', text: '用户明确要求：所有回答先给详细推理。', scope: 'project', environment: 'production' },
+    data: { title: '回答详细度', text: '用户明确要求：所有回答先给详细推理。', scope: 'project', environment: 'production', recall: { positions: ['task-before'], text: '回答详细度相关任务的召回复查' } },
   });
   const first = b.organizer.organizeCandidate(original.candidateId);
   assert.equal(first.status, 'draft');
