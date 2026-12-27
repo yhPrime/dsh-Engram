@@ -5,13 +5,13 @@ import { UiShellError } from './errors.js';
 export { UiShellError };
 
 export const UI_WORKBENCHES = Object.freeze([
-  Object.freeze({ id: 'home', title: '概览', view: 'home', switchId: 'ui.home', readOnly: true, description: 'Read-only overview of pending work, domains, switches and anomalies.' }),
-  Object.freeze({ id: 'star-map', title: '知识地图 / 星图', view: 'starMap', switchId: 'ui.star-map', readOnly: true, description: 'Read-only theme and relation map.' }),
-  Object.freeze({ id: 'knowledge-tree', title: '知识树', view: 'knowledgeTree', switchId: 'ui.knowledge-tree', readOnly: true, description: 'Theme/type knowledge tree.' }),
-  Object.freeze({ id: 'inbox', title: '沉淀台', view: 'inbox', switchId: 'ui.inbox', readOnly: true, description: 'Review candidates and pending draft actions.' }),
-  Object.freeze({ id: 'skill-manager', title: '技能管理', view: 'skillManager', switchId: 'ui.skill-manager', readOnly: true, description: 'Self-managed skills and lifecycle actions.' }),
-  Object.freeze({ id: 'runtime-trace', title: '运行轨迹', view: 'runtimeTrace', switchId: 'ui.runtime-trace', readOnly: true, description: 'Governance runs and GAM outbox.' }),
-  Object.freeze({ id: 'controls', title: '控制台', view: 'controls', switchId: 'ui.controls', readOnly: true, description: 'Feature switch manifest and enabled state.' }),
+  Object.freeze({ id: 'home', title: '概览', view: 'home', switchId: 'ui.home', readOnly: true, description: 'Read-only overview of pending work, domains, switches and anomalies.', group: 'main', entryKind: 'tab' }),
+  Object.freeze({ id: 'star-map', title: '知识地图 / 星图', view: 'starMap', switchId: 'ui.star-map', readOnly: true, description: 'Read-only theme and relation map.', group: 'main', entryKind: 'standalone-entry' }),
+  Object.freeze({ id: 'knowledge-tree', title: '知识树', view: 'knowledgeTree', switchId: 'ui.knowledge-tree', readOnly: true, description: 'Theme/type knowledge tree.', group: 'main', entryKind: 'tab' }),
+  Object.freeze({ id: 'inbox', title: '沉淀台', view: 'inbox', switchId: 'ui.inbox', readOnly: true, description: 'Review candidates and pending draft actions.', group: 'main', entryKind: 'tab' }),
+  Object.freeze({ id: 'skill-manager', title: '技能管理', view: 'skillManager', switchId: 'ui.skill-manager', readOnly: true, description: 'Self-managed skills and lifecycle actions.', group: 'main', entryKind: 'tab' }),
+  Object.freeze({ id: 'runtime-trace', title: '运行轨迹', view: 'runtimeTrace', switchId: 'ui.runtime-trace', readOnly: true, description: 'Governance runs and GAM outbox.', group: 'system', entryKind: 'tab' }),
+  Object.freeze({ id: 'controls', title: '控制台', view: 'controls', switchId: 'ui.controls', readOnly: true, description: 'Feature switch manifest and enabled state.', group: 'system', entryKind: 'tab' }),
 ]);
 
 function switchEntry(id, title, dependsOn, extra = {}) {
@@ -44,7 +44,9 @@ function isPlainObject(value) {
   return proto === Object.prototype || proto === null;
 }
 function text(value) { return typeof value === 'string' && value.trim().length > 0; }
-const CONTRIBUTION_FIELDS = ['id', 'title', 'view', 'switchId', 'description', 'readOnly'];
+// m8-P6: group (main|system, default main) and entryKind (tab|standalone-entry, default tab) are presentation
+// metadata consumed by the client navigation registry; both stay optional for existing callers.
+const CONTRIBUTION_FIELDS = ['id', 'title', 'view', 'switchId', 'description', 'readOnly', 'group', 'entryKind'];
 const VIEW_NAMES = new Set(VIEW_API_METHODS.filter((name) => name !== 'getView'));
 
 export function registerUiDefinition(switches) {
@@ -97,7 +99,9 @@ export class UiShell {
     if (this.#contributions.has(c.id)) throw new UiShellError('UI_CONTRIBUTION_CONFLICT', 'contribution already exists: ' + c.id);
     if (c.description !== undefined && typeof c.description !== 'string') throw new UiShellError('UI_INVALID', 'description must be a string');
     if (c.readOnly !== undefined && typeof c.readOnly !== 'boolean') throw new UiShellError('UI_INVALID', 'readOnly must be boolean');
-    const entry = Object.freeze({ id: c.id, title: c.title, view: c.view, switchId: c.switchId, description: c.description ?? '', readOnly: c.readOnly ?? false });
+    if (c.group !== undefined && c.group !== 'main' && c.group !== 'system') throw new UiShellError('UI_INVALID', 'contribution group must be main or system');
+    if (c.entryKind !== undefined && c.entryKind !== 'tab' && c.entryKind !== 'standalone-entry') throw new UiShellError('UI_INVALID', 'contribution entryKind must be tab or standalone-entry');
+    const entry = Object.freeze({ id: c.id, title: c.title, view: c.view, switchId: c.switchId, description: c.description ?? '', readOnly: c.readOnly ?? false, group: c.group ?? 'main', entryKind: c.entryKind ?? 'tab' });
     this.#contributions.set(entry.id, entry);
     return this.#describe(entry);
   }

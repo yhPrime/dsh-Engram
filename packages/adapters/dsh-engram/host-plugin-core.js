@@ -24,9 +24,45 @@ export function createExternalDisclosurePort(external, { isEnabled = null } = {}
 
 export const ENGRAM_VIEW_PATH = '/engram-api/view';
 export const ENGRAM_COMMAND_PATH = '/engram-api/command';
-const WORKBENCH_VIEWS = new Set(['home', 'star-map', 'knowledge-tree', 'inbox', 'skill-manager', 'runtime-trace', 'controls']);
+// m8-P6: view names come from the runtime contribution registry; runtimes/fakes without a contribution lister
+// (old host tests) fall back to the legacy built-in seven-name allowlist.
+const LEGACY_VIEW_NAMES = new Set(['home', 'star-map', 'knowledge-tree', 'inbox', 'skill-manager', 'runtime-trace', 'controls']);
 const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' };
 function json(status, payload) { return new Response(JSON.stringify(payload), { status, headers: JSON_HEADERS }); }
+/** Read the live contribution catalog once per view request (clientAdapter first, then uiShell); any failure -> null. */
+function readContributionCatalog(rt) {
+  try {
+    const services = rt && rt.services ? rt.services : null; if (!services) return null;
+    for (const source of [services.clientAdapter, services.uiShell]) {
+      if (!source || typeof source.listContributions !== 'function') continue;
+      const list = source.listContributions();
+      if (Array.isArray(list)) return list;
+    }
+  } catch { /* optional metadata never fails the view */ }
+  return null;
+}
+/** Whitelist projection: unknown fields and malformed entries never leave the host. */
+function projectContributionCatalog(list) {
+  if (!Array.isArray(list)) return null;
+  const out = []; const seen = new Set();
+  for (const entry of list) {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
+    if (typeof entry.id !== 'string' || !/^[a-z0-9][a-z0-9-]{1,63}$/.test(entry.id) || seen.has(entry.id)) continue;
+    seen.add(entry.id);
+    out.push({
+      id: entry.id,
+      title: typeof entry.title === 'string' ? entry.title.slice(0, 120) : '',
+      view: typeof entry.view === 'string' ? entry.view.slice(0, 64) : '',
+      switchId: typeof entry.switchId === 'string' ? entry.switchId.slice(0, 120) : '',
+      readOnly: entry.readOnly === true,
+      description: typeof entry.description === 'string' ? entry.description.slice(0, 300) : '',
+      group: entry.group === 'system' ? 'system' : 'main',
+      entryKind: entry.entryKind === 'standalone-entry' ? 'standalone-entry' : 'tab',
+      enabled: entry.enabled === true,
+    });
+  }
+  return out;
+}
 export function readExternalDigestState(file) { return readExternalState(file)?.digests ?? null; }
 export function writeExternalDigestState(file, digests) { const prev = readExternalState(file); return writeExternalState(file, { digests, ignored: prev?.ignored ?? [], disabled: prev?.disabled ?? [] }); }
 
@@ -127,12 +163,17 @@ export function createViewResource({ getRuntime, external = {} }) {
   return async (request) => {
     let name; let nodeId = null; let file = null;
     try { const url = new URL(request.url); name = url.searchParams.get('name'); nodeId = url.searchParams.get('nodeId'); file = url.searchParams.get('file'); } catch { return json(400, { ok: false, error: 'ENGRAM_VIEW_INVALID_URL' }); }
-    if (!name || !WORKBENCH_VIEWS.has(name)) return json(400, { ok: false, error: 'ENGRAM_VIEW_UNKNOWN' });
+    if (!name) return json(400, { ok: false, error: 'ENGRAM_VIEW_UNKNOWN' });
     if (nodeId !== null && ((name !== 'skill-manager' && name !== 'knowledge-tree') || nodeId.trim().length === 0)) return json(400, { ok: false, error: 'ENGRAM_VIEW_INVALID_OPTIONS' });
     if (file !== null && (name !== 'skill-manager' || nodeId === null || nodeId.trim().length === 0 || file.length === 0)) return json(400, { ok: false, error: 'ENGRAM_VIEW_INVALID_OPTIONS' });
     try {
       const rt = await getRuntime();
       if (!rt) return json(503, { ok: false, error: 'ENGRAM_RUNTIME_NOT_READY' });
+      // m8-P6: name validation runs against the live registry catalog (same read feeds the response contributions).
+      // Behavior change: an unknown name while the runtime is not ready now returns 503 instead of 400.
+      const contributionView = projectContributionCatalog(readContributionCatalog(rt));
+      const allowedNames = contributionView === null ? LEGACY_VIEW_NAMES : new Set(contributionView.map((entry) => entry.id));
+      if (!allowedNames.has(name)) return json(400, { ok: false, error: 'ENGRAM_VIEW_UNKNOWN' });
       if (name === 'skill-manager' && file !== null) {
         const gate = rt.services.clientAdapter.getView(name, {}) ?? null;
         if (!gate || gate.enabled === false) return json(403, { ok: false, error: 'ENGRAM_VIEW_DISABLED' });
@@ -208,6 +249,11 @@ export function createViewResource({ getRuntime, external = {} }) {
             viewOut = { ...viewOut, uiSwitches };
           }
         } catch { /* optional UI switch manifest never fails the view */ }
+      }
+      // m8-P6: every view (enabled or disabled) carries the whitelisted contribution catalog so the client can build
+      // navigation from the registry without an extra request. Missing lister or failing metadata omits the field.
+      if (viewOut && typeof viewOut === 'object' && contributionView !== null) {
+        viewOut = { ...viewOut, contributions: contributionView };
       }
       return json(200, { ok: true, view: viewOut });
     } catch (error) {

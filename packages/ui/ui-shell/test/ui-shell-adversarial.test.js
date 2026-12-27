@@ -29,13 +29,13 @@ const keys = (object) => Object.keys(object).sort();
 const VIEWS = ['overview', 'starMap', 'knowledgeTree', 'inbox', 'skillManager', 'runtimeTrace', 'controls'];
 
 const EXPECTED_WORKBENCHES = [
-  { id: 'home', title: '概览', view: 'home', switchId: 'ui.home' },
-  { id: 'star-map', title: '知识地图 / 星图', view: 'starMap', switchId: 'ui.star-map' },
-  { id: 'knowledge-tree', title: '知识树', view: 'knowledgeTree', switchId: 'ui.knowledge-tree' },
-  { id: 'inbox', title: '沉淀台', view: 'inbox', switchId: 'ui.inbox' },
-  { id: 'skill-manager', title: '技能管理', view: 'skillManager', switchId: 'ui.skill-manager' },
-  { id: 'runtime-trace', title: '运行轨迹', view: 'runtimeTrace', switchId: 'ui.runtime-trace' },
-  { id: 'controls', title: '控制台', view: 'controls', switchId: 'ui.controls' },
+  { id: 'home', title: '概览', view: 'home', switchId: 'ui.home', group: 'main', entryKind: 'tab' },
+  { id: 'star-map', title: '知识地图 / 星图', view: 'starMap', switchId: 'ui.star-map', group: 'main', entryKind: 'standalone-entry' },
+  { id: 'knowledge-tree', title: '知识树', view: 'knowledgeTree', switchId: 'ui.knowledge-tree', group: 'main', entryKind: 'tab' },
+  { id: 'inbox', title: '沉淀台', view: 'inbox', switchId: 'ui.inbox', group: 'main', entryKind: 'tab' },
+  { id: 'skill-manager', title: '技能管理', view: 'skillManager', switchId: 'ui.skill-manager', group: 'main', entryKind: 'tab' },
+  { id: 'runtime-trace', title: '运行轨迹', view: 'runtimeTrace', switchId: 'ui.runtime-trace', group: 'system', entryKind: 'tab' },
+  { id: 'controls', title: '控制台', view: 'controls', switchId: 'ui.controls', group: 'system', entryKind: 'tab' },
 ];
 const EXPECTED_SWITCH_DEFS = [
   ['ui.shell', true, undefined],
@@ -56,7 +56,7 @@ const EXPECTED_SWITCH_DEFS = [
   ['ui.star-map.enter-motion', true, ['ui.star-map']],
   ['ui.star-map.lod', true, ['ui.star-map']],
 ];
-const CONTRIBUTION_KEYS = ['description', 'enabled', 'id', 'readOnly', 'switchId', 'title', 'view'];
+const CONTRIBUTION_KEYS = ['description', 'enabled', 'entryKind', 'group', 'id', 'readOnly', 'switchId', 'title', 'view'];
 
 async function boot(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'engram-k7-adv-ui-'));
@@ -176,7 +176,7 @@ test('[REGRESSION] 17 UI switches: exact ids/titles/owners/defaults/dependencies
     assert.equal(typeof wb.description, 'string');
     assert.ok(wb.description.trim().length > 0);
   }
-  assert.deepEqual(UI_WORKBENCHES.map((entry) => ({ id: entry.id, title: entry.title, view: entry.view, switchId: entry.switchId })), EXPECTED_WORKBENCHES);
+  assert.deepEqual(UI_WORKBENCHES.map((entry) => ({ id: entry.id, title: entry.title, view: entry.view, switchId: entry.switchId, group: entry.group, entryKind: entry.entryKind })), EXPECTED_WORKBENCHES);
 });
 
 test('bootstrap/listContributions: complete switch manifest (other domains included), exact contribution mapping, enabled flags and frozen outer objects', async (t) => {
@@ -428,6 +428,8 @@ test('registerContribution validates every field, rejects unknown fields/switche
     { ...base, switchId: undefined }, { ...base, switchId: '' }, { ...base, switchId: 'no.such.switch' }, { ...base, switchId: 5 },
     { ...base, description: 5 }, { ...base, description: null },
     { ...base, readOnly: 'yes' }, { ...base, readOnly: 1 },
+    { ...base, group: 'x' }, { ...base, group: '' }, { ...base, group: 5 }, { ...base, group: null },
+    { ...base, entryKind: 'x' }, { ...base, entryKind: '' }, { ...base, entryKind: 5 }, { ...base, entryKind: null },
   ];
   for (const definition of invalidDefinitions) {
     assert.throws(() => ui.registerContribution(definition), uErr('UI_INVALID'), 'invalid definition ' + JSON.stringify(definition));
@@ -444,7 +446,7 @@ test('registerContribution validates every field, rejects unknown fields/switche
   const definition = { ...base, description: 'custom view', readOnly: true };
   const added = ui.registerContribution(definition);
   assert.deepEqual(keys(added), CONTRIBUTION_KEYS);
-  assert.deepEqual(added, { id: 'custom-map', title: 'Custom Map', view: 'starMap', switchId: 'ui.star-map', description: 'custom view', readOnly: true, enabled: true });
+  assert.deepEqual(added, { id: 'custom-map', title: 'Custom Map', view: 'starMap', switchId: 'ui.star-map', description: 'custom view', readOnly: true, group: 'main', entryKind: 'tab', enabled: true });
   assert.equal(Object.isFrozen(added), true);
   assert.equal(count(), 8);
   assert.deepEqual(ui.listContributions().map((c) => c.id), [...EXPECTED_WORKBENCHES.map((wb) => wb.id), 'custom-map']);
@@ -471,6 +473,12 @@ test('registerContribution validates every field, rejects unknown fields/switche
   assert.equal(minimal.description, '');
   assert.equal(minimal.readOnly, false);
   assert.equal(minimal.enabled, true);
+  assert.equal(minimal.group, 'main');
+  assert.equal(minimal.entryKind, 'tab');
+  const explicitMeta = ui.registerContribution({ id: 'meta-view', title: 'Meta View', view: 'home', switchId: 'ui.home', group: 'system', entryKind: 'standalone-entry' });
+  assert.equal(explicitMeta.group, 'system');
+  assert.equal(explicitMeta.entryKind, 'standalone-entry');
+  assert.equal(ui.listContributions().find((c) => c.id === 'meta-view').group, 'system');
 
   // definition getters are read exactly once while snapshotting
   let reads = 0;

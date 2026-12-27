@@ -142,6 +142,12 @@ window.__ModuleLoader__.load({
       '[data-engram-nav-position="top"] .engram-nav-expand { display: none; }',
       '.engram-scroll { min-width: 0; }',
       '@container engram (max-width: 760px) { [data-engram-nav-expanded="true"] .engram-tabs[aria-orientation="vertical"] { width: 48px; } .engram-tabs[aria-orientation="vertical"] { width: 48px; } [data-engram-client] .engram-tabs[aria-orientation="vertical"] .engram-tab-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } [data-engram-nav-expanded="true"] .engram-tabs[aria-orientation="vertical"] .engram-tab-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } [data-engram-client] .engram-tabs[aria-orientation="vertical"] .engram-tab { flex: 0 0 auto; min-width: 0; } [data-engram-client] .engram-tabs[aria-orientation="horizontal"] .engram-tab { flex: 0 0 auto; min-width: 88px; } }',
+      /* m8-P6 registry navigation groups: wrappers are layout-transparent; group labels are visual section headers, not tabs. */
+      '.engram-nav-group { display: contents; }',
+      '.engram-nav-group-label { align-self: center; padding: var(--eng-s1) var(--eng-s2); color: var(--eng-ink-3); font-size: var(--eng-fs-caption); font-weight: var(--eng-fw-semibold); white-space: nowrap; }',
+      '[data-engram-client] .engram-tabs[aria-orientation="vertical"] .engram-nav-group-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }',
+      '[data-engram-nav-expanded="true"] .engram-tabs[aria-orientation="vertical"] .engram-nav-group-label { position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: nowrap; }',
+      '@container engram (max-width: 760px) { [data-engram-nav-expanded="true"] .engram-tabs[aria-orientation="vertical"] .engram-nav-group-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }',
     ].join('\n');
     const WORKBENCH_CSS = [
       '[data-engram-client] .ew-studio { display: flex; flex-direction: column; gap: var(--eng-s4); padding-bottom: var(--eng-s2); }',
@@ -447,11 +453,73 @@ window.__ModuleLoader__.load({
       '@media (max-width: 760px) { .engram-star-hud { padding: var(--eng-s2); } .engram-star-hud-panel { max-width: 100%; padding: var(--eng-s2); } .engram-star-hud-controls { gap: var(--eng-s1); } .engram-star-legend-panel .engram-legend { max-height: 18vh; } }',
       '@media (prefers-reduced-motion: reduce) { .engram-star-overlay *, .engram-star-overlay *::before, .engram-star-overlay *::after { transition: none !important; animation: none !important; } }',
     ].join('\n');
-    const WORKBENCHES = [
-      ['home', 'workbench.home', 'overview'],
-      ['knowledge-tree', 'workbench.knowledge-tree', 'tree'], ['inbox', 'workbench.inbox', 'inbox'],
-      ['skill-manager', 'workbench.skill-manager', 'skills'], ['runtime-trace', 'workbench.runtime-trace', 'trace'], ['controls', 'workbench.controls', 'controls'],
-    ];
+    // m8-P6 registry-driven navigation: tabs come from the host view response's contribution catalog. These pure
+    // helpers parse/clamp untrusted entries, resolve labels (client i18n -> contribution.title -> id), skip standalone
+    // entries, and order groups main -> system -> other while keeping registration order inside each group.
+    const NAV_GROUP_ORDER = Object.freeze(['main', 'system', 'other']);
+    const TAB_ICONS = Object.freeze({ home: 'overview', 'knowledge-tree': 'tree', inbox: 'inbox', 'skill-manager': 'skills', 'runtime-trace': 'trace', controls: 'controls' });
+    const DEFAULT_TAB_ICON = 'workbench';
+    const BUILTIN_RENDERER_IDS = Object.freeze(['home', 'knowledge-tree', 'inbox', 'skill-manager', 'runtime-trace', 'controls']);
+    // transitional fallback: read only when a view response omits the contribution catalog (old host/proxy or legacy fixtures).
+    const LEGACY_BASELINE_TABS = Object.freeze([
+      Object.freeze({ id: 'home', title: '概览', group: 'main', icon: 'overview', switchId: 'ui.home', description: 'Read-only overview of pending work, domains, switches and anomalies.' }),
+      Object.freeze({ id: 'knowledge-tree', title: '知识树', group: 'main', icon: 'tree', switchId: 'ui.knowledge-tree', description: 'Theme/type knowledge tree.' }),
+      Object.freeze({ id: 'inbox', title: '沉淀台', group: 'main', icon: 'inbox', switchId: 'ui.inbox', description: 'Review candidates and pending draft actions.' }),
+      Object.freeze({ id: 'skill-manager', title: '技能管理', group: 'main', icon: 'skills', switchId: 'ui.skill-manager', description: 'Self-managed skills and lifecycle actions.' }),
+      Object.freeze({ id: 'runtime-trace', title: '运行轨迹', group: 'system', icon: 'trace', switchId: 'ui.runtime-trace', description: 'Governance runs and GAM outbox.' }),
+      Object.freeze({ id: 'controls', title: '控制台', group: 'system', icon: 'controls', switchId: 'ui.controls', description: 'Feature switch manifest and enabled state.' }),
+    ]);
+    const CONTRIBUTION_ID_PATTERN = /^[a-z0-9][a-z0-9-]{1,63}$/;
+    function contributionText(value, limit) { return typeof value === 'string' ? value.slice(0, limit) : ''; }
+    function parseContributions(raw) {
+      if (!Array.isArray(raw)) return { list: null, errors: [] };
+      const list = []; const errors = []; const seen = new Set();
+      for (let index = 0; index < raw.length; index += 1) {
+        const entry = raw[index];
+        if (!entry || typeof entry !== 'object' || Array.isArray(entry)) { errors.push({ index, id: null, reason: 'invalid-entry' }); continue; }
+        const id = entry.id;
+        if (typeof id !== 'string' || !CONTRIBUTION_ID_PATTERN.test(id)) { errors.push({ index, id: null, reason: 'invalid-id' }); continue; }
+        if (seen.has(id)) { errors.push({ index, id, reason: 'duplicate-id' }); continue; }
+        seen.add(id);
+        const group = entry.group === 'main' || entry.group === 'system' || entry.group === 'other' ? entry.group : 'other';
+        list.push({ id, title: contributionText(entry.title, 120).trim(), description: contributionText(entry.description, 300).trim(), group, entryKind: entry.entryKind === 'standalone-entry' ? 'standalone-entry' : 'tab', switchId: contributionText(entry.switchId, 120) });
+      }
+      return { list, errors };
+    }
+    function resolveTitle(contribution) {
+      const id = contribution && typeof contribution.id === 'string' ? contribution.id : '';
+      const key = 'workbench.' + id;
+      const localized = tr(key);
+      if (localized !== key) return localized;
+      const title = contribution && typeof contribution.title === 'string' ? contribution.title.trim() : '';
+      return title.length > 0 ? title : id;
+    }
+    function resolveNavTabs(parsed) {
+      const source = parsed && Array.isArray(parsed.list) ? parsed.list : LEGACY_BASELINE_TABS;
+      const candidates = [];
+      for (const item of source) {
+        if (!item || typeof item !== 'object') continue;
+        if (item.entryKind === 'standalone-entry' || item.id === 'star-map') continue;
+        const group = NAV_GROUP_ORDER.includes(item.group) ? item.group : 'other';
+        candidates.push({ ...item, group });
+      }
+      const ordered = [];
+      for (const group of NAV_GROUP_ORDER) for (const item of candidates) if (item.group === group) ordered.push(item);
+      return ordered.map((item) => ({
+        id: item.id, label: resolveTitle(item), icon: TAB_ICONS[item.id] || DEFAULT_TAB_ICON, group: item.group,
+        switchId: typeof item.switchId === 'string' ? item.switchId : '',
+        description: typeof item.description === 'string' ? item.description : '',
+        rawTitle: typeof item.title === 'string' ? item.title : '',
+      }));
+    }
+    function groupNavTabs(tabs) {
+      const list = Array.isArray(tabs) ? tabs : []; const groups = [];
+      for (const group of NAV_GROUP_ORDER) {
+        const items = list.filter((tab) => tab && tab.group === group);
+        if (items.length > 0) groups.push({ group, labelKey: 'nav.group.' + group, tabs: items });
+      }
+      return groups;
+    }
     const messages = {
       en: {
         'workbench.home': 'Overview',
@@ -516,6 +584,9 @@ window.__ModuleLoader__.load({
     messages.zh['star.description'] = '全屏深空星图：Engram 根恒星居中，主题是主星，当前展开主题下的记忆、经验、技能与规则环绕其运行。拖拽平移，按住 Shift 拖拽旋转，滚轮缩放，双击节点聚焦。';
     messages.en['star.interactionHint'] = 'Drag to pan, Shift+drag to rotate, scroll to zoom, double-click a node to focus, double-click empty space to reset, F focuses the selection and 0 resets the view. Arrow keys step through the visible units.';
     messages.zh['star.interactionHint'] = '拖拽平移，按住 Shift 拖拽旋转，滚轮缩放，双击节点聚焦，双击空白处复位，F 聚焦当前选中，0 重置视角；方向键逐个浏览可见单元。';
+    // m8-P6 registry copy: group labels, malformed-catalog notice and the generic unrendered-workbench fallback (en/zh paired).
+    Object.assign(messages.en, { 'nav.group.main': 'Main', 'nav.group.system': 'System', 'nav.group.other': 'Other', 'nav.contrib.invalid': '{count} invalid contribution entries were ignored: {ids}', 'wb.unrendered.title': 'This workbench has no built-in renderer yet', 'wb.unrendered.body': 'Registered {title} ({id}), but this client has no renderer for it. Open Controls to manage its feature switches.' });
+    Object.assign(messages.zh, { 'nav.group.main': '主区', 'nav.group.system': '系统', 'nav.group.other': '其他', 'nav.contrib.invalid': '已忽略 {count} 条无效贡献：{ids}', 'wb.unrendered.title': '这个工作台还没有内置渲染器', 'wb.unrendered.body': '已注册 {title}（{id}），但当前客户端没有它的渲染器。可打开控制台管理它的功能开关。' });
     let localeRuntime = null;
     const fallback = (key, params) => interpolate(Object.prototype.hasOwnProperty.call(messages.en, key) ? messages.en[key] : key, params);
     let tr = fallback;
@@ -537,6 +608,7 @@ window.__ModuleLoader__.load({
       skills: ['M5 4h10l4 4v12H5z', 'M8 12h8', 'M8 16h5'],
       trace: ['M3 12h4l2-6 4 12 2-6h6'],
       controls: ['M5 7h14', 'M5 12h14', 'M5 17h14', 'M9 5v4', 'M15 10v4', 'M11 15v4'],
+      workbench: ['M4 4h16v16H4z', 'M4 9h16', 'M9 9v11'],
       'position-top': ['M4 4h16v5H4z', 'M4 12h16v8H4z'],
       'position-left': ['M4 4h5v16H4z', 'M12 4h8v16h-8z'],
       'position-right': ['M4 4h8v16H4z', 'M15 4h5v16h-5z'],
@@ -4499,10 +4571,9 @@ const ENGRAM_TYPE_VISUAL_DATA = {"version":1,"geometries":{"icosahedron":{"id":"
         h('div', null, String(error || '')),
         h('div', { className: 'wb-inline', style: { marginTop: '10px' } }, WbRetry({ onRetry })));
     }
-    function WbSkeleton({ active }) {
-      const entry = WORKBENCHES.find(([id]) => id === active);
+    function WbSkeleton({ active, title }) {
       return h('div', { className: 'wb-page', 'data-engram-loading': active || 'true', 'aria-busy': 'true' },
-        WbPageHeader({ title: entry ? tr(entry[1]) : '' }),
+        WbPageHeader({ title: title || '' }),
         h('div', { className: 'wb-skel-card' }, h('div', { className: 'wb-skel', style: { width: '24%', height: '14px' } }), h('div', { className: 'wb-skel', style: { width: '45%', height: '22px' } }), h('div', { className: 'wb-skel', style: { width: '72%' } })),
         h('div', { className: 'wb-split' }, h('div', { className: 'wb-skel-card' }, h('div', { className: 'wb-skel' }), h('div', { className: 'wb-skel', style: { width: '74%' } }), h('div', { className: 'wb-skel', style: { width: '86%' } })), h('div', { className: 'wb-skel-card' }, h('div', { className: 'wb-skel', style: { width: '52%' } }), h('div', { className: 'wb-skel' }), h('div', { className: 'wb-skel', style: { width: '82%' } }))),
         h('span', { className: 'wb-meta' }, tr('wb.loading')));
@@ -5240,6 +5311,9 @@ const ENGRAM_TYPE_VISUAL_DATA = {"version":1,"geometries":{"icosahedron":{"id":"
       const scrollRef = useRef(null);
       const entryRef = useRef(null);
       const starWasOpenRef = useRef(false);
+      // m8-P6 contribution catalog ref is appended after the P5 refs so every earlier hook index stays stable.
+      const contributionsRef = useRef({ list: null, errors: [] });
+      const tabsNow = () => resolveNavTabs(contributionsRef.current);
       const busy = commandState.status === 'running' || payload.refreshing === true;
       const doRefresh = () => setRefreshKey(refreshKey + 1);
       const selectWorkbench = (id) => { guardRef.current = null; setSkillFocus(null); setPendingNav(null); setTabFocus(null); setCommand({ status: 'idle', message: '' }); setActive(id); };
@@ -5281,7 +5355,7 @@ const ENGRAM_TYPE_VISUAL_DATA = {"version":1,"geometries":{"icosahedron":{"id":"
         if (tab === 'inbox') { openInbox(target.mode, target.id); return; }
         if (tab === 'skill-manager') { if (typeof target.skillId === 'string' && target.skillId.length > 0) openSkill(target.skillId); else selectWorkbench('skill-manager'); return; }
         if (tab === 'controls') { if (typeof target.switchId === 'string' && target.switchId.length > 0) openControlSwitch(target.switchId); else selectWorkbench('controls'); return; }
-        if (typeof tab === 'string' && WORKBENCHES.some(([id]) => id === tab)) selectWorkbench(tab);
+        if (typeof tab === 'string' && tabsNow().some((entry) => entry.id === tab)) selectWorkbench(tab);
       };
       useEffect(() => {
         let cancelled = false;
@@ -5350,6 +5424,14 @@ const ENGRAM_TYPE_VISUAL_DATA = {"version":1,"geometries":{"icosahedron":{"id":"
       // uiSwitches clears it so missing data always means off -> baseline top bar; loading/error renders (no view) keep it.
       if (view) navSwitchesRef.current = Array.isArray(view.uiSwitches) ? view.uiSwitches : null;
       const navSwitches = Array.isArray(navSwitchesRef.current) ? navSwitchesRef.current : [];
+      // m8-P6: the latest contribution catalog rides every view response. A ready view without contributions resets to
+      // the transitional baseline; loading/error renders (no view) keep the last parsed catalog.
+      if (view) contributionsRef.current = parseContributions(view.contributions);
+      const contributions = contributionsRef.current;
+      const navTabs = resolveNavTabs(contributions);
+      const tabGroups = groupNavTabs(navTabs);
+      const contributionErrors = Array.isArray(contributions.errors) ? contributions.errors : [];
+      const contributionErrorSummary = contributionErrors.slice(0, 8).map((entry) => entry.id || ('#' + (entry.index + 1))).join(', ');
       const starUiSwitch = navSwitches.find((sw) => sw && sw.id === 'ui.star-map');
       const starEntryDisabled = Boolean(starUiSwitch && starUiSwitch.enabled === false);
       const starOpen = starStore.state.open === true;
@@ -5397,17 +5479,18 @@ const ENGRAM_TYPE_VISUAL_DATA = {"version":1,"geometries":{"icosahedron":{"id":"
         const vertical = navPosition !== 'top';
         const prevKey = vertical ? 'ArrowUp' : 'ArrowLeft';
         const nextKey = vertical ? 'ArrowDown' : 'ArrowRight';
-        let index = WORKBENCHES.findIndex(([id]) => id === active);
+        let index = navTabs.findIndex((tab) => tab.id === active);
         if (index < 0) index = 0;
         let next = -1;
         if (event.key === 'Home') next = 0;
-        else if (event.key === 'End') next = WORKBENCHES.length - 1;
-        else if (event.key === prevKey) next = (index - 1 + WORKBENCHES.length) % WORKBENCHES.length;
-        else if (event.key === nextKey) next = (index + 1) % WORKBENCHES.length;
+        else if (event.key === 'End') next = navTabs.length - 1;
+        else if (event.key === prevKey) next = (index - 1 + navTabs.length) % navTabs.length;
+        else if (event.key === nextKey) next = (index + 1) % navTabs.length;
         else return;
+        if (next < 0 || !navTabs[next]) return;
         if (event.preventDefault) event.preventDefault();
         if (busy || pendingNav) return;
-        const targetId = WORKBENCHES[next][0];
+        const targetId = navTabs[next].id;
         if (targetId === active) return;
         const guarded = active === 'skill-manager' && guardRef.current && guardRef.current.dirty;
         requestTab(targetId);
@@ -5440,11 +5523,10 @@ const ENGRAM_TYPE_VISUAL_DATA = {"version":1,"geometries":{"icosahedron":{"id":"
           if (entryEl && typeof entryEl.focus === 'function') { try { entryEl.focus(); } catch (error) { /* focus is best-effort */ } }
         }
       }, [starOpen]);
-      const activeEntry = WORKBENCHES.find(([id]) => id === active);
-      const activeTitleKey = activeEntry ? activeEntry[1] : 'workbench.home';
-      const activeTitle = tr(activeTitleKey);
+      const activeTab = navTabs.find((tab) => tab.id === active);
+      const activeTitle = activeTab ? activeTab.label : tr('workbench.home');
       let workbench = null;
-      if (payload.status === 'loading') workbench = WbSkeleton({ active });
+      if (payload.status === 'loading') workbench = WbSkeleton({ active, title: activeTab ? activeTab.label : '' });
       else if (payload.status === 'error') workbench = h('div', { className: 'wb-page' }, WbPageHeader({ title: activeTitle }), WbPageError({ error: payload.error, onRetry: () => setRefreshKey(refreshKey + 1) }));
       else if (view && view.enabled === false) workbench = h('div', { className: 'wb-page', 'data-engram-view-disabled': active }, WbPageHeader({ title: activeTitle }),
         h('div', { className: 'wb-empty' }, h('strong', null, tr('view.disabled')), view.reason ? h('div', null, tr('wb.disabled.reason', { reason: String(view.reason) })) : null,
@@ -5455,7 +5537,16 @@ const ENGRAM_TYPE_VISUAL_DATA = {"version":1,"geometries":{"icosahedron":{"id":"
       else if (active === 'skill-manager') workbench = h(SkillStudioPanel, { data: workbenchData || {}, external: view && view.external ? view.external : null, busy, onCommand: runCommand, reviewer, onReviewerChange: setReviewer, focusId: skillFocus, onFocusConsumed: () => setSkillFocus(null), guardRef });
       else if (active === 'runtime-trace') workbench = h(TracePanel, { data: workbenchData || {} });
       else if (active === 'controls') workbench = h(ControlsPanel, { data: workbenchData || {}, busy, onCommand: runCommand, focusId: tabFocus && tabFocus.tab === 'controls' ? tabFocus.switchId || null : null, onFocusConsumed: () => setTabFocus(null) });
-      else if (!activeEntry) workbench = h('div', { className: 'wb-page', 'data-engram-unknown-view': String(active) }, WbPageHeader({ title: activeTitle }), h('div', { className: 'wb-empty' }, h('strong', null, tr('wb.error.title'))));
+      else if (activeTab) {
+        // m8-P6 generic fallback for registry contributions without a built-in renderer: metadata only, no raw View data, no commands.
+        const controlsVisible = navTabs.some((tab) => tab.id === 'controls');
+        workbench = h('div', { className: 'wb-page', 'data-engram-unrendered-workbench': active }, WbPageHeader({ title: activeTitle }),
+          h('div', { className: 'wb-empty' }, h('strong', null, tr('wb.unrendered.title')),
+            h('p', null, tr('wb.unrendered.body', { title: activeTitle, id: active })),
+            activeTab.description ? h('p', { className: 'wb-meta', 'data-engram-unrendered-description': '' }, activeTab.description) : null,
+            controlsVisible ? h('div', { style: { marginTop: '10px' } }, h('button', { type: 'button', className: 'ew-btn', 'data-engram-open-controls': '', onClick: () => requestTab('controls') }, tr('wb.disabled.gotoControls'))) : null));
+      }
+      else if (!activeTab) workbench = h('div', { className: 'wb-page', 'data-engram-unknown-view': String(active) }, WbPageHeader({ title: activeTitle }), h('div', { className: 'wb-empty' }, h('strong', null, tr('wb.error.title'))));
       const guardUI = pendingNav ? h('div', { className: 'wb-notice wb-error', role: 'alert', 'data-engram-nav-guard': pendingNav.kind, style: { marginBottom: '12px' } },
         h('div', null, tr('wb.guard.prompt')),
         h('div', { className: 'wb-inline', style: { marginTop: '9px' } },
@@ -5475,7 +5566,10 @@ const ENGRAM_TYPE_VISUAL_DATA = {"version":1,"geometries":{"icosahedron":{"id":"
         navModeOn && navNotice ? h('div', { className: 'engram-nav-notice', role: 'status', 'aria-live': 'polite', 'data-engram-nav-notice': navNotice.kind }, tr('nav.pref.' + navNotice.kind, navNotice.params || undefined)) : null,
         h('div', { className: 'engram-body' },
           h('div', { className: 'engram-nav' },
-            h('div', { role: 'tablist', id: 'engram-nav-tablist', className: 'engram-tabs', 'aria-label': tr('nav.label'), 'aria-orientation': navPosition === 'top' ? 'horizontal' : 'vertical', onKeyDown: onNavKeyDown }, ...WORKBENCHES.map(([id, title, icon]) => h('button', { key: id, ref: (node) => { navTabRefs.current[id] = node; }, type: 'button', role: 'tab', id: 'engram-tab-' + id, className: 'engram-tab', 'data-engram-tab': id, 'aria-controls': 'engram-tabpanel', 'aria-selected': active === id ? 'true' : 'false', tabIndex: active === id ? 0 : -1, disabled: busy || (!!pendingNav && active !== id), title: tr(title), onClick: () => requestTab(id) }, uiIcon(icon, 16), h('span', { className: 'engram-tab-label' }, tr(title))))),
+            contributionErrors.length > 0 ? h('div', { className: 'engram-nav-notice', role: 'status', 'data-engram-contribution-error': String(contributionErrors.length) }, tr('nav.contrib.invalid', { count: contributionErrors.length, ids: contributionErrorSummary })) : null,
+            h('div', { role: 'tablist', id: 'engram-nav-tablist', className: 'engram-tabs', 'aria-label': tr('nav.label'), 'aria-orientation': navPosition === 'top' ? 'horizontal' : 'vertical', onKeyDown: onNavKeyDown }, ...tabGroups.map((group) => h('div', { key: 'group:' + group.group, role: 'presentation', className: 'engram-nav-group', 'data-engram-nav-group': group.group },
+              h('span', { className: 'engram-nav-group-label', 'aria-hidden': 'true' }, tr(group.labelKey)),
+              ...group.tabs.map((tab) => h('button', { key: tab.id, ref: (node) => { navTabRefs.current[tab.id] = node; }, type: 'button', role: 'tab', id: 'engram-tab-' + tab.id, className: 'engram-tab', 'data-engram-tab': tab.id, 'data-engram-nav-group': tab.group, 'aria-controls': 'engram-tabpanel', 'aria-selected': active === tab.id ? 'true' : 'false', tabIndex: active === tab.id ? 0 : -1, disabled: busy || (!!pendingNav && active !== tab.id), title: tab.label, onClick: () => requestTab(tab.id) }, uiIcon(tab.icon, 16), h('span', { className: 'engram-tab-label' }, tab.label)))))),
             navModeOn ? h('button', { type: 'button', className: 'engram-nav-expand', 'data-engram-nav-expand': '', 'aria-expanded': navExpanded ? 'true' : 'false', 'aria-controls': 'engram-nav-tablist', 'aria-label': tr(navExpanded ? 'nav.collapse' : 'nav.expand'), title: tr(navExpanded ? 'nav.collapse' : 'nav.expand'), onClick: toggleNavExpand }, uiIcon(navExpanded ? 'chevron-left' : 'chevron-right', 16)) : null),
           h('div', { className: 'engram-scroll', ref: scrollRef, 'data-engram-scroll': '' }, h('div', { role: 'tabpanel', id: 'engram-tabpanel', className: 'engram-workbench', 'data-engram-view-status': payload.status, 'aria-busy': busy || payload.refreshing ? 'true' : 'false', 'aria-labelledby': 'engram-tab-' + active },
             h('div', { role: 'status', 'aria-live': 'polite', 'data-engram-command-status': commandState.status, style: { display: commandState.message ? 'block' : 'none', fontSize: '12px', marginBottom: '10px', color: commandState.status === 'error' ? THEME.accent : THEME.muted } }, commandState.message),
@@ -5523,6 +5617,11 @@ const ENGRAM_TYPE_VISUAL_DATA = {"version":1,"geometries":{"icosahedron":{"id":"
         getStarCamera: () => starStore.camera,
         getStarStore: () => starStore,
       }),
+      enumerable: false, writable: false, configurable: false,
+    });
+    // m8-P6 shell registry test seam: pure catalog/navigation helpers and transitional constants; non-enumerable.
+    Object.defineProperty(engramPlugin, '__shell', {
+      value: Object.freeze({ parseContributions, resolveNavTabs, groupNavTabs, resolveTitle, LEGACY_BASELINE_TABS, NAV_GROUP_ORDER, BUILTIN_RENDERER_IDS }),
       enumerable: false, writable: false, configurable: false,
     });
     return engramPlugin;
