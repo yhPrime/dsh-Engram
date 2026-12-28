@@ -136,8 +136,7 @@ window.__ModuleLoader__.load({
       '[data-engram-nav-expanded="true"] .engram-tabs[aria-orientation="vertical"] { width: 184px; }',
       '[data-engram-nav-expanded="true"] .engram-tabs[aria-orientation="vertical"] .engram-tab { justify-content: flex-start; }',
       '[data-engram-nav-expanded="true"] .engram-tabs[aria-orientation="vertical"] .engram-tab-label { position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: nowrap; }',
-      '[data-engram-nav-position="left"] .engram-body, [data-engram-nav-position="right"] .engram-body { flex-direction: row; gap: var(--eng-s3); align-items: stretch; }',
-      '[data-engram-nav-position="right"] .engram-nav { order: 2; }',
+      '[data-engram-nav-position="left"] .engram-body { flex-direction: row; gap: var(--eng-s3); align-items: stretch; }',
       '.engram-nav-expand { display: inline-flex; align-items: center; justify-content: center; align-self: flex-start; flex: 0 0 auto; width: 100%; min-height: 30px; padding: var(--eng-s1); border-radius: var(--eng-r-md); }',
       '[data-engram-nav-position="top"] .engram-nav-expand { display: none; }',
       '.engram-scroll { min-width: 0; }',
@@ -148,6 +147,27 @@ window.__ModuleLoader__.load({
       '[data-engram-client] .engram-tabs[aria-orientation="vertical"] .engram-nav-group-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }',
       '[data-engram-nav-expanded="true"] .engram-tabs[aria-orientation="vertical"] .engram-nav-group-label { position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: nowrap; }',
       '@container engram (max-width: 760px) { [data-engram-nav-expanded="true"] .engram-tabs[aria-orientation="vertical"] .engram-nav-group-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }',
+      /* m8.1 shell unification: compact single-row header, two navigation positions, entry/layout follow the menu. */
+      '.engram-shell { position: relative; padding: var(--eng-s4) var(--eng-s6) var(--eng-s3); }',
+      '.engram-topline { align-items: center; }',
+      '.engram-hero { flex-wrap: nowrap; align-items: center; gap: var(--eng-s2); margin-bottom: var(--eng-s3); }',
+      '.engram-hero-copy { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--eng-s1) var(--eng-s2); min-width: 0; }',
+      '.engram-hero-copy .engram-overline { margin-bottom: 0; }',
+      '.engram-hero-copy .engram-subtitle { margin-top: 0; }',
+      '.engram-hero-actions { flex: 0 0 auto; }',
+      '@container engram (max-width: 760px) { .engram-shell { padding: var(--eng-s3); } .engram-hero { flex-wrap: wrap; align-items: center; } .engram-hero-copy { flex: 1 1 auto; } .engram-title { font-size: var(--eng-fs-page); } }',
+      '.engram-nav-star { display: flex; align-items: center; justify-content: center; flex: 0 0 36px; width: 36px; }',
+      '[data-engram-nav-position="left"] .engram-nav-star { flex: 0 0 auto; width: 100%; }',
+      '.engram-nav-option-label { display: inline; }',
+      '[data-engram-nav-position="top"] .engram-nav { flex-direction: row; align-items: center; gap: var(--eng-s2); min-width: 0; margin-bottom: var(--eng-s4); }',
+      '[data-engram-nav-position="top"] .engram-nav .engram-tabs { flex: 1 1 auto; min-width: 0; margin-bottom: 0; }',
+      '[data-engram-nav-position="left"] .engram-nav { align-self: stretch; }',
+      '.engram-nav-layout { flex: 0 0 auto; align-self: flex-end; }',
+      '[data-engram-nav-position="top"] .engram-nav-layout { align-self: center; }',
+      '[data-engram-nav-position="left"][data-engram-nav-expanded="false"] .engram-nav-layout { flex-direction: column; align-self: center; }',
+      '[data-engram-nav-position="left"][data-engram-nav-expanded="false"] .engram-nav-option-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }',
+      '[data-engram-nav-position="left"] .engram-nav-layout { margin-top: auto; }',
+      '@container engram (max-width: 760px) { [data-engram-nav-position="left"] .engram-nav-option-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } [data-engram-nav-position="left"] .engram-nav-layout { flex-direction: column; align-self: center; } }',
     ].join('\n');
     const WORKBENCH_CSS = [
       '[data-engram-client] .ew-studio { display: flex; flex-direction: column; gap: var(--eng-s4); padding-bottom: var(--eng-s2); }',
@@ -422,13 +442,12 @@ window.__ModuleLoader__.load({
       '.engram-star-entry[data-engram-star-entry-state="open"] { color: var(--eng-ink); background: var(--eng-surface-2); }',
       '.engram-star-entry[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }',
       '.engram-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }',
-      '.engram-star-overlay { position: absolute; inset: 0; overflow: hidden; color: var(--eng-ink); background: var(--eng-bg); }',
+      '.engram-star-overlay { position: absolute; inset: 0; overflow: hidden; z-index: 5; color: var(--eng-ink); background: var(--eng-bg); }',
       '.engram-star-overlay:focus-visible { outline: none; }',
-      '.engram-star-stage { position: absolute; inset: 0; overflow: hidden; transform-origin: 0 0; }',
+      '.engram-star-stage { position: absolute; inset: 0; overflow: hidden; }',
       '.engram-star-stage-inner { position: absolute; inset: 0; }',
       '.engram-star-canvas-wrap { position: absolute; inset: 0; overflow: hidden; }',
       '.engram-star-overlay .engram-star-canvas-wrap canvas { display: block; width: 100%; height: 100%; touch-action: none; user-select: none; }',
-      '.engram-star-close { position: absolute; z-index: 3; }',
       '.engram-star-hud { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; justify-content: space-between; gap: var(--eng-s2); padding: var(--eng-s3); pointer-events: none; min-width: 0; }',
       '.engram-star-hud-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: var(--eng-s2); min-width: 0; pointer-events: none; }',
       '.engram-star-hud-bottom { align-items: flex-end; }',
@@ -444,6 +463,8 @@ window.__ModuleLoader__.load({
       '.engram-star-legend-panel .engram-legend { flex-wrap: wrap; max-height: 22vh; overflow: auto; overscroll-behavior: contain; }',
       '.engram-star-notice { pointer-events: auto; display: flex; flex-wrap: wrap; align-items: center; gap: var(--eng-s2); max-width: min(100%, 460px); padding: var(--eng-s2) var(--eng-s3); border: 0; border-radius: var(--eng-r-lg); background: color-mix(in srgb, var(--eng-bg) 82%, transparent); color: var(--eng-ink); font-size: var(--eng-fs-meta); }',
       '.engram-star-switch-error { color: var(--eng-ink); font-size: var(--eng-fs-meta); }',
+      '.engram-star-switch-reason { color: var(--eng-ink-2); font-size: var(--eng-fs-meta); }',
+      '.engram-star-dismiss { display: inline-flex; align-items: center; gap: var(--eng-s1); font-weight: var(--eng-fw-semibold); }',
       '.engram-star-detail { width: 100%; max-height: none; }',
       '.engram-star-detail-title { display: flex; align-items: center; gap: var(--eng-s2); font-size: var(--eng-fs-title-sm); font-weight: var(--eng-fw-semibold); margin-bottom: var(--eng-s1); overflow-wrap: anywhere; }',
       '.engram-star-detail-actions { display: flex; flex-wrap: wrap; gap: var(--eng-s2); margin-top: var(--eng-s2); }',
@@ -575,13 +596,13 @@ window.__ModuleLoader__.load({
     Object.assign(messages.en, {"studio.batch.title":"Pending review queue (batch)","studio.batch.stats":"Pending {pending} · Stale {stale}","studio.batch.selectAll":"Select all drafts","studio.batch.selectOne":"Select {name}","studio.batch.view":"View","studio.batch.age":"Draft age {days} days","studio.batch.staleHint":"Retire suggested (advice only) · {days} days ≥ {threshold} days","studio.batch.reason":"Retirement reason (required)","studio.batch.tags":"Tags (comma separated, max 16)","studio.batch.action.activate":"Approve selected","studio.batch.action.retire":"Retire selected","studio.batch.action.label":"Rewrite tags","studio.batch.confirmTitle":"Confirm batch {decision}","studio.batch.confirmLine":"{title} · rev {revision} · {revHash}","studio.batch.confirmNote":"Activation moves each draft to active. Retirement keeps content for restore. Tag rewriting only changes draft tags. Nothing is applied before you confirm.","studio.batch.confirm":"Confirm","studio.batch.cancel":"Cancel","studio.batch.running":"Batch review is running…","studio.batch.resultTitle":"{decision}: {succeeded} succeeded · {failed} failed","studio.batch.resultItemOk":"{title} · succeeded","studio.batch.resultItemFailed":"{title} · failed · {code}","studio.batch.error":"Batch review did not run: {code}","studio.batch.empty":"No drafts to review.","studio.batch.disabledHint":"Select drafts, enter a reviewer and provide the required reason or tags.","studio.batch.allOk":"All requested items succeeded.","studio.batch.partial":"Partial result: some items failed and stay selected.","studio.batch.failed":"No item succeeded.","studio.batch.staleOnly":"Retire suggested is advice only; nothing is retired automatically."});
     Object.assign(messages.zh, {"studio.batch.title":"待审队列（批量审）","studio.batch.stats":"待审 {pending} 条 · 超龄 {stale} 条","studio.batch.selectAll":"全选草案","studio.batch.selectOne":"选择 {name}","studio.batch.view":"查看","studio.batch.age":"草案已停留 {days} 天","studio.batch.staleHint":"建议退役（仅建议）· {days} 天 ≥ {threshold} 天","studio.batch.reason":"退役原因（必填）","studio.batch.tags":"标签（逗号分隔，最多 16 项）","studio.batch.action.activate":"批准所选","studio.batch.action.retire":"退役所选","studio.batch.action.label":"改写标签","studio.batch.confirmTitle":"确认批量{action}","studio.batch.confirmLine":"{title} · 版本 {revision} · {revHash}","studio.batch.confirmNote":"批准后进入生效中；退役后内容保留可恢复；改写标签只改待审草案标签。确认前不会应用任何变更。","studio.batch.confirm":"确认执行","studio.batch.cancel":"取消","studio.batch.running":"批量审批执行中…","studio.batch.resultTitle":"{decision}：成功 {succeeded} 条 · 失败 {failed} 条","studio.batch.resultItemOk":"{title} · 成功","studio.batch.resultItemFailed":"{title} · 失败 · {code}","studio.batch.error":"批量审批未执行：{code}","studio.batch.empty":"没有待审草案。","studio.batch.disabledHint":"请勾选草案、填写审批人并补齐必填原因或合法标签。","studio.batch.allOk":"全部请求条目已成功。","studio.batch.partial":"部分成功：失败条目保留勾选，可重试。","studio.batch.failed":"没有任何条目成功。","studio.batch.staleOnly":"“建议退役”只是提示，不会自动退役。"});
     // m8-P4 navigation copy: dual-form navigation, position preference and preference error notices (en/zh stay paired).
-    Object.assign(messages.en, { 'nav.label': 'Engram navigation', 'nav.position': 'Navigation position', 'nav.position.top': 'Top', 'nav.position.left': 'Left', 'nav.position.right': 'Right', 'nav.expand': 'Expand navigation', 'nav.collapse': 'Collapse navigation', 'nav.expanded': 'expanded', 'nav.collapsed': 'collapsed', 'nav.pref.readFailed': 'Could not read the saved navigation preference. Using the default top bar.', 'nav.pref.invalid': 'The saved navigation preference is invalid. Using the default top bar.', 'nav.pref.writeFailed': 'Could not save the navigation preference: requested {requested}, still {current}. Nothing was saved.' });
-    Object.assign(messages.zh, { 'nav.label': 'Engram 导航', 'nav.position': '导航位置', 'nav.position.top': '顶部', 'nav.position.left': '左侧', 'nav.position.right': '右侧', 'nav.expand': '展开导航', 'nav.collapse': '收起导航', 'nav.expanded': '已展开', 'nav.collapsed': '已收起', 'nav.pref.readFailed': '无法读取已保存的导航偏好，已回退为顶部横栏。', 'nav.pref.invalid': '已保存的导航偏好无效，已回退为顶部横栏。', 'nav.pref.writeFailed': '导航偏好未能保存：请求 {requested}，当前仍为 {current}。本次未保存。' });
+    Object.assign(messages.en, { 'nav.label': 'Engram navigation', 'nav.position': 'Navigation position', 'nav.position.top': 'Top', 'nav.position.left': 'Left', 'nav.expand': 'Expand navigation', 'nav.collapse': 'Collapse navigation', 'nav.expanded': 'expanded', 'nav.collapsed': 'collapsed', 'nav.pref.readFailed': 'Could not read the saved navigation preference. Using the default top bar.', 'nav.pref.invalid': 'The saved navigation preference is invalid. Using the default top bar.', 'nav.pref.rightRemoved': 'The saved right navigation position is no longer supported. Using the top bar and keeping the expanded state; the stored value was not overwritten.', 'nav.pref.writeFailed': 'Could not save the navigation preference: requested {requested}, still {current}. Nothing was saved.' });
+    Object.assign(messages.zh, { 'nav.label': 'Engram 导航', 'nav.position': '导航位置', 'nav.position.top': '顶部', 'nav.position.left': '左侧', 'nav.expand': '展开导航', 'nav.collapse': '收起导航', 'nav.expanded': '已展开', 'nav.collapsed': '已收起', 'nav.pref.readFailed': '无法读取已保存的导航偏好，已回退为顶部横栏。', 'nav.pref.invalid': '已保存的导航偏好无效，已回退为顶部横栏。', 'nav.pref.rightRemoved': '已保存的右侧导航位置不再支持，已回退为顶部横栏并保留展开状态；不会覆写原存储值。', 'nav.pref.writeFailed': '导航偏好未能保存：请求 {requested}，当前仍为 {current}。本次未保存。' });
     // m8-P5 star map overlay copy (en/zh paired).
-    Object.assign(messages.en, { 'star.entry': 'Star map', 'star.entry.disabled': 'The star map is turned off by the ui.star-map feature switch. Enable it in Controls to open the star map.', 'star.overlay.label': 'Knowledge star map', 'star.loading': 'Loading the star map…', 'star.error': 'The star map could not be loaded: {error}', 'star.disabled': 'The star map view is disabled: {reason}', 'star.close': 'Close star map', 'star.focus': 'Focus', 'star.deselect': 'Clear selection', 'star.aggregate': 'Group of {count} nodes', 'star.themeSummary': 'Theme {label} · {count} nodes' });
-    Object.assign(messages.zh, { 'star.entry': '星图', 'star.entry.disabled': '星图已被 ui.star-map 功能开关关闭，请在控制台启用后再打开。', 'star.overlay.label': '知识星图', 'star.loading': '正在加载星图…', 'star.error': '星图加载失败：{error}', 'star.disabled': '星图视图已被停用：{reason}', 'star.close': '关闭星图', 'star.focus': '聚焦', 'star.deselect': '取消选中', 'star.aggregate': '{count} 个节点的聚合', 'star.themeSummary': '主题 {label} · {count} 个节点' });
-    messages.en['star.description'] = 'Full-screen deep-space star map: Engram’s sun sits at the centre, themes are the main stars, and the selected theme’s memories, experiences, skills and rules orbit it. Drag to pan, Shift+drag to rotate, scroll to zoom, and double-click a node to focus it.';
-    messages.zh['star.description'] = '全屏深空星图：Engram 根恒星居中，主题是主星，当前展开主题下的记忆、经验、技能与规则环绕其运行。拖拽平移，按住 Shift 拖拽旋转，滚轮缩放，双击节点聚焦。';
+    Object.assign(messages.en, { 'star.entry': 'Star map', 'star.entry.disabled': 'The star map is turned off by the ui.star-map feature switch. Enable it in Controls to open the star map.', 'star.overlay.label': 'Knowledge star map', 'star.loading': 'Loading the star map…', 'star.error': 'The star map could not be loaded: {error}', 'star.disabled': 'The star map view is disabled: {reason}', 'star.close': 'Close star map', 'star.focus': 'Focus', 'star.deselect': 'Clear selection', 'star.aggregate': 'Group of {count} nodes', 'star.themeSummary': 'Theme {label} · {count} nodes', 'star.switchBusy': 'Saving display option “{name}”… other display switches are temporarily unavailable.' });
+    Object.assign(messages.zh, { 'star.entry': '星图', 'star.entry.disabled': '星图已被 ui.star-map 功能开关关闭，请在控制台启用后再打开。', 'star.overlay.label': '知识星图', 'star.loading': '正在加载星图…', 'star.error': '星图加载失败：{error}', 'star.disabled': '星图视图已被停用：{reason}', 'star.close': '关闭星图', 'star.focus': '聚焦', 'star.deselect': '取消选中', 'star.aggregate': '{count} 个节点的聚合', 'star.themeSummary': '主题 {label} · {count} 个节点', 'star.switchBusy': '正在保存显示选项「{name}」，其他开关暂不可用。' });
+    messages.en['star.description'] = 'Console-contained deep-space star map: Engram’s sun sits at the centre, themes are the main stars, and the selected theme’s memories, experiences, skills and rules orbit it. Drag to pan, Shift+drag to rotate, scroll to zoom, and double-click a node to focus it.';
+    messages.zh['star.description'] = '控制台内的深空星图：Engram 根恒星居中，主题是主星，当前展开主题下的记忆、经验、技能与规则环绕其运行。拖拽平移，按住 Shift 拖拽旋转，滚轮缩放，双击节点聚焦。';
     messages.en['star.interactionHint'] = 'Drag to pan, Shift+drag to rotate, scroll to zoom, double-click a node to focus, double-click empty space to reset, F focuses the selection and 0 resets the view. Arrow keys step through the visible units.';
     messages.zh['star.interactionHint'] = '拖拽平移，按住 Shift 拖拽旋转，滚轮缩放，双击节点聚焦，双击空白处复位，F 聚焦当前选中，0 重置视角；方向键逐个浏览可见单元。';
     // m8-P6 registry copy: group labels, malformed-catalog notice and the generic unrendered-workbench fallback (en/zh paired).
@@ -611,7 +632,6 @@ window.__ModuleLoader__.load({
       workbench: ['M4 4h16v16H4z', 'M4 9h16', 'M9 9v11'],
       'position-top': ['M4 4h16v5H4z', 'M4 12h16v8H4z'],
       'position-left': ['M4 4h5v16H4z', 'M12 4h8v16h-8z'],
-      'position-right': ['M4 4h8v16H4z', 'M15 4h5v16h-5z'],
       'chevron-left': ['M14 6l-6 6 6 6'], 'chevron-right': ['M10 6l6 6-6 6'],
     };
     function uiIcon(name, size = 14) {
@@ -619,7 +639,7 @@ window.__ModuleLoader__.load({
       return h('svg', { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true', focusable: 'false', className: 'engram-icon' }, ...paths.map((d, index) => h('path', { key: 'i' + index, d })));
     }
     // m8-P4 navigation preferences: position/expanded live in one localStorage key; the hub only stores booleans.
-    const NAV_POSITIONS = Object.freeze(['top', 'left', 'right']);
+    const NAV_POSITIONS = Object.freeze(['top', 'left']);
     const NAV_PREF_KEY = 'engram:ui.nav';
     const NAV_DEFAULT = Object.freeze({ position: 'top', expanded: false });
     function navStorage(storage) {
@@ -628,6 +648,7 @@ window.__ModuleLoader__.load({
     }
     function normalizeNavPrefs(value) {
       if (!value || typeof value !== 'object' || Array.isArray(value)) return { ok: false, prefs: { position: NAV_DEFAULT.position, expanded: NAV_DEFAULT.expanded } };
+      if (value.v === 1 && value.position === 'right' && typeof value.expanded === 'boolean') return { ok: false, notice: 'rightRemoved', prefs: { position: NAV_DEFAULT.position, expanded: value.expanded } };
       if (value.v !== 1 || !NAV_POSITIONS.includes(value.position) || typeof value.expanded !== 'boolean') return { ok: false, prefs: { position: NAV_DEFAULT.position, expanded: NAV_DEFAULT.expanded } };
       return { ok: true, prefs: { position: value.position, expanded: value.expanded } };
     }
@@ -641,7 +662,7 @@ window.__ModuleLoader__.load({
       let parsed;
       try { parsed = JSON.parse(String(raw)); } catch { return { prefs: fallback, notice: 'invalid', raw, stored: true }; }
       const normalized = normalizeNavPrefs(parsed);
-      if (!normalized.ok) return { prefs: fallback, notice: 'invalid', raw, stored: true };
+      if (!normalized.ok) return { prefs: normalized.prefs || fallback, notice: normalized.notice || 'invalid', raw, stored: true };
       return { prefs: normalized.prefs, notice: null, raw, stored: true };
     }
     function writeNavPrefs(storage, prefs) {
@@ -1334,6 +1355,7 @@ const ENGRAM_TYPE_VISUAL_DATA = {"version":1,"geometries":{"icosahedron":{"id":"
       const families = nodes.filter((node) => node.kind === 'family')
       const experiences = nodes.filter((node) => node.kind === 'experience')
       const hierarchy = nodes.filter((node) => node.kind === 'skill' || node.kind === 'suite')
+      const density = planStarDensity(experiences.length, families.length)
       const parentOf = new Map()
       const childrenByParent = new Map()
       const derivedByTarget = new Map()
@@ -1360,7 +1382,11 @@ const ENGRAM_TYPE_VISUAL_DATA = {"version":1,"geometries":{"icosahedron":{"id":"
       }
       const clusters = families.map((node) => {
         const list = expByFamily.get(node.id) || []
-        return { node, list, radius: 28 + 10.5 * Math.sqrt(Math.max(1, list.length)) }
+        const baseRadius = 28 + 10.5 * Math.sqrt(Math.max(1, list.length))
+        // A sunflower disc of n atoms needs radius proportional to sqrt(n) for a stable
+        // world-space minimum gap. Dense graphs expand the theme disc before ring packing.
+        const spacedRadius = list.length > 1 ? density.minSpacing * Math.sqrt(list.length) / 1.55 : 0
+        return { node, list, radius: Math.max(baseRadius, spacedRadius) }
       }).sort((left, right) => right.radius - left.radius
         || right.list.length - left.list.length
         || String(left.node.id).localeCompare(String(right.node.id)))
@@ -1368,7 +1394,7 @@ const ENGRAM_TYPE_VISUAL_DATA = {"version":1,"geometries":{"icosahedron":{"id":"
       const clusterFrames = new Map()
       if (clusters.length > 0) {
         // 主题按外接圆半径从大到小分环：同一环上按弧长占位，环间再留一圈呼吸带。
-        const gap = 34
+        const gap = density.clusterGap
         let ringRadius = clusters[0].radius + 100
         let index = 0
         let ringIndex = 0
@@ -1428,6 +1454,29 @@ const ENGRAM_TYPE_VISUAL_DATA = {"version":1,"geometries":{"icosahedron":{"id":"
             y: center.y + lx * sinZ + y1 * cosZ,
             z: center.z + z1,
           })
+        }
+      }
+      // 最小间距保证：按簇围绕中心整体缩放（等比，不改变形状/顺序），若某簇的最近邻
+      // 小于密度档要求。这样主题分环、向日葵盘和屏幕 fit 一起工作，而不是把点硬挤在中心。
+      for (const cluster of clusters) {
+        if (cluster.list.length < 2) continue
+        const center = centers.get(cluster.node.id) || { x: 0, y: 0, z: 0 }
+        const points = cluster.list.map((node) => positions.get(node.id)).filter(Boolean)
+        let nearest = Infinity
+        for (let left = 0; left < points.length; left += 1) {
+          for (let right = left + 1; right < points.length; right += 1) {
+            const a = points[left]; const b = points[right]
+            const distance = Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)
+            if (distance > 0 && distance < nearest) nearest = distance
+          }
+        }
+        if (Number.isFinite(nearest) && nearest < density.minSpacing) {
+          const factor = density.minSpacing / nearest
+          for (const point of points) {
+            point.x = center.x + (point.x - center.x) * factor
+            point.y = center.y + (point.y - center.y) * factor
+            point.z = center.z + (point.z - center.z) * factor
+          }
         }
       }
       // 没有主题归属的原子仍给一个确定的外环位置，不能丢在原点。
@@ -1510,6 +1559,22 @@ const ENGRAM_TYPE_VISUAL_DATA = {"version":1,"geometries":{"icosahedron":{"id":"
           }
         }
       }
+      // Cross-theme minimum spacing: after intra-cluster relaxation, a uniform world-scale
+      // expansion removes residual near-overlaps between atoms of adjacent rings without
+      // changing ordering, relative shape or theme membership. Theme stars scale with them.
+      const atomPoints = experiences.map((node) => positions.get(node.id)).filter(Boolean)
+      let nearestAtoms = Infinity
+      for (let left = 0; left < atomPoints.length; left += 1) {
+        for (let right = left + 1; right < atomPoints.length; right += 1) {
+          const a = atomPoints[left]; const b = atomPoints[right]
+          const distance = Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)
+          if (distance > 0 && distance < nearestAtoms) nearestAtoms = distance
+        }
+      }
+      if (Number.isFinite(nearestAtoms) && nearestAtoms < density.minSpacing) {
+        const expand = (density.minSpacing / nearestAtoms) * 1.000000001
+        for (const point of positions.values()) { point.x *= expand; point.y *= expand; point.z *= expand }
+      }
       return positions
     }
 
@@ -1561,6 +1626,26 @@ const ENGRAM_TYPE_VISUAL_DATA = {"version":1,"geometries":{"icosahedron":{"id":"
     const STAR_LOD_RATIO_FAR = 1.35;
     const STAR_LOD_RATIO_MID = 0.95;
     const STAR_LOD_GRID = 48;
+    const STAR_DENSITY_SPARSE_MAX = 96;
+    const STAR_DENSITY_DENSE_MAX = 600;
+    const STAR_DENSITY_MIN_SPACING = Object.freeze({ sparse: 44, dense: 52, 'very-dense': 60 });
+    function planStarDensity(unitCount, themeCount, viewport) {
+      const count = Math.max(0, Math.floor(Number(unitCount) || 0));
+      const themes = Math.max(0, Math.floor(Number(themeCount) || 0));
+      const width = Math.max(1, Number(viewport && viewport.width) || 1280);
+      const height = Math.max(1, Number(viewport && viewport.height) || 800);
+      const level = count <= STAR_DENSITY_SPARSE_MAX ? 'sparse' : count <= STAR_DENSITY_DENSE_MAX ? 'dense' : 'very-dense';
+      return {
+        level, nodeCount: count, themeCount: themes, width, height,
+        minSpacing: STAR_DENSITY_MIN_SPACING[level],
+        clusterGap: level === 'sparse' ? 34 : level === 'dense' ? 40 : 48,
+        // Dense graphs aggregate at the fit/mid posture only. Once the user zooms into the
+        // near band (ratio <= STAR_LOD_RATIO_MID), the density boost releases and individuals
+        // are shown; selecting, hovering or expanding a group also keeps individuals visible.
+        aggregationAtFit: level === 'sparse' ? 'near' : 'far',
+        densityBoost: level !== 'sparse',
+      };
+    }
     const STAR_SWITCH_IDS = Object.freeze(['ui.star-map.labels', 'ui.star-map.layers', 'ui.star-map.relations', 'ui.star-map.motion', 'ui.star-map.breathing', 'ui.star-map.stardust']);
     const STAR_ENTRY_MOTION_SWITCH = 'ui.star-map.enter-motion';
     const STAR_LOD_SWITCH = 'ui.star-map.lod';
@@ -1583,15 +1668,17 @@ const ENGRAM_TYPE_VISUAL_DATA = {"version":1,"geometries":{"icosahedron":{"id":"
       const left = (Number(e.left) || 0) - (Number(o.left) || 0);
       const top = (Number(e.top) || 0) - (Number(o.top) || 0);
       const w = Math.max(1, Number(e.width) || 36); const h = Math.max(1, Number(e.height) || 36);
-      return { tx: left, ty: top, sx: Math.max(0.02, Math.min(1, w / W)), sy: Math.max(0.02, Math.min(1, h / H)), width: W, height: H };
+      // Both rects share the console viewport coordinate space. Never derive a bitmap scale:
+      // the transition only slides the already full-resolution canvas and fades its opacity.
+      return { tx: Math.max(0, Math.min(Math.max(0, W - w), left)), ty: Math.max(0, Math.min(Math.max(0, H - h), top)), width: W, height: H };
     }
     function starSpreadTransform(start, amount) {
       const raw = Number(amount); const t = !Number.isFinite(raw) ? 0 : Math.max(0, Math.min(1, raw));
-      const s = start || { tx: 0, ty: 0, sx: 1, sy: 1 };
-      if (t >= 1) return { tx: 0, ty: 0, sx: 1, sy: 1 };
-      if (t <= 0) return { tx: s.tx, ty: s.ty, sx: s.sx, sy: s.sy };
+      const s = start || { tx: 0, ty: 0 };
+      if (t >= 1) return { tx: 0, ty: 0, opacity: 1 };
+      if (t <= 0) return { tx: s.tx, ty: s.ty, opacity: 0 };
       const round = (value) => Math.round(value * 100000) / 100000;
-      return { tx: round(s.tx * (1 - t)), ty: round(s.ty * (1 - t)), sx: round(s.sx + (1 - s.sx) * t), sy: round(s.sy + (1 - s.sy) * t) };
+      return { tx: round(s.tx * (1 - t)), ty: round(s.ty * (1 - t)), opacity: round(t) };
     }
     function starSpreadProgress(elapsed, duration) {
       const d = Number(duration) > 0 ? Number(duration) : STAR_OPEN_MS;
@@ -1697,7 +1784,11 @@ const ENGRAM_TYPE_VISUAL_DATA = {"version":1,"geometries":{"icosahedron":{"id":"
       let ratio = 1;
       if (Number.isFinite(Number(cam.ratio))) ratio = Number(cam.ratio);
       else if (Number(cam.fitDist) > 0 && Number.isFinite(Number(cam.dist))) ratio = Number(cam.dist) / Number(cam.fitDist);
-      const level = !enabled ? 'near' : ratio > STAR_LOD_RATIO_FAR ? 'far' : ratio > STAR_LOD_RATIO_MID ? 'mid' : 'near';
+      const density = planStarDensity(viewNodes.length, themes.length, viewport);
+      const baseLevel = !enabled ? 'near' : ratio > STAR_LOD_RATIO_FAR ? 'far' : ratio > STAR_LOD_RATIO_MID ? 'mid' : 'near';
+      // Density may lift the default/mid posture to far, but it is never a hard floor:
+      // zooming in past STAR_LOD_RATIO_MID yields baseLevel 'near' and shows individuals.
+      const level = enabled && density.densityBoost && baseLevel === 'mid' ? 'far' : baseLevel;
       const forced = new Set((Array.isArray(options.forcedIds) ? options.forcedIds : []).map((id) => String(id)));
       const expanded = new Set((Array.isArray(options.expandedAggregates) ? options.expandedAggregates : []).map((id) => String(id)));
       const grid = Number.isFinite(Number(options.gridSize)) && Number(options.gridSize) > 0 ? Number(options.gridSize) : STAR_LOD_GRID;
@@ -1731,7 +1822,7 @@ const ENGRAM_TYPE_VISUAL_DATA = {"version":1,"geometries":{"icosahedron":{"id":"
       individuals.sort((a, b) => descriptors.find((d) => d.id === a.id).index - descriptors.find((d) => d.id === b.id).index);
       aggregates.sort((a, b) => (a.themeId < b.themeId ? -1 : a.themeId > b.themeId ? 1 : 0) || (a.layer - b.layer) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
       const themeUnits = themes.map((theme, i) => ({ kind: 'theme', id: 'theme:' + starThemeKey(theme, i), themeId: theme && theme.id !== undefined ? theme.id : (theme ? theme.theme : undefined), label: String((theme && (theme.label || theme.theme)) || ''), count: Number(theme && theme.count) || 0 }));
-      return { lodLevel: level, enabled, ratio, units: individuals.concat(aggregates), aggregates, themes: themeUnits };
+      return { lodLevel: level, enabled, ratio, density, forcedByDensity: level !== baseLevel, units: individuals.concat(aggregates), aggregates, themes: themeUnits };
     }
     function planStarFocusView(view) {
       const nodes = Array.isArray(view && view.nodes) ? view.nodes : [];
@@ -1779,7 +1870,17 @@ const ENGRAM_TYPE_VISUAL_DATA = {"version":1,"geometries":{"icosahedron":{"id":"
       try { if (element && typeof element.getBoundingClientRect === 'function') { const rect = element.getBoundingClientRect(); if (rect && Number.isFinite(Number(rect.width)) && Number(rect.width) > 0) return { left: Number(rect.left) || 0, top: Number(rect.top) || 0, width: Number(rect.width) || 0, height: Number(rect.height) || 0 }; } } catch {}
       return fallback || { left: 0, top: 0, width: 1280, height: 800 };
     }
-    function starViewportRect() {
+    let starConsoleSurface = null;
+    function starViewportRect(element) {
+      // The overlay is a child of the console shell. Measure that surface first; the window
+      // viewport is only a safe fallback for first paint / detached test environments.
+      const target = element || starConsoleSurface;
+      try {
+        const rect = target && typeof target.getBoundingClientRect === 'function' ? target.getBoundingClientRect() : null;
+        if (rect && Number(rect.width) > 0 && Number(rect.height) > 0) return { left: Number(rect.left) || 0, top: Number(rect.top) || 0, width: Number(rect.width), height: Number(rect.height) };
+        const scope = starStore && starStore.state && starStore.state.viewport;
+        if (scope && Number(scope.width) > 0 && Number(scope.height) > 0) return { left: 0, top: 0, width: Number(scope.width), height: Number(scope.height) };
+      } catch { /* safe fallback below */ }
       const w = typeof window !== 'undefined' && Number(window.innerWidth) > 0 ? Number(window.innerWidth) : 1280;
       const h = typeof window !== 'undefined' && Number(window.innerHeight) > 0 ? Number(window.innerHeight) : 800;
       return { left: 0, top: 0, width: w, height: h };
@@ -1798,7 +1899,7 @@ const ENGRAM_TYPE_VISUAL_DATA = {"version":1,"geometries":{"icosahedron":{"id":"
         expandedThemeId: null, expandedAggregates: [], hover: null,
         starSwitches: {}, uiSwitches: [], flags: starFlagsFrom({}),
         motion: 'animated', reveal: 'idle', revealStats: { mode: 'idle', revealed: 0, total: 0 },
-        skin: null, switchBusy: null, switchError: null, zoomPercent: 100, userZoom: false,
+        skin: null, switchBusy: null, switchError: null, zoomPercent: 100, userZoom: false, viewport: { width: 1280, height: 800 },
         resetSeq: 0, focusSeq: 0, focusId: null,
       };
       const store = {
@@ -1972,6 +2073,7 @@ const ENGRAM_TYPE_VISUAL_DATA = {"version":1,"geometries":{"icosahedron":{"id":"
         publishRevealStats(stats) { state.revealStats = { mode: stats && stats.mode ? stats.mode : 'idle', revealed: Number(stats && stats.revealed) || 0, total: Number(stats && stats.total) || 0 }; },
         setSkin(skin) { if (!skin) return; const prev = state.skin; if (prev && prev.hostPolarity === skin.hostPolarity && JSON.stringify(prev.sun) === JSON.stringify(skin.sun) && JSON.stringify(prev.sky) === JSON.stringify(skin.sky) && JSON.stringify(prev.warnings) === JSON.stringify(skin.warnings)) return; state.skin = skin; store.emit(); },
         setZoomPercent(value) { const next = Math.max(1, Math.min(999, Math.round(Number(value) || 100))); if (state.zoomPercent === next) return; state.zoomPercent = next; store.emit(); },
+        setViewport(width, height) { const w = Math.max(1, Math.round(Number(width) || 0)); const h = Math.max(1, Math.round(Number(height) || 0)); if (state.viewport.width === w && state.viewport.height === h) return; state.viewport = { width: w, height: h }; store.emit(); },
         zoomBy(factor) { const cam = store.camera; const f = Number(factor) > 0 ? Number(factor) : 1; cam.zoomAnchor = { dx: 0, dy: 0 }; cam.panTargetX = null; cam.panTargetY = null; cam.targetDist = Math.max(STAR_ZOOM_MIN, Math.min(STAR_ZOOM_MAX, cam.targetDist * f)); state.userZoom = true; },
         resetView() {
           const cam = store.camera;
@@ -2108,6 +2210,7 @@ const ENGRAM_TYPE_VISUAL_DATA = {"version":1,"geometries":{"icosahedron":{"id":"
           dpr = Math.min(2, (typeof window !== 'undefined' && window.devicePixelRatio) || 1);
           canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
           if (typeof ctx.setTransform === 'function') ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          starStore.setViewport(W, H);
           buildLayout();
         };
         resize();
@@ -2468,7 +2571,7 @@ const ENGRAM_TYPE_VISUAL_DATA = {"version":1,"geometries":{"icosahedron":{"id":"
         // 「热核 + 本体色 + 细描边」，绘制时一次 drawImage，叠色顺序仍是逐颗合成，不会糊成一片。
         const atomSpriteCache = new Map()
         const atomSpriteFor = (color, bucket, dark) => {
-          const key = `${palette.key}|${dark ? 1 : 0}|${color}|${bucket}`
+          const key = `${palette.key}|${dark ? 1 : 0}|${color}|${bucket}|dpr:${dpr}`
           const hit = atomSpriteCache.get(key)
           if (hit !== undefined) return hit
           if (typeof document === 'undefined' || typeof document.createElement !== 'function') return null
@@ -2508,7 +2611,7 @@ const ENGRAM_TYPE_VISUAL_DATA = {"version":1,"geometries":{"icosahedron":{"id":"
         // 暗角是纯静态的（只跟尺寸与明暗有关）：预渲染到离屏画布，每帧一次 drawImage（0.47）。
         let vignetteCache = { key: '', surface: null }
         const vignetteFor = (w, h, dark) => {
-          const key = w + 'x' + h + '|' + (dark ? 1 : 0)
+          const key = w + 'x' + h + '|dpr:' + dpr + '|' + (dark ? 1 : 0)
           if (vignetteCache.key === key && vignetteCache.surface !== null) return vignetteCache.surface
           if (typeof document === 'undefined' || typeof document.createElement !== 'function') return null
           const surface = document.createElement('canvas')
@@ -2586,8 +2689,11 @@ const ENGRAM_TYPE_VISUAL_DATA = {"version":1,"geometries":{"icosahedron":{"id":"
         }
         const fitCameraDistance = () => {
           const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch)
-          const limitX = Math.max(60, width / 2 - Math.max(24, width * 0.12))
-          const limitY = Math.max(60, height / 2 - Math.max(24, height * 0.14))
+          const fitDensity = planStarDensity(nodes.length, themes.length, { width, height })
+          const padX = fitDensity.level === 'sparse' ? 0.12 : fitDensity.level === 'dense' ? 0.16 : 0.18
+          const padY = fitDensity.level === 'sparse' ? 0.14 : fitDensity.level === 'dense' ? 0.18 : 0.20
+          const limitX = Math.max(60, width / 2 - Math.max(24, width * padX))
+          const limitY = Math.max(60, height / 2 - Math.max(24, height * padY))
           let need = STAR_ZOOM_MIN
           const consider = (entry) => {
             const wx = Number.isFinite(entry.targetX) ? entry.targetX : entry.x
@@ -2618,6 +2724,7 @@ const ENGRAM_TYPE_VISUAL_DATA = {"version":1,"geometries":{"icosahedron":{"id":"
           canvas.width = Math.round(width * dpr)
           canvas.height = Math.round(height * dpr)
           if (typeof ctx.setTransform === 'function') ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+          starStore.setViewport(width, height)
           const resized = oldWidth > 0 && oldHeight > 0 && (Math.abs(width - oldWidth) > 1 || Math.abs(height - oldHeight) > 1)
           if (resized) {
             // 用户未手动缩放时按新视口重新 fit；否则按比例保持视线。
@@ -3719,13 +3826,16 @@ const ENGRAM_TYPE_VISUAL_DATA = {"version":1,"geometries":{"icosahedron":{"id":"
       const hudThemes = data && Array.isArray(data.themes) ? data.themes : [];
       const hudEdges = data && Array.isArray(data.edges) ? data.edges : [];
       const layout = st.layout; const flags = st.flags;
-      const layoutButtons = h('div', { className: 'engram-segmented', role: 'group', 'aria-label': tr('star.layout') }, ...['orbit', 'layers'].map((value) => h('button', { key: value, type: 'button', 'data-engram-star-layout': value, 'aria-pressed': layout === value ? 'true' : 'false', onClick: () => starStore.setLayout(value) }, tr(value === 'orbit' ? 'star.orbit' : 'star.layered'))));
-      const zoomButtons = h('div', { className: 'engram-segmented', role: 'group', 'aria-label': tr('star.zoom') },
+      const layoutButtons = h('div', { className: 'engram-segmented engram-star-hud-group', role: 'group', 'aria-label': tr('star.layout') }, ...['orbit', 'layers'].map((value) => h('button', { key: value, type: 'button', 'data-engram-star-layout': value, 'aria-pressed': layout === value ? 'true' : 'false', onClick: () => starStore.setLayout(value) }, tr(value === 'orbit' ? 'star.orbit' : 'star.layered'))));
+      const zoomButtons = h('div', { className: 'engram-segmented engram-star-hud-group', role: 'group', 'aria-label': tr('star.zoom') },
         h('button', { type: 'button', 'data-engram-star-zoom': 'out', 'aria-label': tr('star.zoomOut'), title: tr('star.zoomOut'), onClick: () => starStore.zoomBy(1.08) }, uiIcon('minus', 14)),
         h('button', { type: 'button', 'data-engram-star-zoom': 'reset', 'aria-label': tr('star.resetView'), title: tr('star.resetView'), onClick: () => starStore.resetView() }, String(st.zoomPercent) + '%'),
         h('button', { type: 'button', 'data-engram-star-zoom': 'in', 'aria-label': tr('star.zoomIn'), title: tr('star.zoomIn'), onClick: () => starStore.zoomBy(0.92) }, uiIcon('plus', 14)));
       const flagDefs = [['labels', 'ui.star-map.labels'], ['layers', 'ui.star-map.layers'], ['relations', 'ui.star-map.relations'], ['motion', 'ui.star-map.motion'], ['breathing', 'ui.star-map.breathing'], ['stardust', 'ui.star-map.stardust']];
-      const flagButtons = h('div', { className: 'engram-toolbar', role: 'group', 'aria-label': tr('star.flags') }, ...flagDefs.map(([key, id]) => h('button', { key: id, type: 'button', 'aria-pressed': flags[key] ? 'true' : 'false', 'data-engram-star-switch': id, disabled: Boolean(st.switchBusy), onClick: () => { if (st.switchBusy) return; starStore.toggleStarSwitch(id, !flags[key]); } }, tr('star.flag.' + key))));
+      const busyFlag = st.switchBusy ? flagDefs.find(([, id]) => id === st.switchBusy) : null;
+      const switchReasonKind = st.switchError ? 'commandFailed' : st.switchBusy ? 'busy' : null;
+      const flagButtons = h('div', { className: 'engram-toolbar engram-star-hud-group', role: 'group', 'aria-label': tr('star.flags'), 'aria-describedby': switchReasonKind ? 'engram-star-switch-reason' : undefined }, ...flagDefs.map(([key, id]) => h('button', { key: id, type: 'button', 'aria-pressed': flags[key] ? 'true' : 'false', 'aria-describedby': switchReasonKind ? 'engram-star-switch-reason' : undefined, 'data-engram-star-switch': id, disabled: Boolean(st.switchBusy), onClick: () => { if (st.switchBusy) return; starStore.toggleStarSwitch(id, !flags[key]); } }, tr('star.flag.' + key))));
+      const switchReason = switchReasonKind ? h('div', { className: switchReasonKind === 'commandFailed' ? 'engram-star-switch-error' : 'engram-star-switch-reason', id: 'engram-star-switch-reason', role: switchReasonKind === 'commandFailed' ? 'alert' : 'status', 'aria-live': switchReasonKind === 'commandFailed' ? undefined : 'polite', 'data-engram-star-reason': switchReasonKind, ...(switchReasonKind === 'commandFailed' ? { 'data-engram-star-switch-error': '' } : {}) }, switchReasonKind === 'commandFailed' ? tr('command.failed', { error: String(st.switchError) }) : tr('star.switchBusy', { name: tr('star.flag.' + (busyFlag ? busyFlag[0] : 'labels')) })) : null;
       const themeColors = hudThemes.map((theme, i) => engramThemeColor(theme.id !== undefined ? theme.id : theme.theme !== undefined ? theme.theme : 'theme-' + i));
       const themeLegend = h('div', { className: 'engram-legend', 'data-engram-star-themes': '', style: { marginTop: 0 } }, hudThemes.map((theme, i) => h('span', { key: theme.id !== undefined ? theme.id : i }, h('span', { className: 'engram-swatch', style: { background: themeColors[i] } }), String(theme.label || theme.theme || tr('common.unknown')) + ' · ' + theme.count)));
       const presentTypes = ['memory.fact', 'experience.lesson', 'skill.entry', 'rule.directive'].filter((typeId) => hudNodes.some((node) => node.typeId === typeId));
@@ -3759,9 +3869,9 @@ const ENGRAM_TYPE_VISUAL_DATA = {"version":1,"geometries":{"icosahedron":{"id":"
         h('div', { className: 'engram-star-hud-row engram-star-hud-top' },
           h('div', { className: 'engram-star-hud-panel' },
             h('div', { className: 'engram-star-hud-head' }, h('strong', { className: 'engram-star-hud-title' }, tr('workbench.star-map')), h('span', { className: 'engram-caption', 'data-engram-star-counts': '' }, tr('stat.nodes') + ' ' + hudNodes.length + ' · ' + tr('stat.themes') + ' ' + hudThemes.length + ' · ' + tr('stat.relations') + ' ' + hudEdges.length)),
-            h('div', { className: 'engram-star-hud-controls' }, layoutButtons, zoomButtons, h('button', { type: 'button', 'data-engram-star-dismiss': '', 'aria-label': tr('star.close'), title: tr('star.close'), onClick: () => starStore.requestClose() }, uiIcon('chevron-left', 14))),
+            h('div', { className: 'engram-star-hud-controls' }, layoutButtons, zoomButtons, h('button', { type: 'button', className: 'engram-star-dismiss', 'data-engram-star-dismiss': '', 'aria-label': tr('star.close'), title: tr('star.close'), onClick: () => starStore.requestClose() }, uiIcon('chevron-left', 14), h('span', null, tr('star.close')))),
             flagButtons,
-            st.switchError ? h('div', { className: 'engram-star-switch-error', role: 'alert', 'data-engram-star-switch-error': '' }, tr('command.failed', { error: String(st.switchError) })) : null),
+            switchReason),
           null),
         h('div', { className: 'engram-star-hud-center' }, notice),
         h('div', { className: 'engram-star-hud-row engram-star-hud-bottom' },
@@ -3796,7 +3906,7 @@ const ENGRAM_TYPE_VISUAL_DATA = {"version":1,"geometries":{"icosahedron":{"id":"
           animRef.current.progress = amount;
           const drawn = starSpreadTransform(start, amount);
           const stage = stageRef.current;
-          if (stage && stage.style) { stage.style.transform = 'translate(' + drawn.tx + 'px, ' + drawn.ty + 'px) scale(' + drawn.sx + ', ' + drawn.sy + ')'; stage.style.transformOrigin = '0 0'; stage.style.opacity = String(0.25 + 0.75 * amount); }
+          if (stage && stage.style) { stage.style.transform = 'translate(' + drawn.tx + 'px, ' + drawn.ty + 'px)'; stage.style.opacity = String(drawn.opacity); }
         };
         const step = (now) => {
           if (cancelled) return;
@@ -3818,15 +3928,23 @@ const ENGRAM_TYPE_VISUAL_DATA = {"version":1,"geometries":{"icosahedron":{"id":"
         if (node && typeof node.focus === 'function') { try { node.focus(); } catch (error) { /* focus is best-effort */ } }
         return undefined;
       }, [st.open]);
+      useEffect(() => {
+        if (!st.open) return undefined;
+        const surface = overlayRef.current;
+        starConsoleSurface = surface;
+        const sync = () => { if (overlayRef.current) starConsoleSurface = overlayRef.current; };
+        let observer = null;
+        try { if (typeof ResizeObserver === 'function' && surface) { observer = new ResizeObserver(sync); observer.observe(surface); } } catch { observer = null; }
+        return () => { if (observer) { try { observer.disconnect(); } catch { /* already disconnected */ } } if (starConsoleSurface === surface) starConsoleSurface = null; };
+      }, [st.open]);
       if (!st.open) return null;
       const skin = st.skin || resolveStarSkin({ hostPolarity: 'dark', overrides: null, legacyGlow: false });
       const overlayRect = starRectOf(overlayRef.current, starViewportRect());
       const entryRect = st.entryRect || { left: 0, top: 0, width: 36, height: 36 };
-      const closeStyle = { left: ((Number(entryRect.left) || 0) - (Number(overlayRect.left) || 0)) + 'px', top: ((Number(entryRect.top) || 0) - (Number(overlayRect.top) || 0)) + 'px', width: (Number(entryRect.width) || 36) + 'px', height: (Number(entryRect.height) || 36) + 'px' };
       const spreadStart = starSpreadStart(entryRect, overlayRect);
       const amount = st.phase === 'open' ? 1 : (animRef.current ? Number(animRef.current.progress) : (st.phase === 'opening' ? 0 : 1));
       const spread = starSpreadTransform(spreadStart, Number.isFinite(amount) ? amount : 1);
-      const stageStyle = { transform: 'translate(' + spread.tx + 'px, ' + spread.ty + 'px) scale(' + spread.sx + ', ' + spread.sy + ')', transformOrigin: '0 0', opacity: st.phase === 'open' ? '1' : String(0.25 + 0.75 * (Number.isFinite(amount) ? amount : 1)) };
+      const stageStyle = { transform: 'translate(' + spread.tx + 'px, ' + spread.ty + 'px)', opacity: String(spread.opacity) };
       const onOverlayKeyDown = (event) => {
         if (!event || typeof event.key !== 'string') return;
         if (event.key === 'Escape') { if (event.preventDefault) event.preventDefault(); if (event.stopPropagation) event.stopPropagation(); starStore.requestClose(); return; }
@@ -3842,7 +3960,6 @@ const ENGRAM_TYPE_VISUAL_DATA = {"version":1,"geometries":{"icosahedron":{"id":"
       return h('div', { className: 'engram-star-overlay', id: 'engram-star-overlay', 'data-engram-star-overlay': '', 'data-engram-client': 'star', role: 'dialog', 'aria-modal': 'true', 'aria-label': tr('star.overlay.label'), 'data-engram-star-phase': st.phase, 'data-engram-star-motion': st.motion, 'data-engram-star-reveal': st.reveal, tabIndex: -1, ref: overlayRef, onKeyDown: onOverlayKeyDown, style: { position: 'absolute', inset: 0, overflow: 'hidden', background: skin.sky.bottom } },
         h('style', { key: 'engram-star-tokens' }, THEME_CSS + '\n' + WORKBENCH_CSS + '\n' + STAR_CSS),
         h('div', { className: 'engram-star-stage', ref: stageRef, 'data-engram-star-stage': '', style: stageStyle }, h(StarMapPanel, {})),
-        h('button', { type: 'button', className: 'engram-star-entry engram-star-close', 'data-engram-star-close': '', 'aria-label': tr('star.entry'), title: tr('star.entry'), 'aria-expanded': 'true', 'aria-pressed': 'true', style: closeStyle, onClick: () => starStore.requestClose() }, uiIcon('star-map', 18)),
         StarOverlayHud(st),
         starHoverUi(st));
     }
@@ -5553,28 +5670,35 @@ const ENGRAM_TYPE_VISUAL_DATA = {"version":1,"geometries":{"icosahedron":{"id":"
           h('button', { type: 'button', className: 'ew-btn ew-btn-danger', 'data-engram-nav-discard-yes': '', onClick: confirmDiscard }, tr('wb.guard.discard')),
           h('button', { type: 'button', className: 'ew-btn ew-btn-primary', autoFocus: true, 'data-engram-nav-discard-no': '', onClick: () => setPendingNav(null) }, tr('wb.guard.cancel')))) : null;
       const refreshBanner = payload.status === 'ready' && payload.refreshError ? h('div', { className: 'wb-notice wb-error', role: 'alert', 'data-engram-refresh-error': '', style: { marginBottom: '10px' } }, tr('view.refreshFailed', { error: String(payload.refreshError) }), ' ', h('button', { type: 'button', className: 'ew-btn', 'data-engram-refresh-retry': '', onClick: requestRefresh }, tr('ui.retry'))) : null;
-      return h('section', { 'data-engram-client': 'bound', 'data-engram-theme': 'dsh-alias-tokens', 'data-engram-nav-mode': navModeOn ? 'on' : 'off', 'data-engram-nav-position': navPosition, 'data-engram-nav-expanded': navExpanded ? 'true' : 'false', className: 'engram-shell', 'aria-busy': busy ? 'true' : 'false', inert: starOpen ? 'inert' : undefined, 'aria-hidden': starOpen ? 'true' : undefined },
+      const backgroundHidden = starOpen ? { inert: 'inert', 'aria-hidden': 'true' } : {};
+      const starEntry = h('div', { className: 'engram-star-slot', 'data-engram-star-slot': 'entry' },
+        h('button', { type: 'button', className: 'engram-star-entry', ref: entryRef, 'data-engram-star-entry': '', 'data-engram-star-entry-state': starOpen ? 'open' : (starEntryDisabled ? 'disabled' : 'closed'), 'aria-label': tr('star.entry'), title: starEntryDisabled ? tr('star.entry.disabled') : tr('star.entry'), 'aria-haspopup': 'dialog', 'aria-controls': 'engram-star-overlay', 'aria-expanded': starOpen ? 'true' : 'false', 'aria-pressed': starOpen ? 'true' : 'false', 'aria-disabled': starEntryDisabled ? 'true' : undefined, 'aria-describedby': starEntryDisabled ? 'engram-star-entry-reason' : undefined, onClick: openStarOverlay }, uiIcon('star-map', 18)));
+      const starEntryReason = starEntryDisabled ? h('span', { className: 'engram-sr-only', id: 'engram-star-entry-reason' }, tr('star.entry.disabled')) : null;
+      const navLayout = navModeOn ? h('div', { className: 'engram-segmented engram-nav-layout', role: 'group', 'aria-label': tr('nav.position') }, ...NAV_POSITIONS.map((position) => h('button', { key: position, type: 'button', 'data-engram-nav-option': position, 'aria-pressed': navPosition === position ? 'true' : 'false', 'aria-label': navPositionLabel(position), title: navPositionLabel(position), onClick: () => setNavPosition(position) }, uiIcon('position-' + position, 14), h('span', { className: 'engram-nav-option-label' }, navPositionLabel(position))))) : null;
+      const navRefresh = h('button', { type: 'button', disabled: payload.status === 'loading' || busy || !!pendingNav, 'data-engram-refresh': '', onClick: requestRefresh }, uiIcon('refresh', 15), h('span', null, tr('ui.refresh')));
+      const navTablist = h('div', { role: 'tablist', id: 'engram-nav-tablist', className: 'engram-tabs', 'aria-label': tr('nav.label'), 'aria-orientation': navPosition === 'top' ? 'horizontal' : 'vertical', onKeyDown: onNavKeyDown }, ...tabGroups.map((group) => h('div', { key: 'group:' + group.group, role: 'presentation', className: 'engram-nav-group', 'data-engram-nav-group': group.group },
+        h('span', { className: 'engram-nav-group-label', 'aria-hidden': 'true' }, tr(group.labelKey)),
+        ...group.tabs.map((tab) => h('button', { key: tab.id, ref: (node) => { navTabRefs.current[tab.id] = node; }, type: 'button', role: 'tab', id: 'engram-tab-' + tab.id, className: 'engram-tab', 'data-engram-tab': tab.id, 'data-engram-nav-group': tab.group, 'aria-controls': 'engram-tabpanel', 'aria-selected': active === tab.id ? 'true' : 'false', tabIndex: active === tab.id ? 0 : -1, disabled: busy || (!!pendingNav && active !== tab.id), title: tab.label, onClick: () => requestTab(tab.id) }, uiIcon(tab.icon, 16), h('span', { className: 'engram-tab-label' }, tab.label))))));
+      const navExpand = navModeOn ? h('button', { type: 'button', className: 'engram-nav-expand', 'data-engram-nav-expand': '', 'aria-expanded': navExpanded ? 'true' : 'false', 'aria-controls': 'engram-nav-tablist', 'aria-label': tr(navExpanded ? 'nav.collapse' : 'nav.expand'), title: tr(navExpanded ? 'nav.collapse' : 'nav.expand'), onClick: toggleNavExpand }, uiIcon(navExpanded ? 'chevron-left' : 'chevron-right', 16)) : null;
+      return h('section', { 'data-engram-client': 'bound', 'data-engram-theme': 'dsh-alias-tokens', 'data-engram-nav-mode': navModeOn ? 'on' : 'off', 'data-engram-nav-position': navPosition, 'data-engram-nav-expanded': navExpanded ? 'true' : 'false', className: 'engram-shell', 'aria-busy': busy ? 'true' : 'false' },
         h('style', { key: 'engram-theme-tokens' }, THEME_CSS + '\n' + WORKBENCH_CSS + '\n' + STAR_CSS),
-        h('div', { className: 'engram-topline' },
-          h('div', { className: 'engram-star-slot', 'data-engram-star-slot': 'entry' },
-            h('button', { type: 'button', className: 'engram-star-entry', ref: entryRef, 'data-engram-star-entry': '', 'data-engram-star-entry-state': starOpen ? 'open' : (starEntryDisabled ? 'disabled' : 'closed'), 'aria-label': tr('star.entry'), title: starEntryDisabled ? tr('star.entry.disabled') : tr('star.entry'), 'aria-haspopup': 'dialog', 'aria-controls': 'engram-star-overlay', 'aria-expanded': starOpen ? 'true' : 'false', 'aria-pressed': starOpen ? 'true' : 'false', 'aria-disabled': starEntryDisabled ? 'true' : undefined, 'aria-describedby': starEntryDisabled ? 'engram-star-entry-reason' : undefined, onClick: openStarOverlay }, uiIcon('star-map', 18))),
-          starEntryDisabled ? h('span', { className: 'engram-sr-only', id: 'engram-star-entry-reason' }, tr('star.entry.disabled')) : null,
-          h('div', { className: 'engram-hero' }, h('div', null, h('div', { className: 'engram-overline' }, h('span', { style: { display: 'inline-flex', width: '18px', height: '18px', alignItems: 'center', justifyContent: 'center', borderRadius: '5px', fontSize: '11px', fontWeight: 700, border: '1px solid ' + THEME.borderStrong } }, EngramIcon()), tr('ui.badge')), h('h1', { className: 'engram-title' }, 'Engram'), h('p', { className: 'engram-subtitle' }, tr('shell.subtitle'))),
-            h('div', { className: 'engram-hero-actions' },
-              navModeOn ? h('div', { className: 'engram-segmented', role: 'group', 'aria-label': tr('nav.position') }, ...NAV_POSITIONS.map((position) => h('button', { key: position, type: 'button', 'data-engram-nav-option': position, 'aria-pressed': navPosition === position ? 'true' : 'false', 'aria-label': navPositionLabel(position), title: navPositionLabel(position), onClick: () => setNavPosition(position) }, uiIcon('position-' + position, 14), h('span', null, navPositionLabel(position))))) : null,
-              h('button', { type: 'button', disabled: payload.status === 'loading' || busy || !!pendingNav, 'data-engram-refresh': '', onClick: requestRefresh }, uiIcon('refresh', 15), h('span', null, tr('ui.refresh')))))),
-        navModeOn && navNotice ? h('div', { className: 'engram-nav-notice', role: 'status', 'aria-live': 'polite', 'data-engram-nav-notice': navNotice.kind }, tr('nav.pref.' + navNotice.kind, navNotice.params || undefined)) : null,
-        h('div', { className: 'engram-body' },
+        h('div', { className: 'engram-topline', ...backgroundHidden },
+          ...(!navModeOn ? [starEntry, starEntryReason] : []),
+          h('div', { className: 'engram-hero' }, h('div', { className: 'engram-hero-copy' }, h('div', { className: 'engram-overline' }, h('span', { style: { display: 'inline-flex', width: '18px', height: '18px', alignItems: 'center', justifyContent: 'center', borderRadius: '5px', fontSize: '11px', fontWeight: 700, border: '1px solid ' + THEME.borderStrong } }, EngramIcon()), tr('ui.badge')), h('h1', { className: 'engram-title' }, 'Engram'), h('p', { className: 'engram-subtitle' }, tr('shell.subtitle'))),
+            h('div', { className: 'engram-hero-actions' }, navRefresh))),
+        navModeOn && navNotice ? h('div', { className: 'engram-nav-notice', role: 'status', 'aria-live': 'polite', 'data-engram-nav-notice': navNotice.kind, ...backgroundHidden }, tr('nav.pref.' + navNotice.kind, navNotice.params || undefined)) : null,
+        h('div', { className: 'engram-body', ...backgroundHidden },
           h('div', { className: 'engram-nav' },
+            navModeOn ? h('div', { className: 'engram-nav-star' }, starEntry, starEntryReason) : null,
             contributionErrors.length > 0 ? h('div', { className: 'engram-nav-notice', role: 'status', 'data-engram-contribution-error': String(contributionErrors.length) }, tr('nav.contrib.invalid', { count: contributionErrors.length, ids: contributionErrorSummary })) : null,
-            h('div', { role: 'tablist', id: 'engram-nav-tablist', className: 'engram-tabs', 'aria-label': tr('nav.label'), 'aria-orientation': navPosition === 'top' ? 'horizontal' : 'vertical', onKeyDown: onNavKeyDown }, ...tabGroups.map((group) => h('div', { key: 'group:' + group.group, role: 'presentation', className: 'engram-nav-group', 'data-engram-nav-group': group.group },
-              h('span', { className: 'engram-nav-group-label', 'aria-hidden': 'true' }, tr(group.labelKey)),
-              ...group.tabs.map((tab) => h('button', { key: tab.id, ref: (node) => { navTabRefs.current[tab.id] = node; }, type: 'button', role: 'tab', id: 'engram-tab-' + tab.id, className: 'engram-tab', 'data-engram-tab': tab.id, 'data-engram-nav-group': tab.group, 'aria-controls': 'engram-tabpanel', 'aria-selected': active === tab.id ? 'true' : 'false', tabIndex: active === tab.id ? 0 : -1, disabled: busy || (!!pendingNav && active !== tab.id), title: tab.label, onClick: () => requestTab(tab.id) }, uiIcon(tab.icon, 16), h('span', { className: 'engram-tab-label' }, tab.label)))))),
-            navModeOn ? h('button', { type: 'button', className: 'engram-nav-expand', 'data-engram-nav-expand': '', 'aria-expanded': navExpanded ? 'true' : 'false', 'aria-controls': 'engram-nav-tablist', 'aria-label': tr(navExpanded ? 'nav.collapse' : 'nav.expand'), title: tr(navExpanded ? 'nav.collapse' : 'nav.expand'), onClick: toggleNavExpand }, uiIcon(navExpanded ? 'chevron-left' : 'chevron-right', 16)) : null),
+            navTablist,
+            navExpand,
+            navLayout),
           h('div', { className: 'engram-scroll', ref: scrollRef, 'data-engram-scroll': '' }, h('div', { role: 'tabpanel', id: 'engram-tabpanel', className: 'engram-workbench', 'data-engram-view-status': payload.status, 'aria-busy': busy || payload.refreshing ? 'true' : 'false', 'aria-labelledby': 'engram-tab-' + active },
             h('div', { role: 'status', 'aria-live': 'polite', 'data-engram-command-status': commandState.status, style: { display: commandState.message ? 'block' : 'none', fontSize: '12px', marginBottom: '10px', color: commandState.status === 'error' ? THEME.accent : THEME.muted } }, commandState.message),
             payload.refreshing ? h('div', { className: 'wb-meta', 'data-engram-refreshing': '', style: { marginBottom: '8px' } }, tr('view.refreshing')) : null,
-            refreshBanner, guardUI, workbench))));
+            refreshBanner, guardUI, workbench))),
+        h(EngramStarOverlay, { key: 'engram-star-overlay' }));
     }
 
     const engramPlugin = {
@@ -5582,7 +5706,6 @@ const ENGRAM_TYPE_VISUAL_DATA = {"version":1,"geometries":{"icosahedron":{"id":"
       apply(ctx) {
         ctx.slots.inject('main', () => ctx.slots.register({ name: 'main', key: 'engram' }, EngramPage));
         ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({ name: 'sidebar.panellist', id: 'engram', order: 90, label: 'Engram' }, EngramIcon));
-        ctx.slots.inject('shell.overlay', () => ctx.slots.register({ name: 'shell.overlay', id: 'engram.star-overlay', order: 40 }, EngramStarOverlay));
         ctx.effect(() => {
           const dispose = ctx.locale.register('engram', messages);
           const bound = ctx.locale.bind('engram');
@@ -5611,11 +5734,14 @@ const ENGRAM_TYPE_VISUAL_DATA = {"version":1,"geometries":{"icosahedron":{"id":"
         STAR_OPEN_MS, STAR_CLOSE_MS, STAR_REVEAL_MAX_MS, STAR_REVEAL_RAMP_MS, STAR_REVEAL_INITIAL_BATCH, STAR_REVEAL_MIN_BATCH, STAR_REVEAL_MAX_BATCH,
         STAR_ZOOM_MIN, STAR_ZOOM_MAX, STAR_DRAG_THRESHOLD, STAR_DOUBLE_CLICK_MS, STAR_LOD_RATIO_FAR, STAR_LOD_RATIO_MID, STAR_LOD_GRID,
         STAR_SWITCH_IDS, STAR_ENTRY_MOTION_SWITCH, STAR_LOD_SWITCH,
+        STAR_DENSITY_SPARSE_MAX, STAR_DENSITY_DENSE_MAX, STAR_DENSITY_MIN_SPACING,
+        planStarDensity, layoutGraph, starViewportRect,
         starPhaseReduce, starSpreadStart, starSpreadTransform, starSpreadProgress, normalizeStarWheelDelta, starWheelFactor, applyStarZoomAnchor, starZoomPercent,
         classifyStarNode, starLayerOf, starThemeKey, starNodeThemeKey, defaultExpandedThemeId, planStarReveal, nextRevealBatch, shouldDegradeStarReveal, planStarLod, planStarFocusView,
         getStarState: () => starStore.state,
         getStarCamera: () => starStore.camera,
         getStarStore: () => starStore,
+        getStarConsoleSurface: () => starConsoleSurface,
       }),
       enumerable: false, writable: false, configurable: false,
     });
