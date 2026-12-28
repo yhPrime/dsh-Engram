@@ -30,7 +30,7 @@ const sha512base64 = (bytes) => createHash('sha512').update(bytes).digest('base6
 const readPkg = () => JSON.parse(readFileSync(path.join(PKG_ROOT, 'package.json'), 'utf8'));
 const codeOnly = (text) => text.split(/\r?\n/).filter((line) => !line.trim().startsWith('//')).join(LF);
 
-const ITEM = { dir: 'packages/adapters/dsh-engram', name: 'dsh-engram', version: '0.1.0-k9.0' };
+const ITEM = { dir: 'packages/adapters/dsh-engram', name: 'dsh-engram', version: '0.1.0-k10.0' };
 const EXPECTED_DEPENDENCIES = {
   'engram-kernel': '0.1.0-k0.0',
   'engram-auto-production': '0.1.0-m2a.0',
@@ -54,8 +54,8 @@ const EXPECTED_DEPENDENCIES = {
   'engram-view-api': '0.1.0-k7.0',
   'engram-ui-shell': '0.1.0-k7.0',
   'engram-command-api': '0.1.0-k7.0',
-  'engram-server-adapter': '0.1.0-k9.0',
-  'engram-client-adapter': '0.1.0-k9.0',
+    'engram-server-adapter': '0.1.0-k10.0',
+    'engram-client-adapter': '0.1.0-k10.0',
 };
 const DEP_DIRS = {
   'engram-kernel': 'packages/engram-kernel',
@@ -240,7 +240,7 @@ test('manifest and source import boundary: exact local-only pins, no DSH/Node/fs
   assert.equal(pkg.private, true);
   assert.equal(pkg.type, 'module');
   assert.equal(pkg.license, 'MIT');
-  assert.equal(pkg.description, 'Engram v5 default runtime composition shell');
+  assert.equal(pkg.description, '忆痕 Engram v5：DeepSeek Harness 的本地记忆、经验、规则与技能插件。自持内核、可替换领域包与薄适配器，共享可追溯 GAM 图谱；持续语义联想召回（上下文丢失感知去重）、按包数量自适应的工作台与星图。');
   assert.deepEqual(pkg.exports, { '.': './plugin.js', './core': './src/index.js', './client': './client.js' });
   assert.deepEqual(pkg.files, ['src', 'plugin.js', 'host-plugin-core.js', 'host-hooks.js', 'host-skill-provider.js', 'external-skill-manager.js', 'client.js', 'cordis.patch.yml', 'README.md', 'LICENSE']);
   assert.deepEqual(pkg.dsh, { bundle: { patch: './cordis.patch.yml' }, client: { platform: 'web', immediately: true, inject: ['@deepseek-ai/dsh-client-ui-sidebar', '@deepseek-ai/dsh-client-ui-layout'] } });

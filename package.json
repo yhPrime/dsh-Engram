@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Engram v5 rebuild: self-owned kernel, adapters, and replaceable packs",
+  "description": "忆痕 Engram v5：DeepSeek Harness 的本地记忆、经验、规则与技能插件。自持内核、可替换领域包与薄适配器，共享可追溯 GAM 图谱；持续语义联想召回（上下文丢失感知去重）、按包数量自适应的工作台与星图。",
   "workspaces": [
     "packages/*",
     "packages/system/*",

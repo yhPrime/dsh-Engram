@@ -30,7 +30,7 @@ const sha512base64 = (bytes) => createHash('sha512').update(bytes).digest('base6
 const readPkg = () => JSON.parse(readFileSync(path.join(PKG_ROOT, 'package.json'), 'utf8'));
 const codeOnly = (text) => text.split(/\r?\n/).filter((line) => !line.trim().startsWith('//')).join(LF);
 
-const ITEM = { dir: 'packages/adapters/client-adapter', name: 'engram-client-adapter', version: '0.1.0-k9.0' };
+const ITEM = { dir: 'packages/adapters/client-adapter', name: 'engram-client-adapter', version: '0.1.0-k10.0' };
 const EXPECTED_DEPENDENCIES = {
   'engram-command-api': '0.1.0-k7.0',
   'engram-contracts': '0.1.0-k1.0',
@@ -142,7 +142,7 @@ test('manifest and source import boundary: exact local-only pins, allowlist, rel
   assert.equal(pkg.private, true);
   assert.equal(pkg.type, 'module');
   assert.equal(pkg.license, 'MIT');
-  assert.equal(pkg.description, 'Host-facing Client Adapter core for Engram v5 workbenches');
+  assert.equal(pkg.description, '忆痕 Engram v5：DeepSeek Harness 的本地记忆、经验、规则与技能插件。自持内核、可替换领域包与薄适配器，共享可追溯 GAM 图谱；持续语义联想召回（上下文丢失感知去重）、按包数量自适应的工作台与星图。');
   assert.deepEqual(pkg.exports, { '.': './src/index.js' }, 'only the root export is exposed');
   assert.deepEqual(pkg.files, ['src', 'README.md', 'LICENSE']);
   assert.deepEqual(pkg.scripts, { test: 'node --test "test/*.test.js"' });
@@ -403,7 +403,7 @@ test('real npm pack: exact allowlist tarball with bytes identical to the working
   assert.deepEqual(packedPkg.scripts, pkg.scripts);
   assert.deepEqual(packedPkg.engines, pkg.engines);
   assert.equal(packedPkg.name, 'engram-client-adapter');
-  assert.equal(packedPkg.version, '0.1.0-k9.0');
+  assert.equal(packedPkg.version, '0.1.0-k10.0');
   assert.equal(packedPkg.license, 'MIT');
   assert.equal(packedPkg.private, true);
   assert.equal(entries.get('src/client-adapter.js').includes('export class ClientAdapter'), true);
