@@ -155,6 +155,7 @@ test('default manifest is the M7 22-plugin composition: legacy sleep absent, rul
 test('live routing: explicit preferences use memoryPack, explicit rule candidates use rulePack, weak memory stays dormant', async (t) => {
   const farm = createFarm(t);
   const rt = farm.track(await createEngramRuntime({ dataRoot: farm.root('engram-m2c1-memory-') }));
+  rt.services.featureSwitches.setEnabled('governance.auto-activate-explicit', true);
   rt.services.autoProduction.status();
   const store = rt.services.sqliteStore;
   const seq = { value: 0 };
@@ -201,7 +202,9 @@ test('live routing: explicit preferences use memoryPack, explicit rule candidate
   assert.equal(found.status, 'ok');
   assert.equal(found.results.length, 1, 'active memory is immediately visible through the live disclosure gate');
   assert.equal(rt.services.disclosureGate.find('m2c1ruletoken').results.length, 0, 'draft rule.directive is not recallable before user confirmation');
-  assert.equal(rt.services.disclosureGate.find('m2c1weaktoken').results.length, 0);
+  const weakFound = rt.services.disclosureGate.find('m2c1weaktoken');
+  assert.equal(weakFound.results.length, 1, 'dormant candidate is findable by default');
+  assert.equal(weakFound.results[0].state, 'candidate');
   assert.equal(rt.services.indexEngine.stats().byState.active, 1);
   assert.equal(rt.services.indexEngine.stats().byState.candidate, 1);
   assert.equal(rt.services.graphOrganize.status().thresholdProvider.configured, true);
@@ -226,7 +229,9 @@ test('experience candidates route to the live experiencePack.assessGate: insuffi
   const firstNodeId = firstResult.nodeId;
   assert.equal(rt.services.gamGraph.getNode(firstNodeId).state, 'candidate');
   assert.equal(rt.services.governance.listReviews({ nodeId: firstNodeId })[0].decision, 'defer');
-  assert.equal(rt.services.disclosureGate.find('m2c1expfirst').results.length, 0);
+  const firstFound = rt.services.disclosureGate.find('m2c1expfirst');
+  assert.equal(firstFound.results.length, 1, 'dormant experience candidate is findable by default');
+  assert.equal(firstFound.results[0].state, 'candidate');
   const source = rt.services.experiencePack.addSource({ kind: 'conversation', uri: 'session://m2c1-wire-supplement' });
   rt.services.experiencePack.attachEvidence({ nodeId: firstNodeId, sourceId: source.id, stance: 'supports', independenceKey: 'user:m2c1:exp-b' });
   const replacement = seedCandidate(store, seq, {
@@ -268,6 +273,7 @@ test('autoProductionConfig forwards an injected extractor; a captured candidate 
   });
   const autoProductionConfig = Object.freeze({ extractor });
   const rt = farm.track(await createEngramRuntime({ dataRoot: farm.root('engram-m2c1-e2e-'), autoProductionConfig }));
+  rt.services.featureSwitches.setEnabled('governance.auto-activate-explicit', true);
   assert.equal(Object.keys(autoProductionConfig).join(','), 'extractor');
   const auto = rt.services.autoProduction;
   assert.deepEqual(auto.status().extractor, { id: 'm2c1-injected-extractor', noop: false, policyVersion: 'm2c1-injected-policy' });

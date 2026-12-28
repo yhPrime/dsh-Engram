@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createPreStepHandler, lastUserMessage, textOfContent, DISCLOSURE_SOURCE_KIND, RULE_RECALL_SOURCE_KIND } from '../host-hooks.js';
+import {
+  createPreStepHandler, lastUserMessage, textOfContent, DISCLOSURE_SOURCE_KIND, RULE_RECALL_SOURCE_KIND,
+  INJECTION_DIAGNOSTIC_SWITCH_ID, INJECTION_DIAGNOSTIC_EVENT, INJECTION_DIAGNOSTIC_MESSAGE, INJECTION_DIAGNOSTIC_ELAPSED_LIMIT_MS,
+} from '../host-hooks.js';
 
 function user(id, text) { return { id, role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text }] }; }
 function factory(calls) { return (input) => { calls.push(input); return { id: 'injected-' + calls.length, ...input }; }; }
@@ -56,12 +59,14 @@ test('same last user message is injected at most once per agent; a new user mess
   assert.equal(trace.filter((entry) => entry[0] === 'card').length, 2);
 });
 
-test('semanticCard errors and unavailable runtime are swallowed without changing the decision', async () => {
+test('semanticCard errors and unavailable runtime are swallowed without changing the decision; the pre-existing error warning fires even with diagnostics off', async () => {
   const logs = []; const logger = { warn: (...args) => logs.push(args) }; const err = new Error('boom');
   const { runtime, trace } = semanticRuntime(undefined, { card() { throw err; } });
   const h = createPreStepHandler({ getRuntime: async () => runtime, createUserMessage: factory([]), logger });
   const decision = { kind: 'continue', messages: [user('u1', 'x')] }; const out = await h({ agent: { id: 'a' }, turn: 1, messages: decision.messages }, async () => decision);
-  assert.equal(out, decision); assert.equal(trace.filter((entry) => entry[0] === 'card').length, 1); assert.equal(logs.length, 1); assert.equal(logs[0][1], err);
+  assert.equal(out, decision); assert.equal(trace.filter((entry) => entry[0] === 'card').length, 1); assert.equal(logs.length, 1);
+  assert.equal(logs[0][1], err, 'the pre-existing error warning is unconditional; diagnostics stay off here');
+  assert.notEqual(logs[0][0], INJECTION_DIAGNOSTIC_MESSAGE);
   const h2 = createPreStepHandler({ getRuntime: async () => null, createUserMessage: factory([]) }); const d2 = { kind: 'continue', messages: decision.messages };
   assert.equal(await h2({ agent: { id: 'a' }, turn: 1, messages: decision.messages }, async () => d2), d2);
 });
@@ -82,6 +87,148 @@ test('failed readiness, card errors and non-ok results do not poison retries for
   const h2 = createPreStepHandler({ getRuntime: async () => t0Runtime, createUserMessage: factory([]) }); const t0Agent = { id: 't0-agent' };
   assert.equal((await h2({ agent: t0Agent, turn: 1, messages: [t0Msg] }, async () => ({ kind: 'continue', messages: [t0Msg] }))).messages.length, 1);
   t0 = false; assert.equal((await h2({ agent: t0Agent, turn: 1, messages: [t0Msg] }, async () => ({ kind: 'continue', messages: [t0Msg] }))).messages.length, 3, 'T0 did not poison same-message retry');
+});
+
+const INJECTION_DIAGNOSTIC_FIELDS = [
+  'abstainReason', 'accepted', 'bindStatus', 'candidateCount', 'cardCode', 'cardId', 'cardInjected', 'cardStatus',
+  'contextEpoch', 'elapsedExceeded', 'elapsedLimitMs', 'elapsedMs', 'errorCode', 'errorMessage', 'errorName',
+  'event', 'messageCount', 'observeCode', 'observeReason', 'outcome', 'reason', 'sessionId', 'stage', 'turnId',
+].sort();
+async function runInjection(runtime, logger, text = 'diagnostic query') {
+  const msg = user('diag-u1', text);
+  const decision = { kind: 'continue', messages: [msg] };
+  const h = createPreStepHandler({ getRuntime: async () => runtime, createUserMessage: factory([]), logger });
+  return h({ agent: { id: 'diag-session' }, turn: 7, messages: [msg] }, async () => decision);
+}
+
+test('diagnostics.injection defaults off: a disabled/absent switch emits zero diagnostics while the pre-existing error warnings still fire', async (t) => {
+  const calls = [];
+  const logger = { warn: (...args) => calls.push(args), info: (...args) => calls.push(args), error: (...args) => calls.push(args) };
+  const isDiagnostic = ([message]) => message === INJECTION_DIAGNOSTIC_MESSAGE;
+  // No featureSwitches service: the switch cannot be read, so it behaves as off.
+  const absent = semanticRuntime(okCard).runtime;
+  await runInjection(absent, logger);
+  // Explicitly off: non-error branches emit nothing at all.
+  const cleanCases = [
+    () => semanticRuntime(okCard).runtime,
+    () => semanticRuntime({ status: 'abstain', injected: false, reason: 'no-semantic', code: 'SEMANTIC_ABSTAIN', candidateCount: 0 }).runtime,
+    () => semanticRuntime(undefined, { observe() { return { accepted: false, reason: 'filtered' }; } }).runtime,
+  ];
+  for (const make of cleanCases) {
+    const runtime = make();
+    runtime.services.featureSwitches = { isEnabled: () => false };
+    await runInjection(runtime, logger);
+  }
+  assert.deepEqual(calls, [], 'diagnostics.injection off: non-error branches make zero logger calls');
+
+  // Explicitly off: error branches emit no structured diagnostic, but each pre-existing error warning is kept.
+  const errorCases = [
+    { make: () => semanticRuntime(undefined, { observe() { throw new Error('observe boom'); } }).runtime, warning: /pre-step disclosure failed/, errorMessage: 'observe boom' },
+    { make: () => semanticRuntime(undefined, { card() { throw new Error('card boom'); } }).runtime, warning: /pre-step disclosure failed/, errorMessage: 'card boom' },
+    { make: () => semanticRuntime(okCard, { bind() { return false; } }).runtime, warning: /semantic card message binding failed/, errorMessage: null },
+    { make: () => semanticRuntime(okCard, { bind() { throw new Error('bind boom'); } }).runtime, warning: /pre-step disclosure failed/, errorMessage: 'bind boom' },
+  ];
+  for (const entry of errorCases) {
+    calls.length = 0;
+    const runtime = entry.make();
+    runtime.services.featureSwitches = { isEnabled: () => false };
+    await runInjection(runtime, logger);
+    assert.equal(calls.filter(isDiagnostic).length, 0, 'diagnostics.injection off: no structured diagnostic for ' + entry.warning);
+    assert.equal(calls.length, 1, 'exactly the pre-existing error warning fires for ' + entry.warning);
+    assert.match(calls[0][0], entry.warning);
+    if (entry.errorMessage !== null) assert.equal(calls[0][1].message, entry.errorMessage);
+  }
+
+  const rt = await createEngramRuntime({ dataRoot: hotRoot(t, 'engram-diag-switch-') });
+  t.after(async () => { try { await rt.dispose(); } catch { /* disposed */ } });
+  const entry = rt.services.featureSwitches.get(INJECTION_DIAGNOSTIC_SWITCH_ID);
+  assert.equal(entry.default, false);
+  assert.equal(entry.title, '注入链路诊断日志');
+  assert.equal(rt.services.featureSwitches.isEnabled(INJECTION_DIAGNOSTIC_SWITCH_ID), false);
+  const runtimeLogs = [];
+  await runInjection(rt, { warn: (...args) => runtimeLogs.push(args) });
+  assert.deepEqual(runtimeLogs, [], 'real runtime default: injectSemantic emits nothing');
+});
+
+test('diagnostics.injection on emits one structured log per injectSemantic exit branch with locked field names', async () => {
+  const logs = [];
+  const logger = { warn: (...args) => logs.push(args) };
+  const withSwitch = (runtime) => { runtime.services.featureSwitches = { isEnabled: (id) => id === INJECTION_DIAGNOSTIC_SWITCH_ID }; return runtime; };
+  const okWithCount = { ...okCard, candidateCount: 2 };
+  const run = async (runtime) => { logs.length = 0; await runInjection(runtime, logger); return logs; };
+
+  const success = await run(withSwitch(semanticRuntime(okWithCount).runtime));
+  assert.equal(success.length, 1);
+  assert.equal(success[0][0], INJECTION_DIAGNOSTIC_MESSAGE);
+  const detail = success[0][1];
+  assert.deepEqual(Object.keys(detail).sort(), INJECTION_DIAGNOSTIC_FIELDS);
+  assert.deepEqual({
+    event: detail.event, stage: detail.stage, outcome: detail.outcome, reason: detail.reason,
+    accepted: detail.accepted, cardStatus: detail.cardStatus, cardInjected: detail.cardInjected, cardCode: detail.cardCode,
+    abstainReason: detail.abstainReason, candidateCount: detail.candidateCount, cardId: detail.cardId,
+    messageCount: detail.messageCount, bindStatus: detail.bindStatus, observeCode: detail.observeCode, observeReason: detail.observeReason,
+    errorCode: detail.errorCode, errorName: detail.errorName, errorMessage: detail.errorMessage,
+    sessionId: detail.sessionId, turnId: detail.turnId, contextEpoch: detail.contextEpoch,
+    elapsedLimitMs: detail.elapsedLimitMs, elapsedExceeded: detail.elapsedExceeded,
+  }, {
+    event: INJECTION_DIAGNOSTIC_EVENT, stage: 'injectSemantic', outcome: 'injected', reason: 'injected',
+    accepted: true, cardStatus: 'ok', cardInjected: true, cardCode: null,
+    abstainReason: null, candidateCount: 2, cardId: 'card-1',
+    messageCount: 2, bindStatus: 'ok', observeCode: null, observeReason: null,
+    errorCode: null, errorName: null, errorMessage: null,
+    sessionId: 'diag-session', turnId: '7', contextEpoch: 'dsh-compaction-v1:0',
+    elapsedLimitMs: INJECTION_DIAGNOSTIC_ELAPSED_LIMIT_MS, elapsedExceeded: false,
+  });
+  assert.equal(typeof detail.elapsedMs, 'number'); assert.ok(detail.elapsedMs >= 0);
+  assert.equal(INJECTION_DIAGNOSTIC_ELAPSED_LIMIT_MS, 100);
+
+  // observe rejected: accepted=false with the observe reason/code forwarded and no card fields.
+  const rejected = await run(withSwitch(semanticRuntime(okCard, { observe() { return { accepted: false, code: 'SEMANTIC_FILTERED', reason: 'injected-source' }; } }).runtime));
+  assert.equal(rejected.length, 1);
+  assert.equal(rejected[0][1].outcome, 'skipped'); assert.equal(rejected[0][1].reason, 'observe-rejected');
+  assert.equal(rejected[0][1].accepted, false); assert.equal(rejected[0][1].observeCode, 'SEMANTIC_FILTERED'); assert.equal(rejected[0][1].observeReason, 'injected-source');
+  assert.equal(rejected[0][1].cardStatus, null); assert.equal(rejected[0][1].candidateCount, null); assert.equal(rejected[0][1].messageCount, 0);
+
+  // card abstain/empty/paused all surface card.status plus abstain reason and candidate count.
+  const abstainCard = { status: 'abstain', injected: false, code: 'QUERY_PLANNER_ABSTAIN', reason: 'query-planner:no-semantic', candidateCount: 0 };
+  const abstain = await run(withSwitch(semanticRuntime(abstainCard).runtime));
+  assert.equal(abstain.length, 1); assert.equal(abstain[0][1].outcome, 'skipped'); assert.equal(abstain[0][1].reason, 'card-not-ok');
+  assert.equal(abstain[0][1].accepted, true); assert.equal(abstain[0][1].cardStatus, 'abstain'); assert.equal(abstain[0][1].cardInjected, false);
+  assert.equal(abstain[0][1].cardCode, 'QUERY_PLANNER_ABSTAIN'); assert.equal(abstain[0][1].abstainReason, 'query-planner:no-semantic'); assert.equal(abstain[0][1].candidateCount, 0);
+  const empty = await run(withSwitch(semanticRuntime({ status: 'empty', injected: false, reason: 'no-usable-materials', candidateCount: 3 }).runtime));
+  assert.equal(empty[0][1].reason, 'card-not-ok'); assert.equal(empty[0][1].cardStatus, 'empty'); assert.equal(empty[0][1].abstainReason, 'no-usable-materials'); assert.equal(empty[0][1].candidateCount, 3);
+  const notInjected = await run(withSwitch(semanticRuntime({ status: 'ok', injected: false, cardId: null, messages: [], candidateCount: 1 }).runtime));
+  assert.equal(notInjected[0][1].reason, 'card-not-injected'); assert.equal(notInjected[0][1].cardStatus, 'ok'); assert.equal(notInjected[0][1].cardInjected, false); assert.equal(notInjected[0][1].candidateCount, 1);
+  const noMessages = await run(withSwitch(semanticRuntime({ status: 'ok', injected: true, cardId: 'card-1', messages: [], candidateCount: 4 }).runtime));
+  assert.equal(noMessages[0][1].reason, 'card-empty-messages'); assert.equal(noMessages[0][1].candidateCount, 4); assert.equal(noMessages[0][1].messageCount, 0);
+  const noCardId = await run(withSwitch(semanticRuntime({ status: 'ok', injected: true, cardId: '', messages: [{ content: 'x' }] }).runtime));
+  assert.equal(noCardId[0][1].reason, 'card-id-missing');
+  const missingCard = await run(withSwitch(semanticRuntime(undefined).runtime));
+  assert.equal(missingCard[0][1].reason, 'card-missing'); assert.equal(missingCard[0][1].outcome, 'skipped');
+
+  // unavailable services, observe throw, card throw, bind missing/failed, and success are all distinct.
+  const unavailableRuntime = withSwitch({ services: {} });
+  const unavailable = await run(unavailableRuntime);
+  assert.equal(unavailable.length, 1); assert.equal(unavailable[0][1].outcome, 'skipped'); assert.equal(unavailable[0][1].reason, 'services-unavailable'); assert.equal(unavailable[0][1].accepted, null);
+
+  const observeThrow = await run(withSwitch(semanticRuntime(okCard, { observe() { throw new Error('observe boom'); } }).runtime));
+  assert.equal(observeThrow.length, 2);
+  assert.equal(observeThrow[0][1].outcome, 'failed'); assert.equal(observeThrow[0][1].reason, 'observe-failed'); assert.equal(observeThrow[0][1].errorName, 'Error'); assert.equal(observeThrow[0][1].errorMessage, 'observe boom');
+  assert.equal(observeThrow[0][1].accepted, null);
+
+  const cardThrow = await run(withSwitch(semanticRuntime(undefined, { card() { throw new Error('card boom'); } }).runtime));
+  assert.equal(cardThrow.length, 2);
+  assert.equal(cardThrow[0][1].outcome, 'failed'); assert.equal(cardThrow[0][1].reason, 'card-failed'); assert.equal(cardThrow[0][1].accepted, true); assert.equal(cardThrow[0][1].errorMessage, 'card boom');
+
+  const noBindRuntime = withSwitch(semanticRuntime(okCard).runtime);
+  delete noBindRuntime.services.disclosureGate.bindSemanticCardMessages;
+  const noBind = await run(noBindRuntime);
+  assert.equal(noBind.length, 1); assert.equal(noBind[0][1].outcome, 'skipped'); assert.equal(noBind[0][1].reason, 'bind-unavailable'); assert.equal(noBind[0][1].bindStatus, null);
+
+  const bindFail = await run(withSwitch(semanticRuntime(okCard, { bind() { return false; } }).runtime));
+  assert.equal(bindFail.length, 2);
+  assert.equal(bindFail[0][1].outcome, 'failed'); assert.equal(bindFail[0][1].reason, 'bind-failed'); assert.equal(bindFail[0][1].bindStatus, 'rejected');
+  assert.equal(bindFail[0][1].cardId, 'card-1'); assert.equal(typeof bindFail[1][0], 'string');
 });
 
 test('text extraction only joins text blocks and lastUserMessage ignores empty strings and injection sources', () => {
@@ -183,6 +330,8 @@ test('real 20-plugin runtime: pre-step captures 记住/remember as a builtin-hot
   assert.equal(rows[0].policy_version, 'hot-rules-v0');
   assert.equal(rt.services.autoProduction.status().status, 'ready');
 
+  // Explicit auto-activation is opt-in; enable it to exercise the pre-existing graph-organize path.
+  rt.services.featureSwitches.setEnabled('governance.auto-activate-explicit', true);
   const report = rt.services.graphOrganize.organize({ limit: 10 });
   assert.equal(report.status, 'ok');
   assert.equal(report.processed, 1);

@@ -1,6 +1,24 @@
 // plan: pure host pre-step disclosure decision helper (no DSH/Node/fs imports; testable offline).
 export const DISCLOSURE_SOURCE_KIND = 'engram-disclosure';
 export const RULE_RECALL_SOURCE_KIND = 'engram-rule-recall';
+export const INJECTION_DIAGNOSTIC_SWITCH_ID = 'diagnostics.injection';
+export const INJECTION_DIAGNOSTIC_EVENT = 'engram.injection';
+export const INJECTION_DIAGNOSTIC_MESSAGE = 'dsh-engram pre-step injection diagnostic';
+export const INJECTION_DIAGNOSTIC_ELAPSED_LIMIT_MS = 100;
+
+function injectionDiagnosticsEnabled(runtime) {
+  const switches = runtime && runtime.services ? runtime.services.featureSwitches : null;
+  if (!switches || typeof switches.isEnabled !== 'function') return false;
+  try { return switches.isEnabled(INJECTION_DIAGNOSTIC_SWITCH_ID) === true; }
+  catch { return false; }
+}
+function errorDiagnosticFields(error) {
+  return {
+    errorName: error && typeof error.name === 'string' ? error.name : null,
+    errorCode: error && typeof error.code === 'string' ? error.code : null,
+    errorMessage: error && typeof error.message === 'string' ? error.message.slice(0, 240) : null,
+  };
+}
 
 export function textOfContent(content) {
   if (typeof content === 'string') return content;
@@ -129,30 +147,116 @@ export function createPreStepHandler({
       warn('dsh-engram pre-step hot capture failed', error);
     }
   };
+  const readClock = () => {
+    const raw = typeof now === 'function' ? now() : Date.now();
+    return typeof raw === 'number' && Number.isFinite(raw) ? raw : Date.now();
+  };
   const injectSemantic = async (agent, last, input, audit) => {
+    const startedAt = readClock();
+    let diagnosticsOn = false;
+    let accepted = null; let cardStatus = null; let cardInjected = null; let cardCode = null;
+    let abstainReason = null; let candidateCount = null; let cardId = null;
+    let observeCode = null; let observeReason = null;
+    // Every exit branch emits exactly one structured diagnostic. Nothing (including error warnings)
+    // touches the logger unless diagnostics.injection is explicitly enabled.
+    const emit = (outcome, reason, extra = {}) => {
+      if (!diagnosticsOn || !logger || typeof logger.warn !== 'function') return;
+      const elapsedMs = Math.max(0, Math.round(readClock() - startedAt));
+      try {
+        logger.warn(INJECTION_DIAGNOSTIC_MESSAGE, {
+          event: INJECTION_DIAGNOSTIC_EVENT,
+          stage: 'injectSemantic',
+          outcome,
+          reason,
+          accepted,
+          cardStatus,
+          cardInjected,
+          cardCode,
+          abstainReason,
+          candidateCount,
+          cardId,
+          observeCode,
+          observeReason,
+          messageCount: typeof extra.messageCount === 'number' ? extra.messageCount : 0,
+          bindStatus: typeof extra.bindStatus === 'string' ? extra.bindStatus : null,
+          errorCode: typeof extra.errorCode === 'string' ? extra.errorCode : null,
+          errorName: typeof extra.errorName === 'string' ? extra.errorName : null,
+          errorMessage: typeof extra.errorMessage === 'string' ? extra.errorMessage : null,
+          sessionId: audit && typeof audit.sessionId === 'string' ? audit.sessionId : null,
+          turnId: audit && typeof audit.turnId === 'string' ? audit.turnId : null,
+          contextEpoch: audit && typeof audit.contextEpoch === 'string' ? audit.contextEpoch : null,
+          elapsedMs,
+          elapsedLimitMs: INJECTION_DIAGNOSTIC_ELAPSED_LIMIT_MS,
+          elapsedExceeded: elapsedMs > INJECTION_DIAGNOSTIC_ELAPSED_LIMIT_MS,
+        });
+      } catch { /* logging never changes the model decision */ }
+    };
     if (typeof getRuntime !== 'function') return null;
     let runtime;
     try { runtime = await getRuntime(); }
-    catch (error) { warn('dsh-engram pre-step runtime unavailable', error); return null; }
+    catch {
+      // Without a runtime the diagnostics switch cannot be read; default-off means no output.
+      return null;
+    }
+    diagnosticsOn = injectionDiagnosticsEnabled(runtime);
     const index = runtime && runtime.services ? runtime.services.indexEngine : null;
     const gate = runtime && runtime.services ? runtime.services.disclosureGate : null;
-    if (!index || typeof index.semanticObserve !== 'function' || !gate || typeof gate.semanticCard !== 'function') return null;
+    if (!index || typeof index.semanticObserve !== 'function' || !gate || typeof gate.semanticCard !== 'function') {
+      emit('skipped', 'services-unavailable');
+      return null;
+    }
     const query = textOfContent(last.content).trim();
     try {
-      const observed = index.semanticObserve({
-        eventId: audit.sessionId + ':' + audit.turnId + ':' + String(last.id ?? ''),
-        kind: 'user.message', actorRole: 'user', sourceKind: 'conversation',
-        projectId: null, taskId: null, turnId: audit.turnId, text: query,
-      });
-      if (!observed || observed.accepted !== true) return null;
-      const card = gate.semanticCard(audit);
-      if (!card || card.status !== 'ok' || card.injected !== true || typeof card.cardId !== 'string' || card.cardId.length === 0 || !Array.isArray(card.messages) || card.messages.length === 0) return null;
+      let observed;
+      try {
+        observed = index.semanticObserve({
+          eventId: audit.sessionId + ':' + audit.turnId + ':' + String(last.id ?? ''),
+          kind: 'user.message', actorRole: 'user', sourceKind: 'conversation',
+          projectId: null, taskId: null, turnId: audit.turnId, text: query,
+        });
+      } catch (error) {
+        emit('failed', 'observe-failed', errorDiagnosticFields(error));
+        warn('dsh-engram pre-step disclosure failed', error);
+        return null;
+      }
+      accepted = observed && typeof observed.accepted === 'boolean' ? observed.accepted : null;
+      observeCode = observed && typeof observed.code === 'string' ? observed.code : null;
+      observeReason = observed && typeof observed.reason === 'string' ? observed.reason : null;
+      if (!observed || observed.accepted !== true) { emit('skipped', 'observe-rejected'); return null; }
+      let card;
+      try { card = gate.semanticCard(audit); }
+      catch (error) {
+        emit('failed', 'card-failed', errorDiagnosticFields(error));
+        warn('dsh-engram pre-step disclosure failed', error);
+        return null;
+      }
+      if (card && typeof card === 'object') {
+        cardStatus = typeof card.status === 'string' ? card.status : null;
+        cardInjected = typeof card.injected === 'boolean' ? card.injected : null;
+        cardCode = typeof card.code === 'string' ? card.code : null;
+        abstainReason = typeof card.reason === 'string' ? card.reason : null;
+        candidateCount = typeof card.candidateCount === 'number' ? card.candidateCount : null;
+        cardId = typeof card.cardId === 'string' ? card.cardId : null;
+      }
+      if (!card || typeof card !== 'object') { emit('skipped', 'card-missing'); return null; }
+      if (card.status !== 'ok') { emit('skipped', 'card-not-ok'); return null; }
+      if (card.injected !== true) { emit('skipped', 'card-not-injected'); return null; }
+      if (typeof card.cardId !== 'string' || card.cardId.length === 0) { emit('skipped', 'card-id-missing'); return null; }
+      if (!Array.isArray(card.messages) || card.messages.length === 0) { emit('skipped', 'card-empty-messages'); return null; }
       const injected = card.messages.map((message) => createUserMessage({
         content: [{ type: 'text', text: message.content }],
         source: { kind: DISCLOSURE_SOURCE_KIND, form: 'notice', summary: 'Engram disclosure references' },
       }));
-      if (typeof gate.bindSemanticCardMessages !== 'function') return null;
-      if (gate.bindSemanticCardMessages(card.cardId, injected.map((message) => message && message.id)) !== true) {
+      if (typeof gate.bindSemanticCardMessages !== 'function') { emit('skipped', 'bind-unavailable'); return null; }
+      let bound;
+      try { bound = gate.bindSemanticCardMessages(card.cardId, injected.map((message) => message && message.id)); }
+      catch (error) {
+        emit('failed', 'bind-failed', errorDiagnosticFields(error));
+        warn('dsh-engram pre-step disclosure failed', error);
+        return null;
+      }
+      if (bound !== true) {
+        emit('failed', 'bind-failed', { bindStatus: 'rejected' });
         warn('dsh-engram pre-step semantic card message binding failed', { cardId: card.cardId ?? null });
         return null;
       }
@@ -166,8 +270,10 @@ export function createPreStepHandler({
           });
         } catch (error) { warn('dsh-engram pre-step experience recall observer failed', error); }
       }
+      emit('injected', 'injected', { messageCount: injected.length, bindStatus: 'ok' });
       return injected;
     } catch (error) {
+      emit('failed', 'injection-failed', errorDiagnosticFields(error));
       warn('dsh-engram pre-step disclosure failed', error);
       return null;
     }

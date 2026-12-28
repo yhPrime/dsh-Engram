@@ -16,18 +16,19 @@ import { EMBEDDING_SWITCHES } from 'engram-embedding-local';
 import { INDEX_SWITCHES } from 'engram-index-engine';
 import { DISCLOSURE_SWITCHES } from 'engram-disclosure-gate';
 import { UI_SWITCHES } from 'engram-ui-shell';
+import { GOVERNANCE_SWITCHES } from 'engram-governance';
 
 const ALL_SWITCHES = [
   ...MEMORY_SWITCHES, ...EXPERIENCE_SWITCHES, ...RULE_SWITCHES, ...SKILL_SWITCHES,
   ...GRAPH_ORGANIZE_SWITCHES, ...AUTO_PRODUCTION_SWITCHES, ...AUTO_PRODUCTION_CAPTURE_SWITCHES,
   ...SLEEP_SWITCHES, ...BACKGROUND_JOBS_SWITCHES, ...EMBEDDING_SWITCHES, ...INDEX_SWITCHES,
-  ...DISCLOSURE_SWITCHES, ...UI_SWITCHES,
+  ...DISCLOSURE_SWITCHES, ...UI_SWITCHES, ...GOVERNANCE_SWITCHES,
 ];
 const NON_ASCII = /[^\x00-\x7f]/;
 
-test('all 61 registered switches have Chinese titles and 1-3 level Chinese group paths', () => {
-  assert.equal(ALL_SWITCHES.length, 61);
-  assert.equal(new Set(ALL_SWITCHES.map((sw) => sw.id)).size, 61, 'switch ids are unique');
+test('all 63 registered switches have Chinese titles and 1-3 level Chinese group paths', () => {
+  assert.equal(ALL_SWITCHES.length, 63);
+  assert.equal(new Set(ALL_SWITCHES.map((sw) => sw.id)).size, 63, 'switch ids are unique');
   for (const sw of ALL_SWITCHES) {
     assert.equal(typeof sw.title, 'string', sw.id + ' title type');
     assert.ok(NON_ASCII.test(sw.title), sw.id + ' title must be Chinese/non-ASCII: ' + sw.title);
@@ -43,7 +44,7 @@ test('all 61 registered switches have Chinese titles and 1-3 level Chinese group
   }
   const byTop = {};
   for (const sw of ALL_SWITCHES) { const top = sw.group.split('/')[0]; byTop[top] = (byTop[top] ?? 0) + 1; }
-  assert.deepEqual(byTop, { 知识处理: 35, 采集: 5, 检索与披露: 3, 运行支撑: 1, 界面与星图: 17 });
+  assert.deepEqual(byTop, { 知识处理: 36, 采集: 5, 检索与披露: 4, 运行支撑: 1, 界面与星图: 17 });
   assert.deepEqual(ALL_SWITCHES.filter((sw) => sw.group.split('/').length === 3).map((sw) => sw.id).sort(),
     ['capture.tool-call', 'capture.tool-result', 'skill.external.fork', 'skill.external.overlay']);
 });
@@ -53,7 +54,7 @@ test('hub snapshot preserves the exact Chinese title and group of every register
   const hub = new FeatureSwitchHub({ store, manifest: new FeatureSwitchManifest() });
   for (const sw of ALL_SWITCHES) hub.register(sw);
   const snapshot = hub.snapshot();
-  assert.equal(snapshot.length, 61);
+  assert.equal(snapshot.length, 63);
   for (const item of snapshot) {
     const source = ALL_SWITCHES.find((sw) => sw.id === item.id); assert.ok(source, item.id);
     assert.equal(item.title, source.title, item.id + ' title is not translated or rewritten by the hub');

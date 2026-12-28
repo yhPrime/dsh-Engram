@@ -63,10 +63,11 @@ test('S1 binding failure/throw/non-string ids fail closed without poisoning a re
         bindSemanticCardMessages(id, ids) { trace.push(['bind', id, ids]); if (label === 'bind throws' && fail) throw new Error('bind boom'); return label === 'bind false' && fail ? false : true; },
       },
     } };
+    runtime.services.featureSwitches = { isEnabled: (id) => id === 'diagnostics.injection' };
     const h = createPreStepHandler({ getRuntime: async () => runtime, createUserMessage: (input) => { made.push(input); return { id: 'retry-injected-' + made.length, ...input }; }, logger: { warn: (...args) => logs.push(args) } });
     const d = () => ({ kind: 'continue', messages: [msg] });
     assert.equal((await h({ agent, turn: 1, messages: [msg] }, async () => d())).messages.length, 1, label + ' no append');
-    assert.equal(made.length, label === 'throw card' ? 0 : 1, label + ' factory called only after ok+injected'); assert.equal(logs.length, 1, label + ' logs one warning'); fail = false;
+    assert.equal(made.length, label === 'throw card' ? 0 : 1, label + ' factory called only after ok+injected'); assert.equal(logs.length, 2, label + ' logs the diagnostic plus the warning when diagnostics.injection is on'); fail = false;
     assert.equal((await h({ agent, turn: 1, messages: [msg] }, async () => d())).messages.length, 2, label + ' not marked, retry injects');
     assert.equal((await h({ agent, turn: 1, messages: [msg] }, async () => d())).messages.length, 1, label + ' marked only after success');
   }

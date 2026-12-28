@@ -35,7 +35,7 @@ test('runtime reuses existing commandApi/viewApi/serverAdapter services and expo
   assert.ok(b.services.commandApi); assert.ok(b.services.viewApi); assert.ok(b.services.serverAdapter);
   assert.equal(typeof b.services.autoProduction.experienceOutcomeObserver.observeOutcome, 'function');
   const actions = b.services.commandApi.listActions();
-  assert.equal(actions.length, 24);
+  assert.equal(actions.length, 25);
   assert.ok(actions.some((entry) => entry.action === 'experience.weaken'));
   assert.ok(actions.some((entry) => entry.action === 'experience.supersede'));
   assert.equal(actions.some((entry) => entry.action === 'experience.approve'), false);
