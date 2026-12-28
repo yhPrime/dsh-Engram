@@ -1,5 +1,5 @@
 // plan: K4c adversarial tests for engram-skill-pack (packages/packs/skill).
-// Contract: docs/plans/2026-12-22-k4c-skill-pack.md + packages/packs/skill/README.md.
+// Contract: packages/packs/skill/README.md.
 // Every test drives the pack through the real kernel wiring (sqliteStore, contentFs, schemaRegistry,
 // gamGraph, writeGate, governance, featureSwitches) and asserts the error code plus that nothing was written.
 // Known trusted lower-level: direct writeGate/governance/fs calls bypass pack rules and are not asserted as failures.

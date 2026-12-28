@@ -18,7 +18,7 @@ import { gunzipSync } from 'node:zlib';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(HERE, '../../../..');
-const PLAN = 'docs/plans/2026-12-23-k7a-view-api-ui-shell.md';
+const CHARTER_PATH = path.join(REPO_ROOT, 'docs', '项目章程.md');
 const ITEMS = [
   {
     dir: 'packages/system/view-api', name: 'engram-view-api', version: '0.1.0-k7.0',
@@ -205,7 +205,10 @@ test('both K7a packages are MIT workspace members with exact local-only manifest
     for (const needle of item.readmeNeedles) assert.ok(readme.includes(needle), item.name + ' README must document: ' + needle);
   }
   assert.equal(licenses[0], licenses[1], 'both K7a packages carry the same full MIT LICENSE text');
-  assert.ok(existsSync(path.join(REPO_ROOT, 'docs', 'plans', '2026-12-23-k7a-view-api-ui-shell.md')), 'the K7a plan must exist');
+  assert.ok(existsSync(CHARTER_PATH), 'the project charter must exist');
+  const charter = readFileSync(CHARTER_PATH, 'utf8');
+  assert.ok(charter.includes('engram-view-api'), 'the project charter must list engram-view-api');
+  assert.ok(charter.includes('engram-ui-shell'), 'the project charter must list engram-ui-shell');
 });
 
 test('both K7a sources stay inside the package with an allowlisted, dependency-declared import boundary; no sqlite, network, timers or dynamic code', () => {

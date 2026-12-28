@@ -1,5 +1,5 @@
 // plan: K8a adversarial tests for engram-server-adapter (packages/adapters/server-adapter).
-// Contract: docs/plans/2026-12-23-k8a-server-adapter.md, packages/adapters/server-adapter/README.md,
+// Contract: packages/adapters/server-adapter/README.md,
 // engram-contracts SERVER_ADAPTER_CONTRACT / SERVER_ADAPTER_METHODS.
 // Stacks: recording disclosure-gate + sleep-runtime stubs (per-method call logs, sentinel results,
 // sentinel errors, async promise identity) plus the real workspace import by package name.

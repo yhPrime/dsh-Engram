@@ -186,7 +186,8 @@ test('the K5b package is an MIT workspace member with exact local-only manifest,
   ]) {
     assert.ok(readme.includes(needle), 'README must document: ' + needle);
   }
-  assert.ok(existsSync(path.join(REPO_ROOT, 'docs', 'plans', '2026-12-23-k5b-disclosure-gate.md')), 'the K5b plan must exist');
+  assert.ok(existsSync(path.join(REPO_ROOT, 'docs', '项目章程.md')), 'the project charter must exist');
+  assert.ok(readFileSync(path.join(REPO_ROOT, 'docs', '项目章程.md'), 'utf8').includes('engram-disclosure-gate'), 'the project charter must list engram-disclosure-gate');
 });
 
 test('shipped K5b sources stay inside the package with an allowlisted, dependency-declared import boundary and no network calls', () => {

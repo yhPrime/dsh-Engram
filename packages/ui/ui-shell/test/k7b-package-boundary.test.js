@@ -21,7 +21,7 @@ const PKG_ROOT = path.resolve(HERE, '..');
 const REPO_ROOT = path.resolve(PKG_ROOT, '..', '..', '..');
 const STAR_MAP = path.join(PKG_ROOT, 'src', 'star-map.js');
 const README_PATH = path.join(PKG_ROOT, 'README.md');
-const PLAN_PATH = path.join(REPO_ROOT, 'docs', 'plans', '2026-12-23-k7b-star-map-renderer.md');
+const CHARTER_PATH = path.join(REPO_ROOT, 'docs', '项目章程.md');
 const LF = String.fromCharCode(10);
 const NUL = String.fromCharCode(0);
 const BT = String.fromCharCode(96);
@@ -216,7 +216,8 @@ test('package manifest, allowlist, import boundary, bare/deep import surface and
   const srcFiles = walk(path.join(PKG_ROOT, 'src')).map((file) => toPosix(path.relative(path.join(PKG_ROOT, 'src'), file))).sort();
   assert.deepEqual(srcFiles, [...EXPECTED_SRC_FILES].sort());
   assert.ok(existsSync(STAR_MAP));
-  assert.ok(existsSync(PLAN_PATH), 'the K7b plan exists');
+  assert.ok(existsSync(CHARTER_PATH), 'the project charter exists');
+  assert.ok(readFileSync(CHARTER_PATH, 'utf8').includes('engram-ui-shell'), 'the project charter lists engram-ui-shell');
 
   // star-map.js imports nothing; index.js adds only the relative star-map re-export inside src
   const starCode = codeOnly(readFileSync(STAR_MAP, 'utf8'));

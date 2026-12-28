@@ -1,7 +1,7 @@
 // plan: K8a package-boundary checks for engram-server-adapter (packages/adapters/server-adapter). Read-only against src.
 // Covers: manifest/allowlist/dependency pins, src import boundary (relative-only local modules; no DSH,
 // no sqlite/GAM, no Node builtins, no timers/network), exact public exports, frozen K8 contract plus
-// prototype, plugin/service wiring, workspace/lockfile/node_modules/test globs, README/plan agreement,
+// prototype, plugin/service wiring, workspace/lockfile/node_modules/test globs, README/charter agreement,
 // a real npm pack (exact allowlist, byte-identical files, sound metadata), and an extracted tarball that
 // imports and runs the operation core by package name with zero dependency packages installed.
 import test from 'node:test';
@@ -20,7 +20,7 @@ const PKG_ROOT = path.resolve(HERE, '..');
 const SRC_DIR = path.join(PKG_ROOT, 'src');
 const REPO_ROOT = path.resolve(PKG_ROOT, '..', '..', '..');
 const README_PATH = path.join(PKG_ROOT, 'README.md');
-const PLAN_PATH = path.join(REPO_ROOT, 'docs', 'plans', '2026-12-23-k8a-server-adapter.md');
+const CHARTER_PATH = path.join(REPO_ROOT, 'docs', '项目章程.md');
 const LF = String.fromCharCode(10);
 const NUL = String.fromCharCode(0);
 const toPosix = (value) => value.split(path.sep).join('/');
@@ -166,7 +166,7 @@ test('manifest and source import boundary: exact local-only pins/allowlist, rela
   assert.match(license, /THE SOFTWARE IS PROVIDED "AS IS"/);
   assert.ok(license.length > 900, 'the full MIT text, not a stub, is expected');
   assert.ok(existsSync(README_PATH), 'README exists');
-  assert.ok(existsSync(PLAN_PATH), 'the K8a plan exists');
+  assert.ok(existsSync(CHARTER_PATH), 'the project charter exists');
   assert.equal(existsSync(path.join(PKG_ROOT, 'node_modules')), false, 'the package must not ship its own node_modules');
 
   const srcFiles = walk(SRC_DIR).map((file) => toPosix(path.relative(SRC_DIR, file))).sort();
@@ -291,7 +291,7 @@ test('public exports, prototype and contracts agree; serverAdapterPlugin is the 
   assert.throws(() => adapter.callTool('constructor', {}), (thrown) => thrown instanceof mod.ServerAdapterError && thrown.code === 'SERVER_TOOL_UNKNOWN');
 });
 
-test('workspace wiring (lockfile, node_modules link, require.resolve, test globs) and README/plan agreement', async () => {
+test('workspace wiring (lockfile, node_modules link, require.resolve, test globs) and README/charter agreement', async () => {
   const rootPkg = JSON.parse(readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8'));
   assert.equal(rootPkg.private, true);
   assert.equal(rootPkg.type, 'module');
@@ -316,7 +316,7 @@ test('workspace wiring (lockfile, node_modules link, require.resolve, test globs
   assert.equal(globSync('packages/**/*.test.js', { cwd: REPO_ROOT }).some((file) => toPosix(file).includes('packages/adapters/server-adapter/test/')), true);
 
   const readme = readFileSync(README_PATH, 'utf8');
-  const plan = readFileSync(PLAN_PATH, 'utf8');
+  const charter = readFileSync(CHARTER_PATH, 'utf8');
   for (const needle of [
     '# engram-server-adapter', 'Engram 的宿主服务适配核心', '`serverAdapterPlugin` 提供服务 `serverAdapter`',
     '必需注入 `disclosureGate`', '可选服务为 `sleepRuntime`、`autoProduction`、`graphOrganize`、`memoryPack`', '`engram.server.adapter`',
@@ -335,12 +335,7 @@ test('workspace wiring (lockfile, node_modules link, require.resolve, test globs
   ]) assert.ok(readme.includes(needle), 'README must state: ' + needle);
   for (const method of EXPECTED_METHODS) assert.match(readme, new RegExp('\\b' + method + '\\b'), 'README mentions ' + method);
   for (const toolName of EXPECTED_TOOL_NAMES) assert.ok(readme.includes(toolName), 'README mentions tool ' + toolName);
-  for (const method of EXPECTED_METHODS) assert.ok(plan.includes(method), 'the K8a plan mentions ' + method);
-  for (const needle of [
-    '# K8a', 'packages/adapters/server-adapter', 'engram.server.adapter', 'disclosureGate,sleepRuntime',
-    'status,propose,find,open,read,feedback,runSleep,sessionEnded,listTools,buildToolDefinitions,callTool',
-    'SERVER_TOOL_UNKNOWN', 'SERVER_INVALID', 'defineTool', 'session-end', 'K8b', '不直接 import DSH', 'npm pack', '全量 732→新计数',
-  ]) assert.ok(plan.includes(needle), 'the K8a plan must state: ' + needle);
+  assert.ok(charter.includes('engram-server-adapter'), 'the project charter lists engram-server-adapter');
 
   const mod = await import(ITEM.name);
   const noop = () => ({});

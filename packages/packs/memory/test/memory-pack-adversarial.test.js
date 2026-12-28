@@ -1,5 +1,5 @@
-// plan: K4a adversarial tests for the default Memory Pack. The K4a plan
-// (docs/plans/2026-12-22-k4a-memory-pack.md) and packages/packs/memory/README.md are the contract.
+// plan: K4a adversarial tests for the default Memory Pack.
+// packages/packs/memory/README.md is the contract.
 // Every test drives the pack through its real kernel wiring (sqliteStore, schemaRegistry, gamGraph,
 // writeGate, governance, featureSwitches) and asserts both the error code and that nothing was
 // written. [REGRESSION] marks the stateful-getter gaps that were confirmed in the K4a red-team pass

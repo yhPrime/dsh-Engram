@@ -1,5 +1,5 @@
 // plan: K7c adversarial tests for engram-command-api (packages/system/command-api).
-// Contract: docs/plans/2026-12-23-k7c-command-api.md + packages/system/command-api/README.md.
+// Contract: packages/system/command-api/README.md.
 // Two stacks: the real kernel stack (stateful transitions, audit/DELTA checks, UI switches registered by
 // registerUiDefinition) and a recording stub stack (packs + hub) for per-action matrices: 20 actions x
 // required fields x UI switches x getter snapshots x error identity.

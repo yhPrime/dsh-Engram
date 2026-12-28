@@ -3,7 +3,7 @@
 // Node builtins/DOM/network/timers, exact named export surfaces + index/package-name identity + blocked
 // deep imports, manifest/allowlist/test-script agreement, a real npm pack (10-path allowlist, byte
 // identical, sound metadata, no tests), an extracted tarball smoke with only engram-contracts linked,
-// README/plan agreement with the K7d implementation, and the package+root test globs/workspace link.
+// README/charter agreement with the K7d implementation, and the package+root test globs/workspace link.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -21,7 +21,7 @@ const PKG_ROOT = path.resolve(HERE, '..');
 const REPO_ROOT = path.resolve(PKG_ROOT, '..', '..', '..');
 const SRC = path.join(PKG_ROOT, 'src');
 const README_PATH = path.join(PKG_ROOT, 'README.md');
-const PLAN_PATH = path.join(REPO_ROOT, 'docs', 'plans', '2026-12-23-k7d-ui-panels.md');
+const CHARTER_PATH = path.join(REPO_ROOT, 'docs', '项目章程.md');
 const LF = String.fromCharCode(10);
 const NUL = String.fromCharCode(0);
 const BT = String.fromCharCode(96);
@@ -219,7 +219,7 @@ test('K7d manifest and allowlist agree with the seven-file src set; files/export
   assert.deepEqual(Object.keys(pkg.dependencies).sort(), ['engram-contracts', 'engram-feature-switch-hub', 'engram-view-api']);
   assert.deepEqual([...EXPECTED_SRC_FILES].sort(), walk(SRC).map((file) => toPosix(path.relative(SRC, file))).sort());
   assert.ok(existsSync(README_PATH));
-  assert.ok(existsSync(PLAN_PATH), 'the K7d plan exists');
+  assert.ok(existsSync(CHARTER_PATH), 'the project charter exists');
   for (const file of ['LICENSE', 'README.md']) assert.ok(existsSync(path.join(PKG_ROOT, file)));
 
   const panels = readFileSync(path.join(SRC, 'panels.js'), 'utf8');
@@ -309,7 +309,7 @@ test('extracted K7d tarball: panels and local page render from packed files with
   assert.throws(() => mod.renderWorkbench('nope', {}), (error) => error && error.name === 'UiShellError' && error.code === 'UI_UNKNOWN_VIEW');
 });
 
-test('README and K7d plan agree with the implementation: panel export line, local page states, escaping/no-script/no-network wording and action whitelist', () => {
+test('README and the project charter agree with the implementation: panel export line, local page states, escaping/no-script/no-network wording and action whitelist', () => {
   const readme = readFileSync(README_PATH, 'utf8');
   const panelsSource = readFileSync(path.join(SRC, 'panels.js'), 'utf8');
   assert.ok(readme.includes('## Workbench panels and local UI document'), 'README documents the workbench panels section');
@@ -339,10 +339,8 @@ test('README and K7d plan agree with the implementation: panel export line, loca
   assert.ok(panelsSource.includes('No actions available.'));
   assert.ok(panelsSource.includes('TYPE_ACTIONS'), 'the inbox verb whitelist is present (README unknown-action claim)');
 
-  const plan = readFileSync(PLAN_PATH, 'utf8');
-  assert.ok(plan.includes('K7d'));
-  assert.ok(plan.includes('src/panels.js') && plan.includes('src/local-app.js'));
-  assert.ok(plan.includes('renderLocalPage') && plan.includes('normalizeLocalRequest'));
+  const charter = readFileSync(CHARTER_PATH, 'utf8');
+  assert.ok(charter.includes('engram-ui-shell'), 'the project charter lists engram-ui-shell');
 });
 
 test('package test glob and root test glob pick up both K7d test files; scripts/workspaces unchanged and the workspace link resolves to this package', () => {

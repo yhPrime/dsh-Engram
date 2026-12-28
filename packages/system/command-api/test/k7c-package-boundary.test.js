@@ -21,7 +21,7 @@ const PKG_ROOT = path.resolve(HERE, '..');
 const SRC_DIR = path.join(PKG_ROOT, 'src');
 const REPO_ROOT = path.resolve(PKG_ROOT, '..', '..', '..');
 const README_PATH = path.join(PKG_ROOT, 'README.md');
-const PLAN_PATH = path.join(REPO_ROOT, 'docs', 'plans', '2026-12-23-k7c-command-api.md');
+const CHARTER_PATH = path.join(REPO_ROOT, 'docs', '项目章程.md');
 const LF = String.fromCharCode(10);
 const NUL = String.fromCharCode(0);
 const toPosix = (value) => value.split(path.sep).join('/');
@@ -148,8 +148,8 @@ test('manifest and source import boundary: exact local-only pins/allowlist, no N
   assert.ok(existsSync(README_PATH), 'README exists');
   assert.ok(existsSync(path.join(PKG_ROOT, 'LICENSE')), 'LICENSE exists');
   assert.ok(readFileSync(path.join(PKG_ROOT, 'LICENSE'), 'utf8').includes('MIT License'), 'LICENSE is MIT');
-  assert.ok(existsSync(PLAN_PATH), 'the K7c plan exists');
-  assert.ok(readFileSync(PLAN_PATH, 'utf8').includes('K7c'));
+  assert.ok(existsSync(CHARTER_PATH), 'the project charter exists');
+  assert.ok(readFileSync(CHARTER_PATH, 'utf8').includes('engram-command-api'), 'the project charter lists engram-command-api');
   assert.ok(readFileSync(README_PATH, 'utf8').startsWith('# engram-command-api'));
 
   const srcFiles = walk(SRC_DIR).map((file) => toPosix(path.relative(SRC_DIR, file))).sort();

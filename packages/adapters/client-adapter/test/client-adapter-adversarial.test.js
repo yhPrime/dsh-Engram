@@ -1,5 +1,5 @@
 // plan: K8b adversarial tests for engram-client-adapter (packages/adapters/client-adapter).
-// Contract sources (three-way): README.md, docs/plans/2026-12-23-k8b-client-adapter.md, engram-contracts
+// Contract sources (two-way): README.md, engram-contracts
 // CLIENT_ADAPTER_CONTRACT / CLIENT_ADAPTER_METHODS / K8_CONTRACTS. Read-only against src.
 // Stack: recording uiShell + commandApi stubs (per-method call logs, sentinel results, sentinel errors,
 // promise identity, Proxy key traces) plus the real workspace packages by name, and a real UiShell
@@ -759,4 +759,4 @@ test('clientAdapterPlugin is the only plugin surface, injects exactly uiShell an
 // - Non-plain object args (Date, RegExp, Map, boxed primitives) are spread and fall back to the default
 //   view; they are not rejected. listContributions trusts uiShell to return an array of descriptors.
 // - No real DSH slots/locale/theme binding, slot ids, theme tokens or locale catalog exist in this slice:
-//   the plan defers them to K8c and the README says none are invented here. This is by design, not a gap.
+//   K8b defers them to K8c and the README says none are invented here. This is by design, not a gap.

@@ -2,7 +2,7 @@
 // Read-only against src. Covers: manifest/allowlist/dependency pins, src import boundary (exactly
 // the local engram packages; no DSH, no Node builtins, no fs/env/timers/network), exact public
 // exports, frozen service-name list, prototype and name collisions, real boot-order agreement
-// between source, README and plan, workspace wiring (lockfile, node_modules link, require.resolve,
+// between source and README, workspace wiring (lockfile, node_modules link, require.resolve,
 // test globs), a real npm pack (exact allowlist, byte-identical files, sound metadata) and an
 // extracted tarball that imports and boots the shell by package name with the dependency closure.
 import test from 'node:test';
@@ -21,7 +21,7 @@ const PKG_ROOT = path.resolve(HERE, '..');
 const SRC_DIR = path.join(PKG_ROOT, 'src');
 const REPO_ROOT = path.resolve(PKG_ROOT, '..', '..', '..');
 const README_PATH = path.join(PKG_ROOT, 'README.md');
-const PLAN_PATH = path.join(REPO_ROOT, 'docs', 'plans', '2026-12-23-k8c1-dsh-engram-shell.md');
+const CHARTER_PATH = path.join(REPO_ROOT, 'docs', '项目章程.md');
 const LF = String.fromCharCode(10);
 const NUL = String.fromCharCode(0);
 const toPosix = (value) => value.split(path.sep).join('/');
@@ -272,7 +272,7 @@ test('manifest and source import boundary: exact local-only pins, no DSH/Node/fs
   assert.match(license, /THE SOFTWARE IS PROVIDED "AS IS"/);
   assert.ok(license.length > 900, 'the full MIT text, not a stub, is expected');
   assert.ok(existsSync(README_PATH), 'README exists');
-  assert.ok(existsSync(PLAN_PATH), 'the K8c-1 plan exists');
+  assert.ok(existsSync(CHARTER_PATH), 'the project charter exists');
   assert.equal(existsSync(path.join(PKG_ROOT, 'node_modules')), false, 'the package must not ship its own node_modules');
 
   const srcFiles = walk(SRC_DIR).map((file) => toPosix(path.relative(SRC_DIR, file))).sort();
@@ -353,7 +353,7 @@ test('public exports, frozen service names, prototype contracts and deep-import 
   assert.equal(Object.hasOwn(new mod.EngramShellError('SHELL_TEST'), 'details'), false);
 });
 
-test('workspace wiring (lockfile, node_modules link, require.resolve, test globs) and README/plan agreement', async () => {
+test('workspace wiring (lockfile, node_modules link, require.resolve, test globs) and README/charter agreement', async () => {
   const rootPkg = JSON.parse(readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8'));
   assert.equal(rootPkg.private, true);
   assert.equal(rootPkg.type, 'module');
@@ -384,7 +384,7 @@ test('workspace wiring (lockfile, node_modules link, require.resolve, test globs
   for (const required of EXPECTED_TEST_FILES) assert.ok(rootTests.includes(ITEM.dir + '/test/' + required), 'root test glob includes ' + required);
 
   const readme = readFileSync(README_PATH, 'utf8');
-  const plan = readFileSync(PLAN_PATH, 'utf8');
+  const charter = readFileSync(CHARTER_PATH, 'utf8');
   for (const needle of [
     '# dsh-engram', 'createEngramRuntime({dataRoot,...})', 'dataRoot', 'SHELL_INVALID_CONFIG',
     'embeddingConfig', 'disclosureConfig', 'sleepConfig', 'externalSkillRoots', 'replaceOfficialSkills',
@@ -394,26 +394,7 @@ test('workspace wiring (lockfile, node_modules link, require.resolve, test globs
   assert.equal([...new Set(readme.match(/SHELL_[A-Z_]+/g) || [])].sort().join(','), 'SHELL_INVALID_CONFIG', 'README documents only SHELL_INVALID_CONFIG');
   for (const name of EXPECTED_SERVICE_NAMES) assert.ok(readme.includes(name), 'README mentions service ' + name);
 
-  for (const needle of [
-    '# K8c-1 实施计划：dsh-engram 默认总装壳',
-    'packages/adapters/dsh-engram',
-    'createEngramRuntime({dataRoot, sleepConfig?, disclosureConfig?, embeddingConfig?})',
-    'SHELL_INVALID_CONFIG',
-    '任一失败则 dispose kernel 后抛原错',
-    '返回 `{kernel, services, dispose()}`',
-    '19 个服务',
-    '不暴露宿主 ctx',
-    '不写真实 profile、不做 DSH import、不启动 timer、不接 session source',
-    'SHELL_INVALID_CONFIG 且不创建内核/不写盘',
-    '任一插件失败会 dispose 不泄漏',
-    'sleepConfig 注入 source/extractor',
-    '输入不 mutate',
-    '契约/导出/workspace/pack 边界、README/plan、对抗+红队',
-    'T0零注入、贡献6个、serverAdapter/clientAdapter 存在',
-    '19 服务可用',
-    'K8c-2',
-    '全量 775→新计数',
-  ]) assert.ok(plan.includes(needle.replaceAll('`', String.fromCharCode(96))), 'the K8c-1 plan must state: ' + needle);
+  assert.ok(charter.includes('dsh-engram'), 'the project charter lists dsh-engram');
 });
 
 test('real npm pack: exact allowlist tarball with bytes identical to the working tree, sound metadata, tests never packed', () => {

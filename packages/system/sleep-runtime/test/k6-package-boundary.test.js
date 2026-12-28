@@ -214,7 +214,8 @@ test('the K6 package is an MIT workspace member with exact local-only manifest, 
   ]) {
     assert.ok(readme.includes(needle), 'README must document: ' + needle);
   }
-  assert.ok(existsSync(path.join(REPO_ROOT, 'docs', 'plans', '2026-12-23-k6-sleep-runtime.md')), 'the K6 plan must exist');
+  assert.ok(existsSync(path.join(REPO_ROOT, 'docs', '项目章程.md')), 'the project charter must exist');
+  assert.ok(readFileSync(path.join(REPO_ROOT, 'docs', '项目章程.md'), 'utf8').includes('engram-sleep-runtime'), 'the project charter must list engram-sleep-runtime');
 });
 
 test('shipped K6 sources stay inside the package with an allowlisted, dependency-declared import boundary, no network calls and no timers', () => {

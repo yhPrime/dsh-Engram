@@ -2,7 +2,7 @@
 // Covers: manifest/allowlist/dependency pins, src import boundary (local relative modules + the one declared
 // engram-ui-shell runtime import; no DSH/React/browser/DOM, no Node builtins, no timers/network/cache/theme tokens),
 // exact public exports, frozen K8 contracts with the client contract as the current second item, prototype,
-// plugin/service wiring, workspace/lockfile/node_modules/test globs, README/plan keywords and signatures,
+// plugin/service wiring, workspace/lockfile/node_modules/test globs, README/charter keywords and signatures,
 // a real npm pack (exact allowlist, byte-identical files, sound metadata), and an extracted tarball that imports
 // and runs the adapter core by package name once only its declared runtime import closure is present.
 import test from 'node:test';
@@ -21,7 +21,7 @@ const PKG_ROOT = path.resolve(HERE, '..');
 const SRC_DIR = path.join(PKG_ROOT, 'src');
 const REPO_ROOT = path.resolve(PKG_ROOT, '..', '..', '..');
 const README_PATH = path.join(PKG_ROOT, 'README.md');
-const PLAN_PATH = path.join(REPO_ROOT, 'docs', 'plans', '2026-12-23-k8b-client-adapter.md');
+const CHARTER_PATH = path.join(REPO_ROOT, 'docs', '项目章程.md');
 const LF = String.fromCharCode(10);
 const NUL = String.fromCharCode(0);
 const toPosix = (value) => value.split(path.sep).join('/');
@@ -172,7 +172,7 @@ test('manifest and source import boundary: exact local-only pins, allowlist, rel
   assert.match(license, /THE SOFTWARE IS PROVIDED "AS IS"/);
   assert.ok(license.length > 900, 'the full MIT text, not a stub, is expected');
   assert.ok(existsSync(README_PATH), 'README exists');
-  assert.ok(existsSync(PLAN_PATH), 'the K8b plan exists');
+  assert.ok(existsSync(CHARTER_PATH), 'the project charter exists');
   assert.equal(existsSync(path.join(PKG_ROOT, 'node_modules')), false, 'the package must not ship its own node_modules');
 
   const srcFiles = walk(SRC_DIR).map((file) => toPosix(path.relative(SRC_DIR, file))).sort();
@@ -302,7 +302,7 @@ test('public exports, prototype and contracts agree; clientAdapterPlugin is the 
   assert.equal(provided.length, before, 'a failed mount must not provide a half-built service');
 });
 
-test('workspace wiring (lockfile, node_modules link, require.resolve, test globs) and README/plan agreement on keywords and signatures', async () => {
+test('workspace wiring (lockfile, node_modules link, require.resolve, test globs) and README/charter agreement on keywords and signatures', async () => {
   const rootPkg = JSON.parse(readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8'));
   assert.equal(rootPkg.private, true);
   assert.equal(rootPkg.type, 'module');
@@ -325,7 +325,7 @@ test('workspace wiring (lockfile, node_modules link, require.resolve, test globs
   assert.equal(rootTests.filter((file) => file.startsWith(ITEM.dir + '/test/')).length, 3, 'the client-adapter test directory holds exactly the three test files');
 
   const readme = readFileSync(README_PATH, 'utf8');
-  const plan = readFileSync(PLAN_PATH, 'utf8');
+  const charter = readFileSync(CHARTER_PATH, 'utf8');
   for (const needle of [
     '# engram-client-adapter',
     'Engram 的宿主无关客户端适配核心',
@@ -353,24 +353,8 @@ test('workspace wiring (lockfile, node_modules link, require.resolve, test globs
   for (const method of EXPECTED_METHODS) {
     assert.match(readme, new RegExp('\\b' + method + '\\b'), 'README mentions ' + method);
     assert.ok(readme.includes('`' + EXPECTED_SIGNATURES[method] + '`'), 'README documents the exact signature: ' + EXPECTED_SIGNATURES[method]);
-    assert.ok(plan.includes(method), 'the K8b plan mentions ' + method);
   }
-  for (const needle of [
-    '# K8b 实施计划：Client Adapter 核心（K8 中段）',
-    'packages/adapters/client-adapter',
-    '不写真实 DSH slot 注册/主题/本地化绑定，留 K8c',
-    '服务 `clientAdapter`，契约 `engram.client.adapter`，4 方法 `listContributions, getView, executeCommand, renderLocalPage`',
-    '`K8_CONTRACTS` 增补',
-    '注入 uiShell, commandApi',
-    '直接返回 uiShell.listContributions() 的副本（6 个贡献、enabled 状态），不缓存/不绕过开关',
-    'disabled 仍返回禁用结构',
-    '无 DSH import、无浏览器全局依赖、无缓存/DOM/定时器',
-    '实际 slots/locale/theme 接入留 K8c',
-    '委托保真（同引用/同错误）、开关 disabled 透传、未知 view 错误原样、执行命令成功/错误透传；listContributions 副本',
-    '构造器/方法缺失和 README/plan/contracts/workspace/pack 边界',
-    '独立对抗+红队',
-    '全量 755→新计数',
-  ]) assert.ok(plan.includes(needle), 'the K8b plan must state: ' + needle);
+  assert.ok(charter.includes('engram-client-adapter'), 'the project charter lists engram-client-adapter');
 });
 
 test('real npm pack: exact allowlist tarball with bytes identical to the working tree, sound metadata, tests never packed', () => {

@@ -1,6 +1,6 @@
 // Adversarial tests for engram-sqlite-store (K1).
-// Green tests pin the documented contract (docs/plans/2026-12-22-k1-storage.md section 3
-// and packages/system/sqlite-store/README.md). The [REGRESSION] tests pin defects
+// Green tests pin the documented contract (packages/system/sqlite-store/README.md).
+// The [REGRESSION] tests pin defects
 // confirmed during the K1 adversarial round; they are fixed in src and must stay green.
 import test from 'node:test';
 import assert from 'node:assert/strict';

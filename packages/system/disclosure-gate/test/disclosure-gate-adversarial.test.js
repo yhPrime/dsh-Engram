@@ -1,5 +1,5 @@
 // plan: K5b disclosure-gate adversarial coverage (test-only; no src changes).
-// Contract: docs/plans/2026-12-23-k5b-disclosure-gate.md + packages/system/disclosure-gate/README.md.
+// Contract: packages/system/disclosure-gate/README.md.
 // Drives the real kernel wiring (sqliteStore, contentFs, schemaRegistry, gamGraph, writeGate,
 // governance, featureSwitches, memory/experience/skill packs, embeddingLocal, indexEngine)
 // and asserts T0 zero injection, T1 fixed-budget token-only source message, T2 exact metadata,

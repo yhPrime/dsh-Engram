@@ -1,5 +1,5 @@
 // plan: K4b adversarial tests for engram-experience-pack (packages/packs/experience).
-// Contract: docs/plans/2026-12-22-k4b-experience-pack.md + packages/packs/experience/README.md.
+// Contract: packages/packs/experience/README.md.
 // Every test drives the pack through the real kernel wiring (sqliteStore, schemaRegistry, gamGraph,
 // writeGate, governance, featureSwitches) and asserts the error code plus that nothing was written.
 // No src is modified by this file. Confirmed [DEFECT] tests would be marked; none is currently known.
