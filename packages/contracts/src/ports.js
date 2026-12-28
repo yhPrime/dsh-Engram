@@ -48,7 +48,7 @@ export const GOVERNANCE_METHODS = deepFreeze([
   'recordFeedback', 'listFeedback', 'startRun', 'finishRun', 'getRun', 'listRuns',
 ]);
 export const MEMORY_PACK_METHODS = deepFreeze([
-  'capture', 'get', 'list', 'promote', 'reject', 'contest', 'resolveContest',
+  'capture', 'get', 'list', 'promote', 'approveBatch', 'reject', 'contest', 'resolveContest',
   'supersede', 'expire', 'retire', 'attachEvidence', 'recordFeedback',
 ]);
 export const RULE_PACK_METHODS = deepFreeze([

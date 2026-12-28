@@ -152,7 +152,7 @@ test('K4 contract descriptors freeze the memory, experience, skill and appended 
   ]);
   assert.ok(Object.isFrozen(EXPERIENCE_PACK_METHODS));
   assert.deepEqual([...MEMORY_PACK_METHODS], [
-    'capture', 'get', 'list', 'promote', 'reject', 'contest', 'resolveContest',
+    'capture', 'get', 'list', 'promote', 'approveBatch', 'reject', 'contest', 'resolveContest',
     'supersede', 'expire', 'retire', 'attachEvidence', 'recordFeedback',
   ]);
   assert.ok(Object.isFrozen(MEMORY_PACK_METHODS));

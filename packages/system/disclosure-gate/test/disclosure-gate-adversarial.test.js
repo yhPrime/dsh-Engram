@@ -123,13 +123,18 @@ test('K5b runtime surface: frozen defaults/types/switch, plugin wiring and idemp
   assert.ok(Object.isFrozen(DISCLOSURE_DEFAULTS));
   assert.deepEqual([...DISCLOSURE_SUPPORTED_TYPES], ['memory.fact', 'experience.lesson', 'skill.entry', 'rule.directive']);
   assert.ok(Object.isFrozen(DISCLOSURE_SUPPORTED_TYPES));
-  assert.equal(DISCLOSURE_SWITCHES.length, 1);
-  const entry = DISCLOSURE_SWITCHES[0];
+  assert.equal(DISCLOSURE_SWITCHES.length, 2);
+  const entry = DISCLOSURE_SWITCHES.find((item) => item.id === 'retrieval.disclosure');
+  const diagnosticsEntry = DISCLOSURE_SWITCHES.find((item) => item.id === 'diagnostics.injection');
   assert.deepEqual({ id: entry.id, title: entry.title, owner: entry.owner, group: entry.group, default: entry.default, effect: { ...entry.effect } }, {
     id: 'retrieval.disclosure', title: '披露闸门（T0-T3）', owner: 'disclosure-gate', group: '检索与披露/披露', default: true,
     effect: { frontend: 'controls.retrieval.disclosure', backend: 'disclosure-gate.enabled' },
   });
-  assert.ok(Object.isFrozen(DISCLOSURE_SWITCHES) && Object.isFrozen(entry) && Object.isFrozen(entry.effect));
+  assert.deepEqual({ id: diagnosticsEntry.id, title: diagnosticsEntry.title, owner: diagnosticsEntry.owner, group: diagnosticsEntry.group, default: diagnosticsEntry.default, effect: { ...diagnosticsEntry.effect } }, {
+    id: 'diagnostics.injection', title: '注入链路诊断日志', owner: 'disclosure-gate', group: '检索与披露/诊断', default: false,
+    effect: { frontend: 'controls.diagnostics.injection', backend: 'disclosure-gate.diagnostics.injection' },
+  });
+  assert.ok(Object.isFrozen(DISCLOSURE_SWITCHES) && Object.isFrozen(entry) && Object.isFrozen(entry.effect) && Object.isFrozen(diagnosticsEntry) && Object.isFrozen(diagnosticsEntry.effect));
   assert.throws(() => { entry.owner = 'other'; }, TypeError);
   assert.equal(DISCLOSURE_GATE_SERVICE, 'disclosureGate');
   assert.equal(disclosureGatePlugin.name, 'disclosure-gate');
@@ -150,7 +155,7 @@ test('K5b runtime surface: frozen defaults/types/switch, plugin wiring and idemp
   assert.equal(a3Status.injected, false);
   assert.equal(Object.isFrozen(a3Status), true);
   assert.deepEqual(Object.keys(b.disclosure.status()).sort(), ['enabled', 't1MaxChars', 't1MaxRefs', 't3MaxChars', 'ttlMs']);
-  assert.equal(b.kernel.switches.size, 28);
+  assert.equal(b.kernel.switches.size, 30);
   const live = b.switches.snapshot().find((item) => item.id === 'retrieval.disclosure');
   assert.ok(live, 'retrieval.disclosure must be registered in the hub manifest');
   assert.equal(live.owner, 'disclosure-gate');
@@ -163,7 +168,7 @@ test('K5b runtime surface: frozen defaults/types/switch, plugin wiring and idemp
   assert.ok(Object.isFrozen(status));
   for (let i = 0; i < 3; i += 1) registerDisclosureDefinition(b.switches);
   assert.equal(b.switches.snapshot().filter((item) => item.id === 'retrieval.disclosure').length, 1);
-  assert.equal(b.kernel.switches.size, 28);
+  assert.equal(b.kernel.switches.size, 30);
   b.switches.setEnabled('retrieval.disclosure', false);
   registerDisclosureDefinition(b.switches);
   assert.equal(b.switches.snapshot().find((item) => item.id === 'retrieval.disclosure').enabled, false, 're-registration keeps the override');
@@ -363,8 +368,8 @@ test('T2 open memory metadata is exactly {kind,theme,count,title,summary}: one-l
   const before = snapshot(b.store);
   const token = refFor(b, m1.id, 'armadillotoken');
   const opened = b.disclosure.open({ ref: token });
-  assert.deepEqual(sortedKeys(opened), ['expiresAt', 'kind', 'metadata', 'ref', 'tier']);
-  assert.equal(opened.tier, 2); assert.equal(opened.kind, 'memory'); assert.equal(opened.ref, token);
+  assert.deepEqual(sortedKeys(opened), ['expiresAt', 'kind', 'metadata', 'ref', 'state', 'tier']);
+  assert.equal(opened.tier, 2); assert.equal(opened.kind, 'memory'); assert.equal(opened.ref, token); assert.equal(opened.state, 'active');
   assert.equal(Number.isNaN(Date.parse(opened.expiresAt)), false);
   assert.deepEqual(opened.metadata, { kind: 'memory', theme: 'ops', count: 2, title: 'armadillotoken', summary: 'armadillotoken' });
   assert.deepEqual(sortedKeys(opened.metadata), ['count', 'kind', 'summary', 'theme', 'title']);
@@ -450,7 +455,8 @@ test('find is explicit T2 only: ok results carry ref+expiresAt+kind+metadata inc
   assert.deepEqual(sortedKeys(found), ['results', 'status', 'tier']);
   assert.equal(found.results.length, 2);
   for (const item of found.results) {
-    assert.deepEqual(sortedKeys(item), ['expiresAt', 'kind', 'metadata', 'ref']);
+    assert.deepEqual(sortedKeys(item), ['expiresAt', 'kind', 'metadata', 'ref', 'state']);
+    assert.equal(item.state, 'active');
     assert.match(item.ref, TOKEN_RE);
     assert.equal(Number.isNaN(Date.parse(item.expiresAt)), false);
     assert.equal(item.metadata.kind, item.kind);
@@ -656,7 +662,10 @@ test('signed refs to a missing node, unsupported type or wrong schema version ar
   assert.throws(() => gate.feedback({ ref: tokenFor('missing'), outcome: 'helped' }), dErr('DISCLOSURE_REF_INVALID'));
   assert.throws(() => gate.open(tokenFor('other')), dErr('DISCLOSURE_REF_INVALID'));
   assert.throws(() => gate.open(tokenFor('v2')), dErr('DISCLOSURE_REF_INVALID'));
-  assert.throws(() => gate.open(tokenFor('candidate')), dErr('DISCLOSURE_REF_REVOKED'));
+  const openedCandidate = gate.open(tokenFor('candidate'));
+  assert.equal(openedCandidate.tier, 2);
+  assert.equal(openedCandidate.state, 'candidate');
+  assert.deepEqual(openedCandidate.metadata, { kind: 'memory', theme: null, count: 0, title: 'x', summary: 'x' }, 'candidate open is tier-2 metadata only');
   assert.throws(() => gate.read({ ref: tokenFor('candidate'), full: true }), dErr('DISCLOSURE_REF_REVOKED'));
 });
 
@@ -1036,7 +1045,7 @@ test('remount: self dispose/re-add keeps one switch and a fresh per-instance sec
   const oldToken = b.disclosure.propose('remountkeywordtoken').refs[0];
   const oldGate = b.disclosure;
   const switchCount = b.kernel.switches.size;
-  assert.equal(switchCount, 28);
+  assert.equal(switchCount, 30);
   await b.handles.disclosure.dispose();
   assert.equal(b.handles.disclosure.state, 'stopped');
   const readded = b.kernel.plugin(disclosureGatePlugin);

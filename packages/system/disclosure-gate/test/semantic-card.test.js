@@ -105,6 +105,12 @@ test('semanticCard is a bounded T1 request card built through M3a semanticStep; 
   assert.equal(card.refs.length, 1);
   assert.equal(card.tokenizerId, PREFLIGHT_TOKENIZER_ID); assert.ok(card.tokens > 0 && card.tokens <= RECALL_BUDGET_DEFAULTS.autoNewPerStep);
   assert.equal(card.code, null); assert.equal(card.reason, null);
+  assert.ok(card.candidateCount >= 1, 'semanticCard reports the planned candidate count');
+  assert.equal(card.activeCount, 1);
+  assert.equal(card.trialCount, 0);
+  assert.equal(card.skippedObserved, 0);
+  assert.equal(card.skippedTrialObserved, 0);
+  assert.equal(card.trialEnabled, false);
   const opened = b.disclosure.open({ ref: card.refs[0] });
   assert.equal(opened.tier, 2);
   const after = b.disclosure.budgetStatus(ctx());
@@ -161,6 +167,11 @@ test('unrelated input, no semantics, paused retrieval, missing semanticStep and 
   const empty = b.disclosure.semanticCard(ctx());
   assert.equal(empty.status, 'abstain'); assert.equal(empty.code, 'SEMANTIC_ABSTAIN'); assert.equal(empty.injected, false);
   assert.deepEqual(empty.messages, []); assert.deepEqual(empty.refs, []); assert.equal(empty.tokens, 0);
+  for (const key of ['candidateCount', 'activeCount', 'trialCount', 'skippedObserved', 'skippedTrialObserved', 'trialEnabled']) {
+    assert.ok(Object.prototype.hasOwnProperty.call(empty, key), 'semanticCard keeps observable diagnostic field: ' + key);
+  }
+  assert.equal(empty.candidateCount, 0);
+  assert.equal(empty.activeCount, 0);
   assert.equal(b.disclosure.budgetStatus(ctx()).totals.totalTokensSession, 0);
 
   activeMemory(b, 'zanzibar protocol details in memory');
@@ -168,12 +179,16 @@ test('unrelated input, no semantics, paused retrieval, missing semanticStep and 
   observeUser(b, 'zzqqxx unmatched gibberish phrase', 1);
   const unrelated = b.disclosure.semanticCard(ctx());
   assert.equal(unrelated.status, 'empty'); assert.equal(unrelated.injected, false); assert.equal(unrelated.tier, 0);
+  assert.equal(unrelated.candidateCount, 0);
+  assert.equal(unrelated.activeCount, 0);
   assert.deepEqual(unrelated.messages, []); assert.deepEqual(unrelated.refs, []);
   assert.equal(b.disclosure.budgetStatus(ctx()).totals.totalTokensSession, 0);
 
   b.switches.setEnabled('retrieval.index', false);
   const paused = b.disclosure.semanticCard(ctx());
   assert.equal(paused.status, 'paused'); assert.equal(paused.code, 'INDEX_FEATURE_DISABLED'); assert.equal(paused.injected, false);
+  assert.equal(paused.candidateCount, 0);
+  assert.equal(paused.activeCount, 0);
   assert.equal(b.disclosure.budgetStatus(ctx()).totals.totalTokensSession, 0);
   b.switches.setEnabled('retrieval.index', true);
 
@@ -187,6 +202,8 @@ test('unrelated input, no semantics, paused retrieval, missing semanticStep and 
   const unavailable = noSemantic.semanticCard(ctx());
   assert.equal(unavailable.status, 'unavailable'); assert.equal(unavailable.code, 'SEMANTIC_FIELD_UNAVAILABLE');
   assert.equal(unavailable.injected, false); assert.deepEqual(unavailable.messages, []); assert.deepEqual(unavailable.refs, []);
+  assert.equal(unavailable.candidateCount, 0);
+  assert.equal(unavailable.activeCount, 0);
 });
 
 test('50 same-card steps inject one automatic card only, even across turn changes; cached plans get fresh refs after TTL in a new epoch', async (t) => {

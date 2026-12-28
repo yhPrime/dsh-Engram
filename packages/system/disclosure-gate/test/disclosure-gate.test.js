@@ -346,3 +346,43 @@ test('fenced code closing follows fence char and length, so fake headings stay h
   const selected = b.disclosure.read({ ref: token, sections: [setup.id] });
   assert.ok(selected.content.includes('HARD-INSIDE-CODE'));
 });
+
+test('find covers candidate material by default with state metadata; open is tier-2 only and read never leaks candidate bodies; draft/retired stay hidden', async (t) => {
+  const b = await boot(t);
+  const candidate = b.memory.capture({ text: 'candidatetoken zebracandidate', title: 'Candidate Title', theme: 'cand' });
+  const active = activeMemory(b, 'activetoken giraffeactive', { title: 'Active Title', theme: 'cand' });
+  const retired = activeMemory(b, 'retiredtoken okapiretired');
+  b.memory.retire({ nodeId: retired.id, expectedRevision: retired.revision });
+  b.graph.createNode({ id: 'draft-find-1', typeId: 'memory.fact', schemaVersion: 1, state: 'draft', data: { text: 'drafttoken quokkadraft' } });
+  b.graph.createNode({ id: 'rejected-find-1', typeId: 'memory.fact', schemaVersion: 1, state: 'rejected', data: { text: 'rejectedtoken wombatrejected' } });
+  b.index.rebuild();
+
+  const foundCandidate = b.disclosure.find({ intent: 'candidatetoken zebracandidate', limit: 5 });
+  assert.equal(foundCandidate.status, 'ok');
+  const candidateItem = foundCandidate.results.find((item) => item.state === 'candidate');
+  assert.ok(candidateItem, 'candidate fixture is returned by find');
+  assert.equal(candidateItem.kind, 'memory');
+  assert.equal(candidateItem.metadata.title, 'candidatetoken zebracandidate');
+  assert.equal(JSON.stringify(candidateItem).includes(candidate.id), false);
+  const opened = b.disclosure.open({ ref: candidateItem.ref });
+  assert.equal(opened.tier, 2);
+  assert.equal(opened.state, 'candidate');
+  assert.equal(opened.metadata.title, 'candidatetoken zebracandidate');
+  assert.equal('text' in opened.metadata, false);
+  assert.throws(() => b.disclosure.read({ ref: candidateItem.ref, full: true }), dErr('DISCLOSURE_REF_REVOKED'), 'candidate read keeps the existing no-body behaviour');
+  assert.throws(() => b.disclosure.feedback({ ref: candidateItem.ref, outcome: 'helped' }), dErr('DISCLOSURE_REF_REVOKED'));
+  assert.equal(b.memory.get(candidate.id).state, 'candidate', 'find/open never activate a candidate');
+
+  const foundActive = b.disclosure.find({ intent: 'activetoken giraffeactive', limit: 5 });
+  const activeItem = foundActive.results.find((item) => item.state === 'active');
+  assert.ok(activeItem, 'active fixture is tagged with state active');
+  assert.equal(activeItem.metadata.title, 'activetoken giraffeactive');
+  for (const query of ['drafttoken quokkadraft', 'retiredtoken okapiretired', 'rejectedtoken wombatrejected']) {
+    const found = b.disclosure.find({ intent: query, limit: 5 });
+    assert.equal(found.status, 'ok');
+    assert.equal(found.results.length, 0, 'draft/retired/rejected never default-expose: ' + query);
+  }
+  assert.equal(b.disclosure.find({ intent: 'retiredtoken okapiretired', states: ['retired'] }).results.length, 0, 'explicit states still stop at the gate');
+  assert.equal(b.disclosure.find({ intent: 'drafttoken quokkadraft', states: ['draft'] }).results.length, 0);
+  assert.equal(b.disclosure.propose('candidatetoken zebracandidate').tier, 0, 'T1 injection remains active-only');
+});

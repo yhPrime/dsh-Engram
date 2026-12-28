@@ -31,6 +31,7 @@ export class DisclosureGateError extends Error {
 
 export const DISCLOSURE_SWITCHES = Object.freeze([
   Object.freeze({ id: 'retrieval.disclosure', title: '披露闸门（T0-T3）', owner: 'disclosure-gate', group: '检索与披露/披露', default: true, effect: Object.freeze({ frontend: 'controls.retrieval.disclosure', backend: 'disclosure-gate.enabled' }) }),
+  Object.freeze({ id: 'diagnostics.injection', title: '注入链路诊断日志', owner: 'disclosure-gate', group: '检索与披露/诊断', default: false, effect: Object.freeze({ frontend: 'controls.diagnostics.injection', backend: 'disclosure-gate.diagnostics.injection' }) }),
 ]);
 export const DISCLOSURE_DEFAULTS = Object.freeze({ ttlMs: 300000, t1MaxRefs: 3, t1MaxChars: 600, t3MaxChars: 4000 });
 export const DISCLOSURE_SUPPORTED_TYPES = Object.freeze(['memory.fact', 'experience.lesson', 'skill.entry', 'rule.directive']);
@@ -292,6 +293,12 @@ export class DisclosureGate {
       selectionVersion: fields.selectionVersion ?? null,
       channels: Object.freeze(channels),
       excluded: Object.freeze(excluded),
+      candidateCount: fields.candidateCount ?? 0,
+      activeCount: fields.activeCount ?? 0,
+      trialCount: fields.trialCount ?? 0,
+      skippedObserved: fields.skippedObserved ?? 0,
+      skippedTrialObserved: fields.skippedTrialObserved ?? 0,
+      trialEnabled: fields.trialEnabled === undefined ? this.#trialEnabled() : fields.trialEnabled === true,
       ...(fields.calibration === undefined ? {} : { calibration: fields.calibration }),
       ...(fields.trial === undefined ? {} : { trial: fields.trial }),
     });
@@ -456,6 +463,12 @@ export class DisclosureGate {
       selectionVersion: plan.selectionVersion ?? null,
       channels: plan.channels,
       excluded: plan.excluded,
+      candidateCount: Array.isArray(plan.items) ? plan.items.length : 0,
+      activeCount: 0,
+      trialCount: 0,
+      skippedObserved: 0,
+      skippedTrialObserved: 0,
+      trialEnabled: this.#trialEnabled(),
     };
     if (this.#queryPlannerProfile === QUERY_PLANNER_PROFILES.V1) {
       // M6-1b: shadow-only and never cached into the plan. Graph/heat are optional bounded
@@ -521,6 +534,10 @@ export class DisclosureGate {
         evidence: Array.isArray(item.evidence) ? item.evidence : [],
       });
     }
+    diagnostics.activeCount = activeChosen.length;
+    diagnostics.trialCount = trialChosen.length;
+    diagnostics.skippedObserved = skippedObserved;
+    diagnostics.skippedTrialObserved = skippedTrialObserved;
     if (activeChosen.length === 0 && trialChosen.length === 0) {
       if ((sawUsable && skippedObserved > 0) || (sawTrialUsable && skippedTrialObserved > 0)) {
         return this.#semanticResult({ ...base, ...diagnostics, status: 'suppressed', reason: 'already_observed' });
@@ -717,11 +734,13 @@ export class DisclosureGate {
     try { return this.#switches.isEnabled(PACK_SWITCH.get(kind)); }
     catch (error) { if (error && error.code === 'SWITCH_UNKNOWN') return false; throw error; }
   }
-  #usableNode(node, filters = undefined, allowTrial = false) {
+  #usableNode(node, filters = undefined, allowTrial = false, allowCandidate = false) {
     if (!node) return false;
     const kind = this.#kindOf(node);
     if (!kind || node.schemaVersion !== 1) return false;
-    if (node.state !== 'active' && !(allowTrial && kind === 'experience' && this.#stageOf(node) === 'trial')) return false;
+    if (node.state !== 'active'
+      && !(allowCandidate && node.state === 'candidate')
+      && !(allowTrial && kind === 'experience' && this.#stageOf(node) === 'trial')) return false;
     const asOfMs = filters && Object.prototype.hasOwnProperty.call(filters, 'asOfMs') ? filters.asOfMs : this.#now();
     if (!validAt(node, asOfMs)) return false;
     const data = node.data || {};
@@ -736,6 +755,17 @@ export class DisclosureGate {
     if (!this.#packAllowed(this.#kindOf(node))) throw new DisclosureGateError('DISCLOSURE_REF_REVOKED', 'the target pack is disabled');
     if (!validAt(node, this.#now())) throw new DisclosureGateError('DISCLOSURE_REF_REVOKED', 'reference target is outside its validity window');
     return this.#kindOf(node);
+  }
+  // T2 open also accepts candidate nodes so a model can inspect unverified material it found via
+  // find; read/feedback keep #assertUsableNode so candidate bodies are never disclosed as content.
+  #assertOpenableNode(node) {
+    if (!node) throw new DisclosureGateError('DISCLOSURE_REF_INVALID', 'reference target does not exist');
+    const kind = this.#kindOf(node);
+    if (!kind || node.schemaVersion !== 1) throw new DisclosureGateError('DISCLOSURE_REF_INVALID', 'reference target type is not supported');
+    if (node.state !== 'active' && node.state !== 'candidate') throw new DisclosureGateError('DISCLOSURE_REF_REVOKED', 'reference target is no longer active');
+    if (!this.#packAllowed(kind)) throw new DisclosureGateError('DISCLOSURE_REF_REVOKED', 'the target pack is disabled');
+    if (!validAt(node, this.#now())) throw new DisclosureGateError('DISCLOSURE_REF_REVOKED', 'reference target is outside its validity window');
+    return kind;
   }
   #searchFilters(options) {
     if (options.asOf === undefined) options.asOf = new Date(this.#now()).toISOString();
@@ -1321,8 +1351,8 @@ export class DisclosureGate {
     }
     const node = this.#graph.getNode(parsed.nodeId);
     if (!node) throw new DisclosureGateError('DISCLOSURE_REF_INVALID', 'reference target does not exist');
-    const kind = this.#assertUsableNode(node);
-    const result = Object.freeze({ tier: 2, ref: parsed.token, kind, expiresAt: new Date(parsed.expiresAt).toISOString(), metadata: this.#metadata(node, kind) });
+    const kind = this.#assertOpenableNode(node);
+    const result = Object.freeze({ tier: 2, ref: parsed.token, kind, state: node.state, expiresAt: new Date(parsed.expiresAt).toISOString(), metadata: this.#metadata(node, kind) });
     if (kind === 'experience') {
       let context = null;
       if (auditContext !== undefined) { try { const audit = this.#auditContext(auditContext); context = { sessionId: audit.sessionId, epoch: audit.contextEpoch }; } catch { context = null; } }
@@ -1352,9 +1382,13 @@ export class DisclosureGate {
     const results = [];
     if (!paused && found) for (const item of found.candidates || []) {
       const node = this.#graph.getNode(item.nodeId);
-      if (!this.#usableNode(node, filters)) continue;
+      // find is an explicit metadata search: it covers active and candidate material by default.
+      // draft/retired/rejected (and any other state) stay hidden; read still refuses candidate bodies.
+      if (!this.#usableNode(node, filters, false, true)) continue;
       const made = this.#makeRef(node.id); const kind = this.#kindOf(node);
-      results.push(Object.freeze({ ref: made.token, expiresAt: made.expiresAt, kind, metadata: this.#metadata(node, kind) }));
+      let metadata;
+      try { metadata = this.#metadata(node, kind); } catch { continue; }
+      results.push(Object.freeze({ ref: made.token, expiresAt: made.expiresAt, kind, state: node.state, metadata }));
     }
     if (this.#external) {
       let entries = []; try { const state = this.#external.state(); entries = state && Array.isArray(state.entries) ? state.entries : []; } catch { entries = []; }

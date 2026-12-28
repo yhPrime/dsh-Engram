@@ -246,15 +246,18 @@ test('public K5b export surface resolves by package name, matches by-path import
   assert.deepEqual(byName.disclosureGatePlugin.inject, ['featureSwitches', 'gamGraph', 'indexEngine', 'governance', 'contentFs', 'sqliteStore']);
   assert.equal(typeof byName.disclosureGatePlugin.apply, 'function');
   assert.equal(typeof byName.registerDisclosureDefinition, 'function');
-  assert.equal(byName.DISCLOSURE_SWITCHES.length, 1);
+  assert.equal(byName.DISCLOSURE_SWITCHES.length, 2);
   assert.equal(byName.DISCLOSURE_SWITCHES[0].id, 'retrieval.disclosure');
   assert.equal(byName.DISCLOSURE_SWITCHES[0].owner, 'disclosure-gate');
   assert.equal(byName.DISCLOSURE_SWITCHES[0].default, true);
   assert.deepEqual({ ...byName.DISCLOSURE_SWITCHES[0].effect }, { frontend: 'controls.retrieval.disclosure', backend: 'disclosure-gate.enabled' });
+  assert.equal(byName.DISCLOSURE_SWITCHES[1].id, 'diagnostics.injection');
+  assert.equal(byName.DISCLOSURE_SWITCHES[1].title, '注入链路诊断日志');
+  assert.equal(byName.DISCLOSURE_SWITCHES[1].default, false);
   assert.deepEqual({ ...byName.DISCLOSURE_DEFAULTS }, { ttlMs: 300000, t1MaxRefs: 3, t1MaxChars: 600, t3MaxChars: 4000 });
   assert.deepEqual([...byName.DISCLOSURE_SUPPORTED_TYPES], ['memory.fact', 'experience.lesson', 'skill.entry', 'rule.directive']);
   assert.ok(Object.isFrozen(byName.DISCLOSURE_DEFAULTS) && Object.isFrozen(byName.DISCLOSURE_SUPPORTED_TYPES));
-  assert.ok(Object.isFrozen(byName.DISCLOSURE_SWITCHES) && Object.isFrozen(byName.DISCLOSURE_SWITCHES[0]) && Object.isFrozen(byName.DISCLOSURE_SWITCHES[0].effect));
+  assert.ok(Object.isFrozen(byName.DISCLOSURE_SWITCHES) && byName.DISCLOSURE_SWITCHES.every((entry) => Object.isFrozen(entry) && Object.isFrozen(entry.effect)));
 
   const contracts = await import('engram-contracts');
   assert.deepEqual(contracts.DISCLOSURE_GATE_CONTRACT, { id: 'engram.disclosure', version: '1.0.0' });
