@@ -37,11 +37,11 @@ function text(node) { if (node === null || node === undefined || node === false 
 test('client factory registers sidebar entry and same-id main panel through slots', () => {
   const react = { createElement(type, props, ...children) { return { type, props: props ?? {}, children }; }, useState(v) { return [v, () => {}]; } };
   const { definition, plugin } = loadModule(react); assert.equal(definition.id, 'dsh-engram'); assert.deepEqual([...plugin.inject], ['slots', 'locale']); const { ctx, regs } = fakeCtx(); plugin.apply(ctx);
-  assert.equal(regs.length, 3); const byOwner = Object.fromEntries(regs.map((r) => [r.owner, r.value]));
-  assert.deepEqual(Object.keys(byOwner).sort(), ['main', 'shell.overlay', 'sidebar.panellist']);
+  assert.equal(regs.length, 2); const byOwner = Object.fromEntries(regs.map((r) => [r.owner, r.value]));
+  assert.deepEqual(Object.keys(byOwner).sort(), ['main', 'sidebar.panellist']);
   assert.equal(byOwner.main.opts.name, 'main'); assert.equal(byOwner.main.opts.key, 'engram'); assert.equal(typeof byOwner.main.component, 'function');
   assert.equal(byOwner['sidebar.panellist'].opts.name, 'sidebar.panellist'); assert.equal(byOwner['sidebar.panellist'].opts.id, 'engram'); assert.equal(byOwner['sidebar.panellist'].opts.order, 90); assert.equal(byOwner['sidebar.panellist'].opts.label, 'Engram'); assert.equal(typeof byOwner['sidebar.panellist'].component, 'function');
-  assert.equal(byOwner['shell.overlay'].opts.name, 'shell.overlay'); assert.equal(byOwner['shell.overlay'].opts.id, 'engram.star-overlay'); assert.equal(byOwner['shell.overlay'].opts.order, 40); assert.equal(typeof byOwner['shell.overlay'].component, 'function');
+  assert.equal(byOwner['shell.overlay'], undefined, 'the global overlay slot is retired; EngramStarOverlay is owned by EngramPage inside .engram-shell');
   const icon = byOwner['sidebar.panellist'].component(); assert.equal(icon.type, 'svg'); assert.equal(icon.props.viewBox, '0 0 16 16');
   assert.deepEqual(icon.children.map((child) => child.type), ['path', 'path', 'circle'], 'sidebar uses the legacy Engram spiral mark instead of a text E');
   assert.equal(icon.children[0].props.d, 'M8 2.6A5.4 5.4 0 1 1 3.07 10.7'); assert.equal(icon.children[1].props.d, 'M8 5.2A2.8 2.8 0 1 1 5.44 9.4');
@@ -395,12 +395,11 @@ function starShellHarness(starmapView, options = {}) {
   const { plugin, window: mockWindow, document: mockDocument } = loadModule(react, { fetch, requestAnimationFrame: raf.requestAnimationFrame, cancelAnimationFrame: raf.cancelAnimationFrame, performance: { now: () => clock } });
   const { ctx, regs, locale, dicts } = fakeCtx(options.locale || 'en'); plugin.apply(ctx);
   const page = regs.find((r) => r.owner === 'main').value.component;
-  const overlay = regs.find((r) => r.owner === 'shell.overlay').value.component;
   const store = plugin.__star.getStarStore();
   const step = (count = 1, ms = 16) => { for (let i = 0; i < count; i += 1) { clock += ms; const cbs = [...frames.values()]; frames.clear(); for (const fn of cbs) fn(clock); } };
-  const api = { plugin, store, locale, dicts, calls, raf, frames, page, overlay, render, commit, step, mockWindow,
+  const api = { plugin, store, locale, dicts, calls, raf, frames, page, render, commit, step, mockWindow,
     renderPage() { return walk(render('page', page, {})); },
-    renderOverlay() { return walk(render('overlay', overlay, {})); },
+    renderOverlay() { const tree = api.renderPage(); const host = tree.find((n) => n.type && n.type.name === 'EngramStarOverlay'); return host ? walk(render('overlay', host.type, host.props)) : []; },
     renderStage(ovTree) { const host = ovTree.find((n) => n.type && n.type.name === 'StarMapPanel'); return host ? walk(render('stage', host.type, host.props)) : null; },
     setStarView(next) { starViewNow = next; },
     async open() {

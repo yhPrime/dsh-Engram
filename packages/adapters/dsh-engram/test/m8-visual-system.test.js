@@ -284,7 +284,8 @@ function fakeCanvas() {
   const canvas = { width: 960, height: 560, style: {}, getContext(kind) { assert.equal(kind, '2d'); return ctx; }, getBoundingClientRect() { return { left: 0, top: 0, width: 960, height: 560 }; }, addEventListener(type, fn) { listeners[type] = fn; }, removeEventListener(type, fn) { if (listeners[type] === fn) delete listeners[type]; } };
   return { canvas, ctx, ops, arcs, texts, listeners };
 }
-// m8-P5: the star map is rendered by the shell.overlay standalone stage; open it directly through the shared store.
+// m8.1: the star map is a component rendered inside the console .engram-shell; open it through the shared store
+// and execute the nested EngramStarOverlay host found in the rendered page tree.
 function starVisualHarness(view) {
   let clock = Date.now() + 1000; const frames = new Map(); let nextId = 1;
   const raf = { requestAnimationFrame(fn) { const id = nextId++; frames.set(id, fn); return id; }, cancelAnimationFrame(id) { frames.delete(id); } };
@@ -301,21 +302,22 @@ function starVisualHarness(view) {
   const commit = () => { while (pending.length) { const h = pending.shift(); h.queued = false; if (typeof h.cleanup === 'function') h.cleanup(); const c = h.fn(); h.cleanup = typeof c === 'function' ? c : null; } };
   const { plugin } = loadModule(react, { fetch, requestAnimationFrame: raf.requestAnimationFrame, cancelAnimationFrame: raf.cancelAnimationFrame, performance: { now: () => clock } });
   const { ctx, regs } = fakeCtx(); plugin.apply(ctx);
-  const overlay = regs.find((r) => r.owner === 'shell.overlay').value.component;
+  const page = regs.find((r) => r.owner === 'main').value.component;
   const store = plugin.__star.getStarStore();
   const pump = (count = 1, ms = 16) => { for (let i = 0; i < count; i += 1) { clock += ms; const cbs = [...frames.values()]; frames.clear(); for (const fn of cbs) fn(clock); } };
-  return { plugin, store, overlay, render, commit, pump, open(viewArg) { store.openStar({ originTab: 'home', entryRect: { left: 0, top: 0, width: 36, height: 36 }, uiSwitches: (viewArg || view).uiSwitches || [] }); } };
+  const renderOverlay = () => { const tree = walk(render('page', page)); const host = tree.find((node) => node.type && node.type.name === 'EngramStarOverlay'); return host ? walk(render('overlay', host.type, host.props)) : []; };
+  return { plugin, store, page, renderOverlay, render, commit, pump, open(viewArg) { store.openStar({ originTab: 'home', entryRect: { left: 0, top: 0, width: 36, height: 36 }, uiSwitches: (viewArg || view).uiSwitches || [] }); } };
 }
 
 test('VC-VISUAL-4/6 star map panel: flat legend icons with labels, aria labels on icon buttons, legacy render of all domains, root and themes', async () => {
   const h = starVisualHarness(starAllView()); h.open(); await new Promise((r) => setTimeout(r, 0)); await new Promise((r) => setTimeout(r, 0));
-  let ovTree = walk(h.render('overlay', h.overlay, {})); h.commit();
+  let ovTree = h.renderOverlay(); h.commit();
   const host = ovTree.find((node) => node.type && node.type.name === 'StarMapPanel'); assert.ok(host);
   const starTree = walk(h.render('stage', host.type, host.props));
   const canvasNode = starTree.find((node) => node.type === 'canvas'); assert.ok(canvasNode); assert.equal(canvasNode.props['data-engram-star-renderer'], 'legacy-v0.61.1-port');
   const first = fakeCanvas(); canvasNode.props.ref.current = first.canvas; h.commit();
   h.pump(26, 16);
-  ovTree = walk(h.render('overlay', h.overlay, {}));
+  ovTree = h.renderOverlay();
   const legend = ovTree.find((node) => node.props && node.props['data-engram-star-types'] !== undefined); assert.ok(legend);
   const legendJson = JSON.stringify(legend);
   for (const typeId of ['memory.fact', 'experience.lesson', 'skill.entry', 'rule.directive']) assert.ok(legendJson.includes('"typeId":"' + typeId + '"'), 'legend includes ' + typeId);
@@ -331,7 +333,7 @@ test('VC-VISUAL-4/6 star map panel: flat legend icons with labels, aria labels o
 test('VC-VISUAL-4 1200-node legacy orbit smoke does not throw and still draws the star sea', async () => {
   const view = starAllView(1200); assert.equal(view.data.nodes.length, 1200); assert.equal(view.data.themes.length, 60);
   const h = starVisualHarness(view); h.open(); await new Promise((r) => setTimeout(r, 0)); await new Promise((r) => setTimeout(r, 0));
-  const ovTree = walk(h.render('overlay', h.overlay, {})); h.commit();
+  const ovTree = h.renderOverlay(); h.commit();
   const host = ovTree.find((node) => node.type && node.type.name === 'StarMapPanel'); assert.ok(host);
   const starTree = walk(h.render('stage', host.type, host.props)); const canvasNode = starTree.find((node) => node.type === 'canvas'); assert.ok(canvasNode);
   const surface = fakeCanvas(); canvasNode.props.ref.current = surface.canvas; h.commit();

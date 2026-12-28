@@ -1,5 +1,5 @@
-// m8-P5 VC-STAR-1..19: standalone star-map entry, host shell.overlay full-screen deep-space, spread/reveal animation,
-// LOD seam/conservation, single expanded theme, reduced motion, skin wiring, HUD and CSS redlines.
+// m8.1 VC-STAR-1..19: star-map entry follows the menu, overlay lives inside the console shell, opacity/translate
+// entry motion, DPR-aware clarity, density-aware LOD, single close control, reasons, skin and CSS redlines.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -144,12 +144,15 @@ function createApp(options = {}) {
   };
   const env = loadClient({ react: mini.react, fetchImpl, ...options });
   const page = env.regs.find((r) => r.owner === 'main').value.component;
-  const overlay = env.regs.find((r) => r.owner === 'shell.overlay').value.component;
   const app = {
-    mini, env, calls, plugin: env.plugin, star: env.plugin.__star, page, overlay, window: env.window, document: env.document,
+    mini, env, calls, plugin: env.plugin, star: env.plugin.__star, page, window: env.window, document: env.document,
     getStarView: () => starView, setStarView: (v) => { starView = v; }, setHome: (v) => { home = v; }, setGate: (p) => { gate = p; }, setCommand: (fn) => { commandImpl = fn; },
     renderPage() { return walk(mini.render('page', page)); },
-    renderOverlay() { return walk(mini.render('overlay', overlay)); },
+    renderOverlay() {
+      const host = walk(mini.render('page', page)).find((n) => n.type && n.type.name === 'EngramStarOverlay');
+      if (!host) return [];
+      return walk(mini.render('overlay', host.type, host.props));
+    },
     renderStage(overlayTree) { const host = overlayTree.find((n) => n.type && n.type.name === 'StarMapPanel'); return host ? walk(mini.render('stage', host.type, host.props)) : null; },
     commit() { mini.commit(); },
     async settle() { await settle(); },
@@ -161,8 +164,9 @@ function createApp(options = {}) {
 
 function starEntry(tree) { return one(tree, 'data-engram-star-entry'); }
 function canvasOf(stageTree) { return stageTree.find((n) => n.type === 'canvas'); }
-function makeOverlayElement() {
-  const el = { focused: 0, focusables: [], focus() { el.focused += 1; }, getBoundingClientRect() { return { left: 0, top: 0, width: 1280, height: 800 }; }, querySelectorAll() { return el.focusables; } };
+function makeOverlayElement(rect = {}) {
+  const box = { left: 0, top: 0, width: 1280, height: 800, ...rect };
+  const el = { focused: 0, focusables: [], focus() { el.focused += 1; }, getBoundingClientRect() { return { ...box }; }, querySelectorAll() { return el.focusables; } };
   return el;
 }
 async function boot(options = {}) {
@@ -186,7 +190,7 @@ async function openOverlay(app, options = {}) {
   let overlayTree = app.renderOverlay();
   const rootNode = one(overlayTree, 'data-engram-star-overlay');
   if (!rootNode) throw new Error('overlay did not mount');
-  const fakeOverlay = makeOverlayElement(); rootNode.props.ref.current = fakeOverlay; app.fakeOverlay = fakeOverlay;
+  const fakeOverlay = makeOverlayElement(options.consoleRect); rootNode.props.ref.current = fakeOverlay; app.fakeOverlay = fakeOverlay;
   const stageNode = overlayTree.find((n) => n.props && n.props.className === 'engram-star-stage'); const fakeStage = { style: {} }; stageNode.props.ref.current = fakeStage; app.fakeStage = fakeStage;
   app.commit();
   overlayTree = app.renderOverlay();
@@ -216,7 +220,7 @@ function pointerMove(app, x, y, extra = {}) { app.window.fire('pointermove', { c
 function pointerUp(app, x, y, extra = {}) { app.window.fire('pointerup', { clientX: x, clientY: y, pointerId: 1, target: app.surface.canvas, ...extra }); }
 function clickAt(app, x, y, extra = {}) { pointerDown(app.surface, x, y, extra); pointerUp(app, x, y, extra); }
 
-test('VC-STAR-1 entry fills the P4 slot in all three navigation positions; ui.star-map off keeps it visible but disabled with a reason', async () => {
+test('VC-STAR-1/M81 entry follows the menu in both positions and stays outside the tablist; ui.star-map off keeps it visible but disabled with a reason', async () => {
   const app = await boot({ homeView: homeView({ nav: true, starMap: true }) });
   let tree = app.tree; const dict = app.env.dicts.get('engram');
   assert.equal(Object.keys(dict.en).sort().join('|'), Object.keys(dict.zh).sort().join('|'), 'en/zh key sets stay paired');
@@ -228,13 +232,15 @@ test('VC-STAR-1 entry fills the P4 slot in all three navigation positions; ui.st
   assert.equal(walk(entry).some((n) => n.type === 'svg' && n.props['aria-hidden'] === 'true'), true, 'entry icon is aria-hidden');
   const tablist = tree.find((n) => n.props && n.props.role === 'tablist');
   assert.equal(walk(tablist).some((n) => n.props && n.props['data-engram-star-entry'] !== undefined), false, 'entry stays outside the tablist');
-  for (const position of ['top', 'left', 'right']) {
+  for (const position of ['top', 'left']) {
     app.pageHook(13).value = { loaded: true, position, expanded: false, notice: null };
     tree = app.renderPage();
     const root = one(tree, 'data-engram-client', 'bound'); assert.equal(root.props['data-engram-nav-position'], position);
     const slot = one(tree, 'data-engram-star-slot', 'entry'); assert.ok(slot, position + ' keeps the entry slot');
     const topline = tree.find((n) => n.props && n.props.className === 'engram-topline'); assert.ok(topline);
-    assert.equal(topline.children[0], slot, 'slot is the first topline child in ' + position);
+    assert.equal(walk(topline).includes(slot), false, 'the entry is no longer fixed to the header in ' + position);
+    const nav = tree.find((n) => n.props && n.props.className === 'engram-nav'); assert.ok(nav);
+    assert.equal(walk(nav).includes(slot), true, 'slot follows the menu in ' + position);
     assert.equal(slot.children[0].props['data-engram-star-entry'] !== undefined, true, 'slot holds the entry button');
     assert.equal(one(tree, 'data-engram-star-slot', 'reserved'), undefined, 'no reserved placeholder remains');
     assert.equal(attr(tree, 'role', 'tab').length, 6, 'entry is not counted as a tab');
@@ -274,20 +280,22 @@ test('VC-STAR-2 tab strip is 6 tabs in order; no star-map tab; stale active stat
   assert.ok(starEntry(tree), 'entry still renders with a stale active tab');
 });
 
-test('VC-STAR-3 host shell.overlay port: open fetches only view?name=star-map, preserves the page, and renders loading/ready/error/disabled/empty', async () => {
+test('VC-STAR-3/M81 console-contained overlay: no host overlay slot; open fetches only star-map, preserves page, renders loading/ready/error/disabled/empty', async () => {
   const app = await boot({ starView: activeStar() });
   const homePayloadRef = app.pageHook(1).value;
   assert.equal(app.star.getStarState().open, false);
   assert.equal(walk(app.renderOverlay()).length, 0, 'closed overlay renders no DOM');
   assert.deepEqual(app.calls.map((c) => c.url), ['engram-api/view?name=home']);
-  const overlayReg = app.env.regs.find((r) => r.owner === 'shell.overlay'); assert.ok(overlayReg);
-  assert.deepEqual(plain(overlayReg.value.opts), { name: 'shell.overlay', id: 'engram.star-overlay', order: 40 });
-  assert.equal(app.env.regs.length, 3); assert.deepEqual(app.env.regs.map((r) => r.owner).sort(), ['main', 'shell.overlay', 'sidebar.panellist']);
+  assert.equal(app.env.regs.some((r) => r.owner === 'shell.overlay'), false, 'engram no longer registers a global shell.overlay');
+  assert.equal(app.env.regs.length, 2); assert.deepEqual(app.env.regs.map((r) => r.owner).sort(), ['main', 'sidebar.panellist']);
+  const pageRoot = one(app.renderPage(), 'data-engram-client', 'bound');
+  assert.equal(pageRoot.children.some((n) => n && n.type && n.type.name === 'EngramStarOverlay'), true, 'the overlay component is owned by EngramPage inside .engram-shell');
   let tree = app.renderPage(); starEntry(tree).props.onClick();
   tree = app.renderPage(); assert.equal(starEntry(tree).props['aria-expanded'], 'true'); assert.equal(starEntry(tree).props['data-engram-star-entry-state'], 'open');
   await app.settle(); tree = app.renderPage(); assert.equal(app.pageHook(0).value, 'home', 'active tab is unchanged'); assert.equal(app.pageHook(1).value, homePayloadRef, 'page payload keeps its reference');
   assert.deepEqual(app.calls.map((c) => c.url), ['engram-api/view?name=home', 'engram-api/view?name=star-map'], 'only the star-map view is requested');
   const ovTree = app.renderOverlay(); const root = one(ovTree, 'data-engram-star-overlay'); assert.ok(root);
+  assert.equal(ovTree.some((n) => n.props && n.props.className === 'engram-shell'), false, 'the overlay renders as a child, not as a replacement root');
   assert.equal(root.props.role, 'dialog'); assert.equal(root.props['aria-modal'], 'true'); assert.equal(root.props.id, 'engram-star-overlay');
   assert.equal(root.props['aria-label'], app.env.dicts.get('engram').en['star.overlay.label']); assert.equal(root.props['data-engram-star-phase'], 'opening');
   let releaseGate; const gate = new Promise((resolve) => { releaseGate = resolve; }); const slow = await boot({ starView: activeStar(), gate });
@@ -320,22 +328,26 @@ test('VC-STAR-4 spread animation: pure reducer/matrix, 240ms opening, immediate-
   assert.equal(star.starPhaseReduce('opening', 'SETTLE'), 'open'); assert.equal(star.starPhaseReduce('closing', 'SETTLE'), 'closed');
   assert.equal(star.starPhaseReduce('closed', 'OPEN_INSTANT'), 'open'); assert.equal(star.STAR_OPEN_MS, 240); assert.equal(star.STAR_CLOSE_MS, 180);
   const start = star.starSpreadStart({ left: 24, top: 18, width: 36, height: 36 }, { left: 0, top: 0, width: 1280, height: 800 });
-  assert.deepEqual({ ...start }, { tx: 24, ty: 18, sx: 36 / 1280, sy: 36 / 800, width: 1280, height: 800 });
-  assert.deepEqual({ ...star.starSpreadTransform(start, 0) }, { tx: 24, ty: 18, sx: 36 / 1280, sy: 36 / 800 });
-  assert.deepEqual({ ...star.starSpreadTransform(start, 1) }, { tx: 0, ty: 0, sx: 1, sy: 1 });
-  const half = star.starSpreadTransform(start, 0.5); assert.equal(half.tx, 12); assert.equal(half.ty, 9);
+  assert.deepEqual({ ...start }, { tx: 24, ty: 18, width: 1280, height: 800 });
+  assert.deepEqual({ ...star.starSpreadTransform(start, 0) }, { tx: 24, ty: 18, opacity: 0 });
+  assert.deepEqual({ ...star.starSpreadTransform(start, 1) }, { tx: 0, ty: 0, opacity: 1 });
+  const half = star.starSpreadTransform(start, 0.5); assert.equal(half.tx, 12); assert.equal(half.ty, 9); assert.equal(half.opacity, 0.5);
+  assert.equal('sx' in half || 'sy' in half, false, 'the planner never produces bitmap scales');
   const app = await boot({ clockStart: 5000, starView: activeStar() });
   let tree = app.renderPage(); starEntry(tree).props.onClick(); tree = app.renderPage(); await app.settle();
   let ovTree = app.renderOverlay(); let rootNode = one(ovTree, 'data-engram-star-overlay'); assert.equal(rootNode.props['data-engram-star-phase'], 'opening');
   let stageNode = ovTree.find((n) => n.props && n.props.className === 'engram-star-stage');
-  assert.equal(stageNode.props.style.transform, 'translate(24px, 18px) scale(0.028125, 0.045)', 't=0 starts at the entry geometry');
+  assert.equal(stageNode.props.style.transform, 'translate(24px, 18px)', 't=0 starts at a local-console translation from the entry');
+  assert.equal(stageNode.props.style.opacity, '0'); assert.equal(stageNode.props.style.transform.includes('scale'), false);
   const fakeOverlay = makeOverlayElement(); rootNode.props.ref.current = fakeOverlay; const fakeStage = { style: {} }; stageNode.props.ref.current = fakeStage; app.commit();
   app.env.raf.pump(120);
   const expectedMid = star.starSpreadTransform(start, 1 - Math.pow(1 - 0.5, 3));
-  const expectedMidCss = 'translate(' + expectedMid.tx + 'px, ' + expectedMid.ty + 'px) scale(' + expectedMid.sx + ', ' + expectedMid.sy + ')';
-  assert.equal(fakeStage.style.transform, expectedMidCss, 'half time uses ease-out cubic progress');
+  const expectedMidCss = 'translate(' + expectedMid.tx + 'px, ' + expectedMid.ty + 'px)';
+  assert.equal(fakeStage.style.transform, expectedMidCss, 'half time uses ease-out cubic progress for displacement only');
+  assert.equal(fakeStage.style.opacity, String(expectedMid.opacity));
+  assert.equal(fakeStage.style.transform.includes('scale'), false, 'opening never stretches the canvas bitmap');
   app.pump(1, 130); assert.equal(app.star.getStarState().phase, 'open', '240ms finish opens the phase');
-  assert.equal(fakeStage.style.transform, 'translate(0px, 0px) scale(1, 1)');
+  assert.equal(fakeStage.style.transform, 'translate(0px, 0px)'); assert.equal(fakeStage.style.opacity, '1');
   ovTree = app.renderOverlay(); rootNode = one(ovTree, 'data-engram-star-overlay'); assert.equal(rootNode.props['data-engram-star-phase'], 'open');
   assert.equal(rootNode.props['data-engram-star-motion'], 'animated'); app.commit();
   const app2 = await boot({ clockStart: 6000, starView: activeStar() });
@@ -361,9 +373,10 @@ test('VC-STAR-4 spread animation: pure reducer/matrix, 240ms opening, immediate-
   appSkip.commit(); assert.equal(appSkip.env.raf.size, 0, 'no animation frames are scheduled when motion is off');
   const closeApp = await boot({ starView: activeStar() });
   const opened = await openOverlay(closeApp, { frames: 36 });
-  const closeToggle = one(opened.overlayTree, 'data-engram-star-close'); assert.ok(closeToggle); assert.equal(closeToggle.type, 'button');
-  assert.equal(closeToggle.props['aria-label'], closeApp.env.dicts.get('engram').en['star.entry']); assert.equal(closeToggle.props['aria-expanded'], 'true'); assert.equal(closeToggle.props['aria-pressed'], 'true');
-  assert.equal(closeToggle.props.style.left, '24px'); assert.equal(closeToggle.props.style.top, '18px'); assert.equal(closeToggle.props.style.width, '36px'); assert.equal(closeToggle.props.style.height, '36px');
+  assert.equal(attr(opened.overlayTree, 'data-engram-star-close').length, 0, 'the old entry-overlay close button is removed');
+  const closeControls = attr(opened.overlayTree, 'data-engram-star-dismiss'); assert.equal(closeControls.length, 1, 'exactly one explicit close control remains in the HUD'); assert.equal(closeControls[0].type, 'button');
+  assert.equal(closeControls[0].props['aria-label'], closeApp.env.dicts.get('engram').en['star.close']); assert.ok(textOf(closeControls[0]).includes(closeApp.env.dicts.get('engram').en['star.close']));
+  assert.equal(closeControls[0].props.style, undefined, 'close control no longer tracks global entry geometry');
 });
 
 test('VC-STAR-5 closing returns to the original page: ESC capture, 180ms unload, state/scroll/focus restore, inert toggle, opening ESC immediate', async () => {
@@ -375,7 +388,14 @@ test('VC-STAR-5 closing returns to the original page: ESC capture, 180ms unload,
   assert.equal(app.fakeScroll.scrollTop, 0, 'entering the overlay pins the underlying scroller to the top');
   assert.equal(app.star.getStarState().scrollTop, 200, 'the original scroll position is saved');
   tree = app.renderPage(); let root = one(tree, 'data-engram-client', 'bound');
-  assert.equal(root.props.inert, 'inert'); assert.equal(root.props['aria-hidden'], 'true');
+  assert.equal(root.props.inert, undefined, 'the shell root is never inert: its overlay child must stay interactive');
+  assert.equal(root.props['aria-hidden'], undefined);
+  const topInert = tree.find((n) => n.props && n.props.className === 'engram-topline');
+  const bodyInert = tree.find((n) => n.props && n.props.className === 'engram-body');
+  assert.equal(topInert.props.inert, 'inert'); assert.equal(topInert.props['aria-hidden'], 'true');
+  assert.equal(bodyInert.props.inert, 'inert'); assert.equal(bodyInert.props['aria-hidden'], 'true');
+  const overlayInPage = tree.find((n) => n.props && n.props['data-engram-star-overlay'] !== undefined);
+  assert.equal(overlayInPage, undefined, 'the host is a nested component; only executing it yields the interactive dialog DOM');
   assert.equal(app.pageHook(0).value, 'home'); assert.equal(app.pageHook(1).value, homePayloadRef);
   assert.equal(app.pageHook(3).value, 'alice'); assert.equal(app.pageHook(5).value, 'auto-1'); assert.deepEqual(plain(app.pageHook(7).value), { tab: 'controls', switchId: 'memory.pack' }); assert.deepEqual(plain(app.pageHook(6).value), { kind: 'tab', id: 'inbox' });
   let prevented = 0; let stopped = 0;
@@ -384,14 +404,16 @@ test('VC-STAR-5 closing returns to the original page: ESC capture, 180ms unload,
   let ovTree = app.renderOverlay(); assert.equal(one(ovTree, 'data-engram-star-overlay').props['data-engram-star-phase'], 'closing'); app.commit();
   app.pump(6, 16); assert.equal(app.star.getStarState().open, true, 'still closing before 180ms'); assert.equal(app.star.getStarState().phase, 'closing');
   app.pump(8, 16); assert.equal(app.star.getStarState().open, false, 'closing finishes after 180ms'); assert.equal(app.star.getStarState().phase, 'closed');
-  assert.equal(app.fakeScroll.scrollTop, 200, 'scroll position restored'); assert.equal(app.fakeEntry.focused, 0, 'focus waits until the inert page root is removed');
+  assert.equal(app.fakeScroll.scrollTop, 200, 'scroll position restored'); assert.equal(app.fakeEntry.focused, 0, 'focus waits until the background inert is removed');
   assert.equal(walk(app.renderOverlay()).length, 0, 'overlay unmounts after closing');
   tree = app.renderPage(); root = one(tree, 'data-engram-client', 'bound'); assert.equal(root.props.inert, undefined); assert.equal(root.props['aria-hidden'], undefined);
-  app.commit(); assert.equal(app.fakeEntry.focused, 1, 'focus returns to the entry after the inert root is removed');
+  assert.equal(tree.find((n) => n.props && n.props.className === 'engram-topline').props.inert, undefined);
+  assert.equal(tree.find((n) => n.props && n.props.className === 'engram-body').props.inert, undefined);
+  app.commit(); assert.equal(app.fakeEntry.focused, 1, 'focus returns to the entry after the background inert is removed');
   assert.equal(app.pageHook(0).value, 'home'); assert.equal(app.pageHook(1).value, homePayloadRef);
   assert.equal(app.fakeScroll.scrollTop, 200);
   const app2 = await boot({ scrollTop: 90, starView: activeStar() }); const opened2 = await openOverlay(app2);
-  const closeButton = one(opened2.overlayTree, 'data-engram-star-close'); closeButton.props.onClick();
+  const closeButton = one(opened2.overlayTree, 'data-engram-star-dismiss'); closeButton.props.onClick();
   assert.equal(app2.star.getStarState().phase, 'closing'); app2.renderOverlay(); app2.commit(); app2.pump(14, 16);
   assert.equal(app2.star.getStarState().open, false); assert.equal(app2.fakeScroll.scrollTop, 90); app2.renderPage(); app2.commit(); assert.equal(app2.fakeEntry.focused, 1);
   const app3 = await boot({ scrollTop: 55, starView: activeStar() });
@@ -406,13 +428,20 @@ test('VC-STAR-5/P1-1 inert-aware focus: closing never focuses inside the inert p
   const makeProbe = (app) => {
     const probe = { inert: false, ignored: 0, effective: 0 };
     app.fakeEntry.focus = () => { if (probe.inert) probe.ignored += 1; else probe.effective += 1; };
-    probe.sync = (tree) => { probe.inert = !!one(tree, 'data-engram-client', 'bound').props.inert; return probe.inert; };
+    probe.sync = (tree) => {
+      const root = one(tree, 'data-engram-client', 'bound');
+      assert.equal(root.props.inert, undefined, 'the root itself is never inert');
+      const top = tree.find((n) => n.props && n.props.className === 'engram-topline');
+      const body = tree.find((n) => n.props && n.props.className === 'engram-body');
+      probe.inert = top.props.inert === 'inert' || body.props.inert === 'inert';
+      return probe.inert;
+    };
     return probe;
   };
   const animated = await boot({ scrollTop: 120, starView: activeStar() }); const p1 = makeProbe(animated);
   let tree = animated.renderPage(); p1.sync(tree);
   await openOverlay(animated, { frames: 36 });
-  tree = animated.renderPage(); assert.equal(p1.sync(tree), true, 'page root is inert while open');
+  tree = animated.renderPage(); assert.equal(p1.sync(tree), true, 'background content is inert while open');
   animated.document.fire('keydown', { key: 'Escape', preventDefault() {}, stopPropagation() {} });
   animated.renderOverlay(); animated.commit(); animated.pump(14, 16);
   assert.equal(animated.star.getStarState().open, false);
@@ -425,7 +454,7 @@ test('VC-STAR-5/P1-1 inert-aware focus: closing never focuses inside the inert p
   const viaButton = await boot({ scrollTop: 90, starView: activeStar() }); const p2 = makeProbe(viaButton);
   await openOverlay(viaButton, { frames: 36 });
   let tree2 = viaButton.renderPage(); p2.sync(tree2);
-  one(viaButton.renderOverlay(), 'data-engram-star-close').props.onClick();
+  one(viaButton.renderOverlay(), 'data-engram-star-dismiss').props.onClick();
   viaButton.renderOverlay(); viaButton.commit(); viaButton.pump(14, 16);
   assert.equal(viaButton.star.getStarState().open, false); assert.equal(p2.effective, 0); assert.equal(p2.ignored, 0);
   tree2 = viaButton.renderPage(); assert.equal(p2.sync(tree2), false); viaButton.commit();
@@ -451,7 +480,7 @@ test('VC-STAR-5/P1-1 inert-aware focus: closing never focuses inside the inert p
 
 test('VC-STAR-6 full-viewport canvas: rect/dpr sizing, resize refit or ratio preserve, no page scroll, passive:false wheel, cleanup', async () => {
   const app = await boot({ starView: activeStar({ nodeCount: 80, themeCount: 10 }), dpr: 3 });
-  const opened = await openOverlay(app, { canvasRect: { left: 0, top: 0, width: 1440, height: 900 } });
+  const opened = await openOverlay(app, { canvasRect: { left: 0, top: 0, width: 1440, height: 900 }, consoleRect: { left: 0, top: 0, width: 1440, height: 900 } });
   const surface = opened.surface; const cam = app.star.getStarCamera();
   assert.equal(surface.canvas.width, 2880, 'canvas backing width follows the viewport at dpr cap 2'); assert.equal(surface.canvas.height, 1800);
   assert.ok(surface.state.transforms.some((t) => t[0] === 2 && t[3] === 2), 'dpr transform applied (capped at 2, not 3)');
@@ -644,6 +673,12 @@ test('VC-STAR-11 HUD controls and six switches: layout/zoom/flags/legends/counts
   for (const button of zoomButtons) assert.equal(typeof button.props['aria-label'], 'string');
   assert.equal(zoomButtons[1].children.join(''), '100%');
   const flags = attr(overlayTree, 'data-engram-star-switch'); assert.equal(flags.length, 6);
+  const hudGroups = overlayTree.filter((n) => n.props && n.props.role === 'group' && typeof n.props.className === 'string' && n.props.className.includes('engram-star-hud-group'));
+  assert.equal(hudGroups.length, 3, 'HUD controls are organised in three groups: layout, zoom, display switches');
+  assert.deepEqual(hudGroups.map((g) => g.props['aria-label']), [dict.en['star.layout'], dict.en['star.zoom'], dict.en['star.flags']]);
+  assert.equal(walk(hudGroups[0]).filter((n) => n.props && n.props['data-engram-star-layout'] !== undefined).length, 2);
+  assert.equal(walk(hudGroups[1]).filter((n) => n.props && n.props['data-engram-star-zoom'] !== undefined).length, 3);
+  assert.equal(walk(hudGroups[2]).filter((n) => n.props && n.props['data-engram-star-switch'] !== undefined).length, 6);
   assert.deepEqual(flags.map((b) => b.props['data-engram-star-switch']), ['ui.star-map.labels', 'ui.star-map.layers', 'ui.star-map.relations', 'ui.star-map.motion', 'ui.star-map.breathing', 'ui.star-map.stardust']);
   assert.deepEqual(flags.map((b) => b.props['aria-pressed']), ['false', 'true', 'true', 'false', 'false', 'false']);
   const countNode = one(overlayTree, 'data-engram-star-counts'); assert.ok(countNode); const countsText = textOf(countNode);
@@ -666,6 +701,10 @@ test('VC-STAR-11 HUD controls and six switches: layout/zoom/flags/legends/counts
   let releaseGate; const gate = new Promise((resolve) => { releaseGate = resolve; }); app.setGate(gate);
   one(ov, 'data-engram-star-switch', 'ui.star-map.relations').props.onClick();
   ov = app.renderOverlay(); assert.ok(attr(ov, 'data-engram-star-switch').every((b) => b.props.disabled === true), 'busy disables the six switch buttons');
+  const busyReason = one(ov, 'data-engram-star-reason', 'busy'); assert.ok(busyReason, 'a disabled switch group exposes a visible reason node');
+  assert.equal(busyReason.props.role, 'status'); assert.equal(busyReason.props.id, 'engram-star-switch-reason');
+  assert.ok(textOf(busyReason).includes(dict.en['star.flag.relations']), 'busy reason names the requested option being saved');
+  assert.ok(attr(ov, 'data-engram-star-switch').every((b) => b.props['aria-describedby'] === 'engram-star-switch-reason'));
   const cmdCount = app.calls.filter((c) => c.url === 'engram-api/command').length;
   one(ov, 'data-engram-star-switch', 'ui.star-map.motion').props.onClick();
   assert.equal(app.calls.filter((c) => c.url === 'engram-api/command').length, cmdCount, 'busy ignores extra switches');
@@ -685,6 +724,8 @@ test('VC-STAR-11 HUD controls and six switches: layout/zoom/flags/legends/counts
   const fOpen = await openOverlay(failing, { frames: 36 });
   one(fOpen.overlayTree, 'data-engram-star-switch', 'ui.star-map.relations').props.onClick(); await failing.settle();
   let fOv = failing.renderOverlay(); const errBox = one(fOv, 'data-engram-star-switch-error'); assert.ok(errBox); assert.equal(errBox.props.role, 'alert'); assert.ok(textOf(errBox).includes('denied by host'));
+  assert.equal(errBox.props['data-engram-star-reason'], 'commandFailed'); assert.equal(errBox.props.id, 'engram-star-switch-reason');
+  assert.ok(attr(fOv, 'data-engram-star-switch').every((b) => b.props['aria-describedby'] === 'engram-star-switch-reason'));
   assert.equal(one(fOv, 'data-engram-star-switch', 'ui.star-map.relations').props['aria-pressed'], 'true', 'failure does not flip the switch');
   assert.equal(failing.star.getStarState().flags.relations, true); assert.equal(failing.star.getStarState().switchBusy, null);
 });
@@ -908,7 +949,7 @@ test('VC-STAR-17 1200-node overlay smoke: renders, labels-off zero text, interac
   const big = activeStar({ nodeCount: 1200, themeCount: 60, switches: { motion: true, breathing: true, stardust: true, relations: true, layers: true } });
   const app = await boot({ starView: big }); const opened = await openOverlay(app, { frames: 46 }); const surface = opened.surface;
   assert.equal(app.star.getStarState().reveal, 'done'); assert.equal(app.star.getStarState().flags.labels, false);
-  assert.equal(surface.state.texts.length, 0, 'labels off draws no text when no node is aggregated');
+  assert.ok(surface.state.texts.length > 0 && surface.state.texts.every(([value]) => /^\d+$/.test(String(value))), 'labels off draws only aggregate count badges, never node titles');
   assert.ok(surface.state.arcs.length > 500, 'the star sea paints many halos/stars'); assert.ok(surface.state.ops.length > 1000);
   // LOD far: real counts conserved, aggregate units reduce the unit set
   const cam = app.star.getStarCamera(); cam.zoomAnchor = null; cam.panTargetX = null; cam.panTargetY = null; cam.targetDist = Math.min(3200, cam.defaultDist * 1.6); cam.dist = cam.targetDist;
@@ -1017,4 +1058,140 @@ test('VC-STAR-19 skin wiring (sky/sun colors, host polarity observer, deferred l
   assert.ok(css.includes('@media (max-width: 760px) { .engram-star-hud {') && css.includes('.engram-star-hud-panel { max-width: 100%;'), 'narrow viewports let the HUD panels take the full width without overflow');
   assert.ok(css.includes('.engram-star-hud { position: absolute; inset: 0;') && css.includes('min-width: 0;'), 'HUD containers may shrink (no horizontal overflow at 390px)');
   const overlayStyle = app.renderOverlay().find((n) => n.type === 'style'); assert.ok(overlayStyle && overlayStyle.children.join('').includes('.engram-star-hud-row {'));
+});
+
+test('M81-STAR-1 console-local coordinates: overlay geometry, translation start, tooltip clamp and pointer hit use the console rect, not the window', async () => {
+  const app = await boot({ starView: activeStar({ nodeCount: 8, themeCount: 2 }) });
+  app.fakeEntry.getBoundingClientRect = () => ({ left: 144, top: 96, width: 36, height: 36 });
+  const consoleRect = { left: 120, top: 80, width: 900, height: 620 };
+  const opened = await openOverlay(app, { consoleRect, canvasRect: consoleRect, pump: false });
+  assert.equal(app.window.innerWidth, 1280); assert.equal(app.window.innerHeight, 800, 'window viewport deliberately differs from the console to catch coordinate mixing');
+  const scope = app.star.starViewportRect(); assert.deepEqual({ left: scope.left, top: scope.top, width: scope.width, height: scope.height }, consoleRect);
+  assert.deepEqual(plain(app.star.getStarState().viewport), { width: 900, height: 620 }, 'renderer resize publishes the console scope to HUD state');
+  const stageNode = opened.overlayTree.find((n) => n.props && n.props.className === 'engram-star-stage');
+  assert.equal(stageNode.props.style.transform, 'translate(24px, 16px)', 'entry (144,96) minus console origin (120,80) gives the local translation');
+  assert.equal(stageNode.props.style.opacity, '0'); assert.equal(stageNode.props.style.transform.includes('scale'), false);
+  app.fakeStage = stageNode.props.ref.current;
+  assert.equal(app.fakeStage.style.transform, 'translate(24px, 16px)', 'opening applies local translation; no bitmap scale');
+  assert.equal(app.fakeStage.style.opacity, '0');
+  // Tooltip position is clamped to the console dimensions (900×620), never the 1280×800 window.
+  const store = app.star.getStarStore();
+  store.setHover({ id: 'n0', x: 880, y: 20, r: 10 });
+  let tip = one(app.renderOverlay(), 'data-engram-star-hover', 'n0'); assert.ok(tip);
+  assert.equal(tip.props.style.left, (900 - 252) + 'px'); assert.equal(tip.props.style.top, '8px');
+  store.setHover({ id: 'n0', x: 880, y: 610, r: 10 });
+  tip = one(app.renderOverlay(), 'data-engram-star-hover', 'n0'); assert.ok(tip);
+  assert.equal(tip.props.style.top, (620 - 132) + 'px', 'bottom clamp uses console height');
+  store.setHover(null);
+  // A real pointer hit uses canvas-local coordinates after subtracting the console's global origin.
+  app.pump(40, 16); const surface = app.surface; const off = surface.state.ops.length; app.pump(1); const spots = frameSpots(surface, off);
+  let selected = null;
+  for (const spot of spots) {
+    pointerMove(app, spot.x + consoleRect.left, spot.y + consoleRect.top); app.pump(1);
+    const hover = app.star.getStarState().hover;
+    if (hover && hover.id) {
+      pointerDown(surface, spot.x + consoleRect.left, spot.y + consoleRect.top); pointerUp(app, spot.x + consoleRect.left, spot.y + consoleRect.top);
+      if (app.star.getStarState().selectedId) { selected = app.star.getStarState().selectedId; break; }
+    }
+  }
+  assert.ok(selected, 'a node remains clickable under the console-offset coordinate system');
+  assert.ok(one(app.renderOverlay(), 'data-engram-star-detail', selected), 'selection opens details through the local hit path');
+  // Console resize updates measured scope, canvas backing resolution and tooltip clamp together.
+  const resized = { left: 120, top: 80, width: 700, height: 500 };
+  surface.setRect(resized); app.fakeOverlay.getBoundingClientRect = () => ({ ...resized });
+  app.window.fire('resize', {});
+  assert.deepEqual(plain(app.star.getStarState().viewport), { width: 700, height: 500 });
+  assert.equal(surface.canvas.width, 700); assert.equal(surface.canvas.height, 500);
+  store.setHover({ id: 'n0', x: 680, y: 100, r: 10 });
+  tip = one(app.renderOverlay(), 'data-engram-star-hover', 'n0'); assert.ok(tip);
+  assert.equal(tip.props.style.left, (700 - 252) + 'px', 'resized console drives the tooltip clamp');
+});
+
+test('M81-STAR-2 DPR clarity: physical canvas pixels follow DPR and sprite/vignette caches are rebuilt when DPR changes', async () => {
+  const app = await boot({ starView: activeStar({ nodeCount: 8, themeCount: 2 }), dpr: 1 });
+  const offscreen = [];
+  const gradient = () => ({ addColorStop() {} });
+  app.document.createElement = (tag) => {
+    const surface = { tag, width: 0, height: 0, style: {}, getContext() { return { setTransform() {}, createRadialGradient: gradient, createLinearGradient: gradient, beginPath() {}, arc() {}, fill() {}, stroke() {}, fillRect() {}, save() {}, restore() {}, moveTo() {}, lineTo() {}, ellipse() {}, closePath() {} }; } };
+    offscreen.push(surface); return surface;
+  };
+  await openOverlay(app, { frames: 36 });
+  const atOne = offscreen.length; assert.ok(atOne > 0, 'DPR=1 renders atom sprites and the vignette into offscreen canvases');
+  assert.deepEqual(offscreen.map((s) => [s.width, s.height]).some(([w]) => w > 0), true);
+  assert.equal(app.surface.canvas.width, 1280); assert.equal(app.surface.canvas.height, 800);
+  app.window.devicePixelRatio = 2;
+  app.window.fire('resize', {});
+  app.pump(2, 16);
+  const fresh = offscreen.slice(atOne);
+  assert.ok(fresh.length > 0, 'a DPR change creates fresh offscreen assets instead of reusing low-resolution caches');
+  assert.equal(app.surface.canvas.width, 2560); assert.equal(app.surface.canvas.height, 1600, 'main canvas backing store is sized by CSS viewport × DPR');
+  assert.ok(app.surface.state.transforms.some((t) => t[0] === 2 && t[3] === 2), 'the new DPR is applied through setTransform');
+  const firstSpriteWidth = Math.min(...offscreen.slice(0, atOne).map((s) => s.width).filter((w) => w > 0));
+  const nextSpriteWidth = Math.max(...fresh.map((s) => s.width));
+  assert.ok(nextSpriteWidth > firstSpriteWidth, 'fresh DPR=2 sprite/vignette surfaces are physically larger');
+  const source = CLIENT;
+  assert.ok(source.includes('|dpr:${dpr}'), 'atom sprite cache key includes DPR');
+  assert.ok(source.includes("'|dpr:' + dpr + '|'"), 'vignette cache key includes DPR');
+});
+
+test('M81-STAR-3 density tiers: sparse/normal, dense/200 and very-dense/1200 minimum spacing, theme rings and fit-posture aggregation', () => {
+  const app = createApp({}); const star = app.star; const visual = app.plugin.__visual;
+  const sparse = star.planStarDensity(8, 2, { width: 1280, height: 800 });
+  const dense = star.planStarDensity(200, 10, { width: 1280, height: 800 });
+  const veryDense = star.planStarDensity(1200, 60, { width: 1280, height: 800 });
+  assert.deepEqual([sparse.level, dense.level, veryDense.level], ['sparse', 'dense', 'very-dense']);
+  assert.deepEqual([sparse.aggregationAtFit, dense.aggregationAtFit, veryDense.aggregationAtFit], ['near', 'far', 'far']);
+  assert.deepEqual([sparse.densityBoost, dense.densityBoost, veryDense.densityBoost], [false, true, true]);
+  assert.deepEqual([sparse.minSpacing, dense.minSpacing, veryDense.minSpacing], [44, 52, 60]);
+  assert.ok(CLIENT.includes("const fitDensity = planStarDensity(nodes.length, themes.length, { width, height })"), 'camera fit consumes the same density tiers');
+  assert.ok(CLIENT.includes("fitDensity.level === 'dense' ? 0.16 : 0.18"), 'dense camera padding expands with density');
+  for (const [count, themeCount, density] of [[8, 2, sparse], [200, 10, dense], [1200, 60, veryDense]]) {
+    const view = activeStar({ nodeCount: count, themeCount }).data;
+    const legacy = visual.engramLegacyStarData(view);
+    const positions = star.layoutGraph(legacy);
+    const atoms = legacy.nodes.filter((n) => n.kind === 'experience').map((n) => positions.get(n.id)).filter(Boolean);
+    const families = legacy.nodes.filter((n) => n.kind === 'family').map((n) => positions.get(n.id)).filter(Boolean);
+    assert.equal(atoms.length, count); assert.equal(families.length, themeCount, 'theme clusters are laid out on rings');
+    let minimum = Infinity;
+    for (let i = 0; i < atoms.length; i += 1) for (let j = i + 1; j < atoms.length; j += 1) {
+      const a = atoms[i], b = atoms[j]; const d = Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+      if (Number.isFinite(d) && d < minimum) minimum = d;
+    }
+    if (count > 1) assert.ok(minimum >= density.minSpacing - 1e-6, density.level + ' minimum spacing: ' + minimum + ' >= ' + density.minSpacing);
+    // Fit/mid posture: dense graphs start aggregated; sparse graph keeps its ordinary ratio tiers.
+    const enabledPlan = star.planStarLod(view, null, { ratio: 1.0 }, { width: 1280, height: 800 }, { enabled: true });
+    const disabledPlan = star.planStarLod(view, null, { ratio: 0.9 }, { width: 1280, height: 800 }, { enabled: false });
+    assert.equal(enabledPlan.density.level, density.level);
+    assert.equal(enabledPlan.lodLevel, count === 8 ? 'mid' : 'far');
+    assert.equal(enabledPlan.forcedByDensity, count !== 8);
+    assert.equal(enabledPlan.units.reduce((sum, unit) => sum + unit.count, 0), count, 'aggregation never loses real nodes');
+    if (count > 8) assert.ok(enabledPlan.aggregates.length > 0 && enabledPlan.units.length < count, density.level + ' fit posture uses LOD aggregation');
+    else assert.equal(enabledPlan.units.length, count);
+    assert.equal(disabledPlan.lodLevel, 'near'); assert.equal(disabledPlan.aggregates.length, 0); assert.equal(disabledPlan.units.length, count, 'ui.star-map.lod=false still disables all density aggregation');
+  }
+});
+
+test('M81-STAR-4 zooming in releases dense aggregation: ratios 0.94/0.5/0.1 show every individual, fit posture still aggregates', () => {
+  const app = createApp({}); const star = app.star;
+  for (const [count, themeCount] of [[200, 10], [1200, 60]]) {
+    const view = activeStar({ nodeCount: count, themeCount }).data;
+    for (const ratio of [0.94, 0.5, 0.1]) {
+      const plan = star.planStarLod(view, null, { ratio }, { width: 1280, height: 800 }, { enabled: true });
+      assert.equal(plan.lodLevel, 'near', count + ' nodes at ratio ' + ratio + ' must leave far/mid aggregation');
+      assert.equal(plan.forcedByDensity, false);
+      assert.equal(plan.aggregates.length, 0, 'no aggregate may remain once zoomed into the near band');
+      assert.equal(plan.units.length, count, 'all real nodes are individual units');
+      assert.ok(plan.units.every((unit) => unit.kind === 'node' && unit.count === 1));
+      assert.equal(plan.units.reduce((sum, unit) => sum + unit.count, 0), count, 'counts remain conserved after zoom release');
+    }
+    const fit = star.planStarLod(view, null, { ratio: 1.0 }, { width: 1280, height: 800 }, { enabled: true });
+    assert.equal(fit.lodLevel, 'far'); assert.equal(fit.forcedByDensity, true, 'density boost applies only to the fit/mid posture');
+    assert.ok(fit.aggregates.length > 0 && fit.units.length < count);
+    // Threshold is inclusive on the near side: 0.95 is still an individual view.
+    const boundary = star.planStarLod(view, null, { ratio: 0.95 }, { width: 1280, height: 800 }, { enabled: true });
+    assert.equal(boundary.lodLevel, 'near'); assert.equal(boundary.units.length, count);
+  }
+  const source = CLIENT;
+  assert.ok(source.includes("density.densityBoost && baseLevel === 'mid' ? 'far' : baseLevel"), 'density is a fit-posture boost, never a monotonic hard floor');
+  assert.equal(source.includes('lodFloor'), false, 'the misleading hard-floor name is gone from the implementation');
 });

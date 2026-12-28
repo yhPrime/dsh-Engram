@@ -1,9 +1,11 @@
-// m8-P4 VC-NAV-1..9: dual-form navigation (top bar / side rail), position preference (top/left/right),
-// client-side persistence with explicit fallback notices, reserved star slot, CSS redlines and a11y/copy.
+// m8.1 VC-NAV-1..9: two navigation positions (top bar / left rail), single-row header, star entry and
+// layout control follow the menu, retired-right preference fallback, CSS redlines and a11y/copy.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { UI_SWITCHES } from 'engram-ui-shell';
@@ -170,8 +172,8 @@ test('VC-NAV-1 switch on: default top bar, position group appears with Top press
   assert.equal(storage.map.has('engram:ui.nav'), false);
   const seg = tree.find((n) => n.props && n.props.role === 'group' && n.props['aria-label'] === label(harness, 'nav.position')); assert.ok(seg, 'position group appears while on');
   const options = byAttr(tree, 'data-engram-nav-option');
-  assert.deepEqual(options.map((b) => b.props['data-engram-nav-option']), ['top', 'left', 'right']);
-  assert.deepEqual(options.map((b) => b.props['aria-pressed']), ['true', 'false', 'false']);
+  assert.deepEqual(options.map((b) => b.props['data-engram-nav-option']), ['top', 'left']);
+  assert.deepEqual(options.map((b) => b.props['aria-pressed']), ['true', 'false']);
   assert.equal(tabs(tree).length, 6);
   const expand = one(tree, 'data-engram-nav-expand'); assert.ok(expand, 'the expand button is rendered for the top bar (hidden by CSS)');
   assert.equal(expand.props['aria-expanded'], 'false');
@@ -186,7 +188,7 @@ test('VC-NAV-1 regression P2-1: a ready view that omits uiSwitches clears the ca
   let tree = harness.renderPage();
   assert.equal(navRoot(tree).props['data-engram-nav-mode'], 'on');
   assert.equal(navRoot(tree).props['data-engram-nav-position'], 'left');
-  assert.equal(byAttr(tree, 'data-engram-nav-option').length, 3);
+  assert.equal(byAttr(tree, 'data-engram-nav-option').length, 2);
   const readsBefore = storage.calls.get;
   // A loading payload (no view) keeps the last observed switch list, so tab switches do not flash the baseline.
   harness.states[1] = { status: 'loading', view: null, error: null, tab: 'home', refreshing: false, refreshError: null };
@@ -219,7 +221,7 @@ test('VC-NAV-1 regression P2-1: a ready view that omits uiSwitches clears the ca
   root = navRoot(tree);
   assert.equal(root.props['data-engram-nav-mode'], 'on');
   assert.equal(root.props['data-engram-nav-position'], 'left', 'the previously loaded position is restored');
-  assert.deepEqual(byAttr(tree, 'data-engram-nav-option').map((b) => b.props['aria-pressed']), ['false', 'true', 'false']);
+  assert.deepEqual(byAttr(tree, 'data-engram-nav-option').map((b) => b.props['aria-pressed']), ['false', 'true']);
   assert.equal(one(tree, 'data-engram-nav-expand').props['aria-expanded'], 'false');
   assert.equal(storage.calls.get, readsBefore, 'restoring the mode does not re-read the preference');
   assert.equal(storage.calls.set, 0, 'rendering states never writes the preference');
@@ -239,7 +241,7 @@ test('VC-NAV-2 positions share one nav list: root position and orientation switc
   const baseIcons = iconSignature(tree);
   const panelName = (t) => (t.some((n) => n.type && n.type.name === 'HomePanel') ? 'HomePanel' : 'other');
   const basePanel = panelName(tree);
-  for (const position of ['left', 'right', 'top']) {
+  for (const position of ['left', 'top']) {
     const option = one(tree, 'data-engram-nav-option', position); assert.ok(option, 'position option ' + position);
     option.props.onClick();
     tree = harness.renderPage();
@@ -259,14 +261,22 @@ test('VC-NAV-2 positions share one nav list: root position and orientation switc
     assert.deepEqual(harness.states.slice(0, 13), before, 'active/payload/command/reviewer/refresh/skillFocus/pendingNav/tabFocus/lastFailure are untouched');
     assert.equal(harness.states[1].view, homeView, 'the loaded payload view object keeps its reference');
   }
-  // left and right render the exact same body subtree; only the root position attribute differs (order comes from CSS)
-  one(tree, 'data-engram-nav-option', 'left').props.onClick(); tree = harness.renderPage();
-  const bodyOf = (t) => t.find((n) => n.props && n.props.className === 'engram-body');
-  const leftBody = stripRefs(bodyOf(tree)); const leftPos = navRoot(tree).props['data-engram-nav-position'];
-  one(tree, 'data-engram-nav-option', 'right').props.onClick(); tree = harness.renderPage();
-  const rightBody = stripRefs(bodyOf(tree));
-  assert.equal(leftPos, 'left'); assert.equal(navRoot(tree).props['data-engram-nav-position'], 'right');
-  assert.deepEqual(rightBody, leftBody, 'left and right differ only in the root position attribute');
+  // Only top and left exist. The retired right option never renders and cannot be selected.
+  assert.equal(one(tree, 'data-engram-nav-option', 'right'), undefined);
+  assert.deepEqual(byAttr(tree, 'data-engram-nav-option').map((b) => b.props['data-engram-nav-option']), ['top', 'left']);
+  // Both modes keep the single star entry reachable, but it lives in the navigation tool band, never in the header or tablist.
+  for (const position of ['top', 'left']) {
+    one(tree, 'data-engram-nav-option', position).props.onClick(); tree = harness.renderPage();
+    const nav = tree.find((n) => n.props && n.props.className === 'engram-nav'); assert.ok(nav);
+    const slot = one(tree, 'data-engram-star-slot', 'entry'); assert.ok(slot);
+    assert.equal(walk(nav).includes(slot), true, position + ': star slot follows the menu');
+    assert.equal(walk(one(tree, 'data-engram-star-entry')).some((n) => n.props && n.props['data-engram-nav-option']), false);
+    const layout = tree.find((n) => n.props && n.props.role === 'group' && n.props['aria-label'] === label(harness, 'nav.position')); assert.ok(layout);
+    assert.equal(walk(nav).includes(layout), true, position + ': layout control follows the menu');
+    assert.equal(walk(tablist(tree)).includes(slot), false, position + ': star entry remains outside the tablist');
+    assert.equal(one(tree, 'data-engram-refresh').props.className, undefined);
+    assert.ok(walk(tree.find((n) => n.props && n.props.className === 'engram-topline')).some((n) => n.props && Object.prototype.hasOwnProperty.call(n.props, 'data-engram-refresh')), 'refresh stays in the header');
+  }
 });
 
 test('VC-NAV-3 keyboard: roving tabindex, orientation arrows with wrap, Home/End, single preventDefault, busy/pendingNav no-ops', async () => {
@@ -297,13 +307,12 @@ test('VC-NAV-3 keyboard: roving tabindex, orientation arrows with wrap, Home/End
   assert.equal(key('ArrowLeft'), 1); assert.equal(harness.states[0], 'controls', 'ArrowLeft wraps to the last tab'); sync();
   assert.equal(key('ArrowRight'), 1); assert.equal(harness.states[0], 'home', 'ArrowRight wraps to the first tab'); sync();
   assert.equal(key('ArrowUp'), 0); assert.equal(key('ArrowDown'), 0); assert.equal(harness.states[0], 'home');
-  // right rail arrows are not reversed
-  one(tree, 'data-engram-nav-option', 'right').props.onClick(); tree = harness.renderPage();
-  assert.equal(key('ArrowDown'), 1); assert.equal(harness.states[0], 'knowledge-tree'); sync();
-  assert.equal(key('ArrowUp'), 1); assert.equal(harness.states[0], 'home'); sync();
+  // retired right option is absent: mode stays top and arrow handling stays horizontal.
+  assert.equal(one(tree, 'data-engram-nav-option', 'right'), undefined);
+  assert.equal(navRoot(tree).props['data-engram-nav-position'], 'top');
   // busy: keys do nothing and never throw; all tabs are disabled
   harness.states[2] = { status: 'running', message: 'working' }; tree = harness.renderPage();
-  assert.equal(key('ArrowDown'), 1); assert.equal(harness.states[0], 'home');
+  assert.equal(key('ArrowRight'), 1); assert.equal(harness.states[0], 'home');
   assert.ok(tabs(tree).every((t) => t.props.disabled === true));
   harness.states[2] = { status: 'idle', message: '' };
   // pendingNav: keys do nothing and never throw
@@ -414,7 +423,7 @@ test('VC-NAV-4 persistence: position/expanded live in engram:ui.nav, restore on 
 test('VC-NAV-5 preference helpers: corrupt values, version mismatch and failing storage fall back to top/false with the matching notice', () => {
   const { plugin } = loadModule(plainReact());
   const nav = plugin.__nav; assert.ok(nav); assert.equal(Object.prototype.propertyIsEnumerable.call(plugin, '__nav'), false, 'the __nav seam stays non-enumerable');
-  assert.deepEqual([...nav.NAV_POSITIONS], ['top', 'left', 'right']); assert.equal(nav.NAV_PREF_KEY, 'engram:ui.nav'); assert.deepEqual({ ...nav.NAV_DEFAULT }, { position: 'top', expanded: false });
+  assert.deepEqual([...nav.NAV_POSITIONS], ['top', 'left']); assert.equal(nav.NAV_PREF_KEY, 'engram:ui.nav'); assert.deepEqual({ ...nav.NAV_DEFAULT }, { position: 'top', expanded: false });
   const fallback = { position: 'top', expanded: false };
   const badCases = [
     ['{bad json', 'invalid'],
@@ -430,8 +439,16 @@ test('VC-NAV-5 preference helpers: corrupt values, version mismatch and failing 
     assert.deepEqual(plain(read.prefs), fallback, 'raw=' + raw); assert.equal(read.notice, notice, 'raw=' + raw); assert.equal(read.raw, raw, 'raw value is reported'); assert.ok(read.stored);
     assert.equal(store.calls.set, 0, 'the bad stored value is never silently overwritten');
   }
-  const valid = nav.readNavPrefs(makeStorage({ 'engram:ui.nav': JSON.stringify({ v: 1, position: 'right', expanded: true }) }));
-  assert.deepEqual(plain(valid.prefs), { position: 'right', expanded: true }); assert.equal(valid.notice, null);
+  for (const expanded of [true, false]) {
+    const raw = JSON.stringify({ v: 1, position: 'right', expanded });
+    const legacyStore = makeStorage({ 'engram:ui.nav': raw });
+    const legacy = nav.readNavPrefs(legacyStore);
+    assert.deepEqual(plain(legacy.prefs), { position: 'top', expanded }, 'retired right falls back to top without dropping expanded');
+    assert.equal(legacy.notice, 'rightRemoved'); assert.equal(legacy.raw, raw); assert.equal(legacy.stored, true);
+    assert.equal(legacyStore.calls.set, 0, 'legacy right preference is never overwritten on read');
+    assert.equal(normalizeNoticeSupported(legacy), true);
+  }
+  function normalizeNoticeSupported(read) { return read.notice === 'rightRemoved' && read.prefs.position === 'top'; }
   const absent = nav.readNavPrefs(makeStorage());
   assert.deepEqual(plain(absent.prefs), fallback); assert.equal(absent.notice, null); assert.equal(absent.stored, false);
   assert.equal(nav.readNavPrefs({ getItem() { throw new Error('denied'); } }).notice, 'readFailed');
@@ -442,6 +459,8 @@ test('VC-NAV-5 preference helpers: corrupt values, version mismatch and failing 
   assert.equal(nav.writeNavPrefs(undefined, { position: 'left', expanded: false }).ok, false);
   const rejectStore = makeStorage();
   assert.equal(nav.writeNavPrefs(rejectStore, { position: 'bottom', expanded: false }).ok, false, 'invalid positions are rejected before writing');
+  assert.equal(rejectStore.calls.set, 0);
+  assert.equal(nav.writeNavPrefs(rejectStore, { position: 'right', expanded: false }).ok, false, 'retired right is rejected before writing');
   assert.equal(rejectStore.calls.set, 0);
 });
 
@@ -456,7 +475,7 @@ test('VC-NAV-5 invalid or failing storage renders the top bar with a polite stat
   assert.equal(text(notice), label(a.harness, 'nav.pref.invalid'));
   assert.equal(badStore.map.get('engram:ui.nav'), '{not json', 'the bad raw value stays in place until a valid write');
   assert.equal(badStore.calls.set, 0);
-  assert.deepEqual(byAttr(tree, 'data-engram-nav-option').map((b) => b.props['aria-pressed']), ['true', 'false', 'false']);
+  assert.deepEqual(byAttr(tree, 'data-engram-nav-option').map((b) => b.props['aria-pressed']), ['true', 'false']);
   one(tree, 'data-engram-nav-option', 'left').props.onClick(); tree = a.harness.renderPage();
   assert.equal(navRoot(tree).props['data-engram-nav-position'], 'left');
   assert.equal(badStore.map.get('engram:ui.nav'), JSON.stringify({ v: 1, position: 'left', expanded: false }));
@@ -491,16 +510,16 @@ test('VC-NAV-5 invalid or failing storage renders the top bar with a polite stat
   notice = one(tree, 'data-engram-nav-notice', 'writeFailed'); assert.ok(notice);
   let noticeText = text(notice);
   assert.ok(noticeText.includes(label(d.harness, 'nav.position.left')) && noticeText.includes(label(d.harness, 'nav.position.top')), 'write-failed copy names requested and current positions: ' + noticeText);
-  assert.deepEqual(byAttr(tree, 'data-engram-nav-option').map((b) => b.props['aria-pressed']), ['true', 'false', 'false']);
+  assert.deepEqual(byAttr(tree, 'data-engram-nav-option').map((b) => b.props['aria-pressed']), ['true', 'false']);
   one(tree, 'data-engram-nav-expand').props.onClick(); tree = d.harness.renderPage();
   assert.equal(navRoot(tree).props['data-engram-nav-expanded'], 'false', 'a failed expand write keeps the collapsed rail');
   noticeText = text(one(tree, 'data-engram-nav-notice', 'writeFailed'));
   assert.ok(noticeText.includes(label(d.harness, 'nav.expanded')) && noticeText.includes(label(d.harness, 'nav.collapsed')));
   // repair storage: the next valid write succeeds and clears the notice
   failStore.setItem = (key, value) => { failStore.map.set(key, String(value)); };
-  one(tree, 'data-engram-nav-option', 'right').props.onClick(); tree = d.harness.renderPage();
-  assert.equal(navRoot(tree).props['data-engram-nav-position'], 'right');
-  assert.equal(failStore.map.get('engram:ui.nav'), JSON.stringify({ v: 1, position: 'right', expanded: false }));
+  one(tree, 'data-engram-nav-option', 'left').props.onClick(); tree = d.harness.renderPage();
+  assert.equal(navRoot(tree).props['data-engram-nav-position'], 'left');
+  assert.equal(failStore.map.get('engram:ui.nav'), JSON.stringify({ v: 1, position: 'left', expanded: false }));
   assert.equal(one(tree, 'data-engram-nav-notice'), undefined);
   // mode off hides notices and ignores a stored position; turning it back on restores the retained position without a re-read
   const pref = makeStorage({ 'engram:ui.nav': JSON.stringify({ v: 1, position: 'left', expanded: false }) });
@@ -530,19 +549,29 @@ test('VC-NAV-6 ui-shell registers ui.nav.mode as the navigation gate (metadata, 
   assert.ok(Object.isFrozen(sw) && Object.isFrozen(sw.effect));
 });
 
-test('VC-NAV-7 the star entry fills the P4 slot in all three positions, outside the tablist, with a labelled button', async () => {
+test('VC-NAV-7/M81 star entry follows the menu in both positions, stays outside the tablist, with a labelled button', async () => {
   const storage = makeStorage({ 'engram:ui.nav': JSON.stringify({ v: 1, position: 'top', expanded: false }) });
   const { harness } = startHarness({ storage });
   harness.renderPage(); harness.commit(); await harness.settle();
   let tree = harness.renderPage();
-  for (const position of ['top', 'left', 'right']) {
+  for (const position of ['top', 'left']) {
     if (position !== 'top') { one(tree, 'data-engram-nav-option', position).props.onClick(); tree = harness.renderPage(); }
     const slots = byAttr(tree, 'data-engram-star-slot'); assert.equal(slots.length, 1);
     const slot = slots[0];
     assert.equal(slot.props['data-engram-star-slot'], 'entry'); assert.equal(slot.type, 'div'); assert.equal(slot.props['aria-hidden'], undefined, 'entry slot is no longer a hidden placeholder');
     const topline = tree.find((n) => n.props && n.props.className === 'engram-topline'); assert.ok(topline);
-    assert.equal(topline.children[0], slot, 'the slot is the first topline child');
-    assert.equal(topline.children.find((n) => n && n.props && n.props.className === 'engram-hero') !== undefined, true, 'the hero follows the slot');
+    assert.equal(walk(topline).includes(slot), false, 'the star entry no longer sits in the fixed header');
+    assert.equal(topline.children.some((n) => n && n.props && n.props.className === 'engram-hero'), true, 'the header contains the single-row hero');
+    const nav = tree.find((n) => n.props && n.props.className === 'engram-nav'); assert.ok(nav);
+    const navKids = nav.children.filter(Boolean);
+    assert.equal(navKids[0].props.className, 'engram-nav-star', 'star entry wrapper is the first item of the navigation band');
+    assert.equal(walk(navKids[0]).includes(slot), true);
+    assert.equal(navKids[navKids.length - 1].props.className, 'engram-segmented engram-nav-layout', 'layout switch is the last item in the navigation band');
+    assert.equal(walk(nav).includes(tablist(tree)), true);
+    assert.equal(walk(nav).includes(navKids[navKids.length - 1]), true);
+    assert.equal(walk(one(tree, 'data-engram-star-entry')).some((n) => n.props && Object.prototype.hasOwnProperty.call(n.props, 'data-engram-nav-option')), false);
+    const layoutGroup = navKids[navKids.length - 1];
+    assert.equal(walk(layoutGroup).filter((n) => n.props && n.props['data-engram-nav-option']).length, 2);
     assert.equal(walk(tablist(tree)).some((n) => n.props && n.props['data-engram-star-slot'] !== undefined), false, 'the slot is outside the tablist');
     assert.equal(tabs(tree).some((tab) => walk(tab).some((n) => n.props && n.props['data-engram-star-slot'] !== undefined)), false);
     assert.equal(tabs(tree).length, 6);
@@ -608,8 +637,13 @@ test('VC-NAV-8 navigation CSS keeps the P3 redlines and adds the container-query
   assert.ok(css.includes('.engram-scroll { min-width: 0; }'));
   assert.ok(css.includes('transition: none;') && css.includes('prefers-reduced-motion: reduce'), 'reduced motion stays respected');
   assert.ok(css.includes('.engram-tabs[aria-orientation="vertical"] { flex-direction: column;'));
-  assert.ok(css.includes('[data-engram-nav-position="left"] .engram-body, [data-engram-nav-position="right"] .engram-body { flex-direction: row;'));
-  assert.ok(css.includes('[data-engram-nav-position="right"] .engram-nav { order: 2; }'), 'the right rail is ordered by CSS');
+  assert.ok(css.includes('[data-engram-nav-position="left"] .engram-body { flex-direction: row;'));
+  assert.equal(css.includes('nav-position="right"'), false, 'retired right-position CSS is removed');
+  assert.equal(css.includes('position-right'), false, 'retired right icon is removed');
+  assert.ok(css.includes('[data-engram-nav-position="top"] .engram-nav { flex-direction: row;'), 'top tool band lays out star entry, menu and layout control together');
+  assert.ok(css.includes('.engram-hero-copy { display: flex; flex-wrap: wrap;'), 'three header fragments share one inline row inside the hero');
+  assert.ok(css.includes('.engram-hero { flex-wrap: nowrap;'), 'wide header stays single-line');
+  assert.ok(css.includes('@container engram (max-width: 760px) { .engram-shell { padding: var(--eng-s3); } .engram-hero { flex-wrap: wrap;'), 'narrow container allows clean wrapping');
   assert.ok(css.includes('[data-engram-nav-position="top"] .engram-nav-expand { display: none; }'), 'the expand button is hidden in top form');
   assert.ok(css.includes('.engram-tab-label { display: inline-block;'));
   // selected state carries a non-colour signal in both forms
@@ -652,9 +686,9 @@ test('VC-NAV-9 accessibility and copy: roles, ids, labels, roving tabindex, pres
   assert.equal(expand.props['aria-label'], label(harness, 'nav.collapse')); assert.equal(expand.props.title, label(harness, 'nav.collapse'));
   assert.equal(walk(list).some((n) => n.props && n.props['data-engram-nav-expand'] !== undefined), false, 'the expand button is not part of the tablist');
   const group = tree.find((n) => n.props && n.props.role === 'group' && n.props['aria-label'] === label(harness, 'nav.position')); assert.ok(group);
-  const options = walk(group).filter((n) => n.props && n.props['data-engram-nav-option'] !== undefined); assert.equal(options.length, 3);
-  assert.deepEqual(options.map((b) => b.props['data-engram-nav-option']), ['top', 'left', 'right']);
-  assert.deepEqual(options.map((b) => b.props['aria-pressed']), ['false', 'true', 'false']);
+  const options = walk(group).filter((n) => n.props && n.props['data-engram-nav-option'] !== undefined); assert.equal(options.length, 2);
+  assert.deepEqual(options.map((b) => b.props['data-engram-nav-option']), ['top', 'left']);
+  assert.deepEqual(options.map((b) => b.props['aria-pressed']), ['false', 'true']);
   assert.ok(options.every((b) => b.type === 'button' && typeof b.props['aria-label'] === 'string' && b.props['aria-label'] === text(b)));
   // the notice slot renders as a polite status once a notice exists
   harness.states[13] = { ...harness.states[13], notice: { kind: 'writeFailed', params: { requested: label(harness, 'nav.position.left'), current: label(harness, 'nav.position.top') } } };
@@ -669,12 +703,117 @@ test('VC-NAV-9 accessibility and copy: roles, ids, labels, roving tabindex, pres
   const table = harness.dicts.get('engram'); assert.ok(table && table.en && table.zh);
   assert.deepEqual(Object.keys(table.zh).sort(), Object.keys(table.en).sort());
   const navKeys = Object.keys(table.en).filter((key) => key.startsWith('nav.')).sort();
-  for (const key of ['nav.label', 'nav.position', 'nav.position.top', 'nav.position.left', 'nav.position.right', 'nav.expand', 'nav.collapse', 'nav.pref.readFailed', 'nav.pref.invalid', 'nav.pref.writeFailed']) assert.ok(navKeys.includes(key), 'missing nav key ' + key);
+  for (const key of ['nav.label', 'nav.position', 'nav.position.top', 'nav.position.left', 'nav.expand', 'nav.collapse', 'nav.pref.readFailed', 'nav.pref.invalid', 'nav.pref.rightRemoved', 'nav.pref.writeFailed']) assert.ok(navKeys.includes(key), 'missing nav key ' + key);
+  assert.equal(navKeys.includes('nav.position.right'), false, 'retired right copy is removed');
   const emoji = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{1F000}-\u{1F2FF}]/u;
   for (const key of navKeys) for (const locale of ['en', 'zh']) {
     const value = table[locale][key]; assert.equal(typeof value, 'string'); assert.ok(value.length > 0);
     assert.equal(emoji.test(value), false, locale + ' nav copy has no emoji: ' + key);
     assert.equal(/[!！]/.test(value), false, locale + ' nav copy has no exclamation: ' + key);
   }
-  for (const key of ['nav.position.top', 'nav.position.left', 'nav.position.right', 'nav.expand', 'nav.collapse']) assert.match(table.zh[key], /[\u4e00-\u9fff]/);
+  for (const key of ['nav.position.top', 'nav.position.left', 'nav.expand', 'nav.collapse', 'nav.pref.rightRemoved']) assert.match(table.zh[key], /[\u4e00-\u9fff]/);
+});
+
+test('M81-NAV-1 single-row header: badge/title/subtitle share one inline row and refresh stays right-aligned', async () => {
+  const { harness } = startHarness({ storage: makeStorage() });
+  harness.renderPage(); harness.commit(); await harness.settle();
+  const tree = harness.renderPage();
+  const topline = tree.find((n) => n.props && n.props.className === 'engram-topline'); assert.ok(topline);
+  const hero = tree.find((n) => n.props && n.props.className === 'engram-hero'); assert.ok(hero);
+  const copy = tree.find((n) => n.props && n.props.className === 'engram-hero-copy'); assert.ok(copy, 'inner copy wrapper is the flex row from the precheck');
+  assert.equal(copy.type, 'div'); assert.equal(copy.children.length, 3);
+  assert.equal(copy.children[0].props.className, 'engram-overline');
+  assert.equal(copy.children[1].type, 'h1'); assert.equal(text(copy.children[1]), 'Engram');
+  assert.equal(copy.children[2].props.className, 'engram-subtitle');
+  const actions = tree.find((n) => n.props && n.props.className === 'engram-hero-actions'); assert.ok(actions);
+  const refresh = one(walk(actions), 'data-engram-refresh'); assert.ok(refresh, 'refresh stays in the header right-side actions');
+  assert.equal(walk(topline).includes(refresh), true);
+  assert.equal(walk(tree.find((n) => n.props && n.props.className === 'engram-nav')).includes(refresh), false, 'refresh does not follow the menu');
+  assert.equal(walk(topline).includes(one(tree, 'data-engram-star-slot', 'entry')), false);
+  const css = tree.find((n) => n.type === 'style').children.join('');
+  assert.ok(css.includes('.engram-hero-copy { display: flex; flex-wrap: wrap; align-items: baseline;'));
+  assert.ok(css.includes('.engram-hero-copy .engram-overline { margin-bottom: 0; }'));
+  assert.ok(css.includes('.engram-hero-copy .engram-subtitle { margin-top: 0; }'));
+});
+
+test('M81-NAV-2 legacy right preference: explicit notice, top fallback, expanded kept, raw value preserved until a valid write', async () => {
+  const raw = JSON.stringify({ v: 1, position: 'right', expanded: true });
+  const storage = makeStorage({ 'engram:ui.nav': raw });
+  const { harness, router } = startHarness({ storage });
+  harness.renderPage(); harness.commit(); await harness.settle();
+  let tree = harness.renderPage();
+  let root = navRoot(tree);
+  assert.equal(root.props['data-engram-nav-position'], 'top');
+  assert.equal(root.props['data-engram-nav-expanded'], 'true', 'expanded preference is preserved with the safe fallback');
+  const notice = one(tree, 'data-engram-nav-notice', 'rightRemoved'); assert.ok(notice);
+  assert.equal(notice.props.role, 'status'); assert.equal(notice.props['aria-live'], 'polite');
+  assert.equal(text(notice), label(harness, 'nav.pref.rightRemoved'));
+  assert.equal(storage.map.get('engram:ui.nav'), raw, 'reading never silently rewrites the retired preference');
+  assert.equal(storage.calls.set, 0);
+  assert.equal(one(tree, 'data-engram-nav-option', 'right'), undefined);
+  assert.deepEqual(router.calls.map((call) => call.url), ['engram-api/view?name=home']);
+  one(tree, 'data-engram-nav-option', 'left').props.onClick(); tree = harness.renderPage();
+  root = navRoot(tree);
+  assert.equal(root.props['data-engram-nav-position'], 'left');
+  assert.equal(root.props['data-engram-nav-expanded'], 'true');
+  assert.equal(storage.map.get('engram:ui.nav'), JSON.stringify({ v: 1, position: 'left', expanded: true }));
+  assert.equal(one(tree, 'data-engram-nav-notice'), undefined, 'notice clears after a valid explicit write');
+});
+
+test('M81-NAV-3 computed flex regression in headless Edge: top 1000/800/390 stay inside the shell with readable tabs; left collapsed/expanded controls sit at the rail bottom', { skip: ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe'].some((candidate) => fs.existsSync(candidate)) ? false : 'Microsoft Edge not installed for computed layout check' }, () => {
+  const edge = ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe'].find((candidate) => fs.existsSync(candidate));
+  const { plugin } = loadModule(plainReact()); const { ctx, regs } = fakeCtx(); plugin.apply(ctx);
+  const page = regs.find((r) => r.owner === 'main').value.component;
+  const css = walk(page()).find((n) => n.type === 'style').children.join('');
+  assert.ok(css.length > 50000, 'actual THEME/WORKBENCH/STAR stylesheet is embedded in the probe');
+  const tabMarkup = ['home', 'knowledge-tree', 'inbox', 'skill-manager', 'runtime-trace', 'controls'].map((id) => '<button type="button" role="tab" class="engram-tab" data-engram-tab="' + id + '" aria-selected="' + (id === 'home' ? 'true' : 'false') + '"><span class="engram-tab-label">' + id + '</span></button>').join('');
+  const scenario = (tag, position, expanded, width) => '<div class="host" style="width:' + width + 'px;height:700px">' +
+    '<section data-engram-client="bound" data-engram-theme="dsh-alias-tokens" data-engram-nav-mode="on" data-engram-nav-position="' + position + '" data-engram-nav-expanded="' + (expanded ? 'true' : 'false') + '" class="engram-shell" data-m81-layout="' + tag + '">' +
+    '<div class="engram-topline"><div class="engram-hero"><div class="engram-hero-copy"><div class="engram-overline"><span>E</span><span>badge long</span></div><h1 class="engram-title">Engram</h1><p class="engram-subtitle">Memory, experience, skill and rule workbench subtitle here</p></div><div class="engram-hero-actions"><button type="button" data-engram-refresh="">Refresh</button></div></div></div>' +
+    '<div class="engram-body"><div class="engram-nav"><div class="engram-nav-star"><div class="engram-star-slot" data-engram-star-slot="entry"><button type="button" class="engram-star-entry" data-engram-star-entry="" aria-label="Star map">★</button></div></div>' +
+    '<div role="tablist" class="engram-tabs" aria-orientation="' + (position === 'top' ? 'horizontal' : 'vertical') + '"><div role="presentation" class="engram-nav-group" data-engram-nav-group="main"><span class="engram-nav-group-label" aria-hidden="true">Main</span>' + tabMarkup + '</div></div>' +
+    '<button type="button" class="engram-nav-expand" data-engram-nav-expand="" aria-expanded="' + (expanded ? 'true' : 'false') + '">⇄</button>' +
+    '<div class="engram-segmented engram-nav-layout" role="group" aria-label="Navigation position"><button type="button" data-engram-nav-option="top" aria-pressed="' + (position === 'top' ? 'true' : 'false') + '">Top</button><button type="button" data-engram-nav-option="left" aria-pressed="' + (position === 'top' ? 'false' : 'true') + '">Left</button></div></div>' +
+    '<div class="engram-scroll" data-engram-scroll=""><div role="tabpanel" class="engram-workbench">Workbench content</div></div></div></section></div>';
+  const scenarios = [
+    ['top-1000', 'top', false, 1000], ['top-800', 'top', false, 800], ['top-390', 'top', false, 390],
+    ['left-collapsed-1000', 'left', false, 1000], ['left-expanded-1000', 'left', true, 1000],
+    ['left-collapsed-680', 'left', false, 680], ['left-expanded-390', 'left', true, 390], ['left-collapsed-390', 'left', false, 390],
+  ];
+  const measure = '<script>(function(){try{const out={};for(const s of document.querySelectorAll("section[data-m81-layout]")){const R=(sel)=>{const e=sel===":scope"?s:s.querySelector(sel);if(!e)return null;const r=e.getBoundingClientRect();return{x:+r.x.toFixed(2),y:+r.y.toFixed(2),w:+r.width.toFixed(2),h:+r.height.toFixed(2),right:+r.right.toFixed(2),bottom:+r.bottom.toFixed(2)};};const cs=(sel,prop)=>{const e=s.querySelector(sel);return e?getComputedStyle(e)[prop]:null;};out[s.dataset.m81Layout]={shell:R(":scope"),nav:R(".engram-nav"),star:R(".engram-nav-star"),tabs:R(".engram-tabs"),layout:R(".engram-nav-layout"),body:R(".engram-body"),starFlex:cs(".engram-nav-star","flex"),tabsFlex:cs(".engram-tabs","flex"),layoutMarginTop:cs(".engram-nav-layout","marginTop"),layoutRight:cs(".engram-nav-layout","right")};}document.getElementById("result").textContent=JSON.stringify(out);}catch(e){document.getElementById("result").textContent="ERR "+(e&&e.stack||e);}})();</script>';
+  const html = '<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;padding:0}.host{overflow:visible}' + css + '</style></head><body>' + scenarios.map(([tag, position, expanded, width]) => scenario(tag, position, expanded, width)).join('') + '<pre id="result">PENDING</pre>' + measure + '</body></html>';
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'engram-m81-layout-'));
+  try {
+    const htmlPath = path.join(temp, 'probe.html'); fs.writeFileSync(htmlPath, html, 'utf8');
+    const run = spawnSync(edge, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--user-data-dir=' + path.join(temp, 'edge-profile'), '--dump-dom', new URL('file:///' + htmlPath.replace(/\\/g, '/')).href], { encoding: 'utf8', timeout: 60000, maxBuffer: 32 * 1024 * 1024, windowsHide: true });
+    assert.equal(run.status, 0, 'headless Edge probe must exit 0: ' + String(run.error || run.stderr || '').slice(0, 500));
+    const match = /<pre id="result">([\s\S]*?)<\/pre>/.exec(String(run.stdout || ''));
+    assert.ok(match, 'headless Edge returned the measurement result');
+    const raw = match[1].replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#39;/g, "'");
+    assert.equal(raw.startsWith('ERR '), false, raw.slice(0, 600));
+    const metrics = JSON.parse(raw);
+    assert.deepEqual(Object.keys(metrics).sort(), scenarios.map(([tag]) => tag).sort());
+    for (const width of [1000, 800, 390]) {
+      const m = metrics['top-' + width];
+      assert.ok(Math.abs(m.shell.w - width) < 0.75, 'top-' + width + ' shell width');
+      assert.ok(Math.abs(m.star.w - 36) < 0.75, 'top-' + width + ': star entry keeps its intrinsic 36px slot, got ' + m.star.w);
+      assert.ok(m.nav.x >= m.shell.x && m.nav.right <= m.shell.right + 0.75, 'top-' + width + ': nav stays inside the shell');
+      assert.ok(m.tabs.x >= m.nav.x - 0.75 && m.tabs.right <= m.layout.x + 0.76, 'top-' + width + ': tabs occupy the flexible middle without overlap');
+      assert.ok(m.tabs.w >= 160 && m.tabs.w >= m.nav.w * 0.5, 'top-' + width + ': six tabs keep a readable computed width, got ' + m.tabs.w);
+      assert.ok(m.layout.x >= m.star.right && m.layout.right <= m.nav.right + 0.75 && m.layout.right <= m.shell.right + 0.75, 'top-' + width + ': layout switch is trailing and fully inside nav and shell, got right=' + m.layout.right);
+      assert.equal(m.tabsFlex, '1 1 auto'); assert.equal(m.starFlex, '0 0 36px');
+    }
+    for (const tag of ['left-collapsed-1000', 'left-expanded-1000', 'left-collapsed-680', 'left-expanded-390', 'left-collapsed-390']) {
+      const m = metrics[tag];
+      assert.ok(Math.abs(m.layout.bottom - m.nav.bottom) <= 1, tag + ': layout control bottom aligns with rail bottom, delta=' + (m.nav.bottom - m.layout.bottom));
+      assert.ok(Math.abs(m.layout.bottom - m.body.bottom) <= 1, tag + ': layout control is bottom-aligned with the full-height body');
+      assert.ok(m.layout.x >= m.nav.x - 0.75 && m.layout.right <= m.nav.right + 0.75, tag + ': layout control stays horizontally inside the rail');
+      assert.ok(parseFloat(m.layoutMarginTop) > 0, tag + ': flex column auto margin consumes the free space, got ' + m.layoutMarginTop);
+    }
+    const collapsed = metrics['left-collapsed-1000']; const expanded = metrics['left-expanded-1000'];
+    assert.ok(parseFloat(collapsed.layoutMarginTop) >= 200, 'collapsed rail auto margin should be substantial (old defect was 0px), got ' + collapsed.layoutMarginTop);
+    assert.ok(parseFloat(expanded.layoutMarginTop) >= 200, 'expanded rail auto margin remains');
+  } finally {
+    try { fs.rmSync(temp, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 }); } catch { /* best-effort temp cleanup */ }
+  }
 });

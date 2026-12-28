@@ -363,7 +363,7 @@ test('VC-SHELL-4 client tabs come from contributions: six ordered tabs, i18n lab
   }
 });
 
-test('VC-SHELL-5 two-level groups: main 4 + system 2, group labels, custom placement, three forms, roving, openHomeTarget and stale active', async () => {
+test('VC-SHELL-5 two-level groups: main 4 + system 2, group labels, custom placement, two forms, roving, openHomeTarget and stale active', async () => {
   const contributions = [...sevenContributions(),
     { id: 'custom-main', title: 'Custom Main', view: 'home', switchId: 'ui.controls', readOnly: true, description: 'Main custom', group: 'main', entryKind: 'tab', enabled: true },
     { id: 'custom-system', title: 'Custom System', view: 'home', switchId: 'ui.controls', readOnly: true, description: '', group: 'system', entryKind: 'tab', enabled: true },
@@ -408,9 +408,9 @@ test('VC-SHELL-5 two-level groups: main 4 + system 2, group labels, custom place
   assert.deepEqual(plain(resolved.map((tab) => tab.id)), tabIds(tree));
   const groups = shell.groupNavTabs(resolved);
   assert.deepEqual(plain(groups.map((group) => [group.group, group.labelKey, group.tabs.length])), [['main', 'nav.group.main', 5], ['system', 'nav.group.system', 3], ['other', 'nav.group.other', 1]]);
-  // all three navigation forms share the same groups/order/labels
+  // both surviving navigation forms share the same groups/order/labels
   const baseTabs = tabIds(tree); const baseGroups = groupWrappers(tree).map((wrapper) => wrapper.props['data-engram-nav-group']);
-  for (const position of ['left', 'right', 'top']) {
+  for (const position of ['left', 'top']) {
     const option = one(tree, 'data-engram-nav-option', position); assert.ok(option, 'position option ' + position);
     option.props.onClick(); tree = harness.renderPage();
     assert.equal(navRoot(tree).props['data-engram-nav-position'], position);
@@ -694,13 +694,14 @@ test('VC-SHELL-9 CSS/a11y/i18n redlines for the grouped navigation and new copy'
   // new group rules are token-only and layout-transparent
   assert.ok(css.includes('.engram-nav-group { display: contents; }'), 'group wrapper is layout-transparent');
   assert.ok(css.includes('.engram-nav-group-label {'), 'group label rule exists');
-  // the new @container rule line is appended after the existing one
+  // the group-specific @container rule is appended after the original geometry rule; m8.1 adds a separate header rule.
   const containerLines = lines.map((line, index) => ({ line, index })).filter((entry) => entry.line.includes('@container engram (max-width: 760px)'));
   assert.ok(containerLines.length >= 2, 'existing and new container rules both exist');
-  const oldContainer = containerLines[0]; const newContainer = containerLines[containerLines.length - 1];
-  assert.ok(newContainer.index > oldContainer.index, 'new @container line comes after the old line');
+  const oldContainer = containerLines[0]; const newContainer = containerLines.find((entry) => entry.line.includes('.engram-nav-group-label { position: absolute;'));
+  assert.ok(newContainer, 'group label collapse rule exists'); assert.ok(newContainer.index > oldContainer.index, 'group @container line comes after the old geometry line');
   assert.ok(oldContainer.line.includes('[data-engram-client] .engram-tabs[aria-orientation="vertical"] .engram-tab-label { position: absolute;'), 'the old container rule is untouched');
   assert.ok(newContainer.line.includes('[data-engram-nav-expanded="true"] .engram-tabs[aria-orientation="vertical"] .engram-nav-group-label { position: absolute;'), 'new narrow-container rule collapses the expanded rail group label');
+  assert.ok(containerLines.some((entry) => entry.line.includes('.engram-hero-copy { flex: 1 1 auto; }')), 'm8.1 narrow header wrap rule exists');
   // existing baseline navigation/layout rules stay
   assert.ok(/.engram-tabs\s*\{[^}]*overflow-x:\s*auto/.test(css), 'horizontal tabs still scroll horizontally');
   assert.ok(css.includes('@media (max-width: 640px)') && css.includes('@media (max-width: 760px)'), 'responsive rules stay');
@@ -745,6 +746,49 @@ test('VC-SHELL-9 CSS/a11y/i18n redlines for the grouped navigation and new copy'
     assert.equal(node.props.type, undefined);
   }
   assert.equal(grouped.filter((n) => n.type === 'button' && n.props && n.props.className === 'engram-nav-group-label').length, 0);
+});
+
+test('M81-SHELL-1 registry-driven adaptation: adding or removing contributed package workbenches adds/removes modules without hardcoded tabs', async () => {
+  const base = sevenContributions();
+  const extras = ['m81-alpha', 'm81-beta', 'm81-gamma'].map((id) => ({ id, title: 'Package ' + id, view: 'home', switchId: 'ui.controls', readOnly: true, description: 'Contributed workbench from ' + id, group: 'main', entryKind: 'tab', enabled: true }));
+  const all = [...base, ...extras];
+  const views = buildViews(all);
+  for (const extra of extras) views[extra.id] = { enabled: true, view: extra.id, data: {}, uiSwitches: uiSwitchList(), contributions: all.map((entry) => ({ ...entry })) };
+  const { harness } = startHarness({ views, storage: makeStorage() });
+  harness.renderPage(); harness.commit(); await harness.settle();
+  let tree = harness.renderPage();
+  assert.equal(tabs(tree).length, 9, 'six built-in modules + three contributed workbench packages');
+  assert.deepEqual(tabIds(tree).filter((id) => id.startsWith('m81-')), extras.map((entry) => entry.id));
+  assert.equal(one(tree, 'data-engram-star-entry') !== undefined, true, 'the standalone star entry is not counted as a package module');
+  for (const extra of extras) {
+    tabs(tree).find((tab) => tab.props['data-engram-tab'] === extra.id).props.onClick();
+    tree = harness.renderPage(); harness.commit(); await harness.settle(); tree = harness.renderPage();
+    assert.equal(harness.states[0], extra.id);
+    assert.ok(one(tree, 'data-engram-unrendered-workbench', extra.id), 'added package module is rendered');
+    assert.equal(tabIds(tree).length, 9);
+  }
+  // Remove two contributed packages from the next ready catalog: their modules disappear, the retained one stays.
+  const reduced = [...base, extras[0]];
+  harness.states[0] = 'home';
+  harness.states[1] = ready('home', { enabled: true, view: 'home', data: homeData(), uiSwitches: uiSwitchList(), contributions: reduced.map((entry) => ({ ...entry })) });
+  tree = harness.renderPage();
+  assert.equal(tabs(tree).length, 7, 'removing two packages removes exactly two workbench modules');
+  assert.deepEqual(tabIds(tree).filter((id) => id.startsWith('m81-')), ['m81-alpha']);
+  assert.equal(one(tree, 'data-engram-unrendered-workbench', 'm81-beta'), undefined);
+  // If the active module is removed by the new catalog, stale active falls back safely instead of rendering a phantom tab.
+  harness.states[0] = 'm81-gamma';
+  tree = harness.renderPage();
+  assert.ok(one(tree, 'data-engram-unknown-view', 'm81-gamma'));
+  assert.equal(tabs(tree).some((tab) => tab.props['aria-selected'] === 'true'), false);
+  // Restoring the full catalog restores all nine modules; an explicit empty catalog shows zero, never a hardcoded fallback.
+  harness.states[0] = 'home';
+  harness.states[1] = ready('home', { enabled: true, view: 'home', data: homeData(), uiSwitches: uiSwitchList(), contributions: all.map((entry) => ({ ...entry })) });
+  tree = harness.renderPage();
+  assert.equal(tabs(tree).length, 9);
+  harness.states[1] = ready('home', { enabled: true, view: 'home', data: homeData(), uiSwitches: uiSwitchList(), contributions: [] });
+  tree = harness.renderPage();
+  assert.equal(tabs(tree).length, 0);
+  assert.equal(tabs(tree).length, harness.states[1].view.contributions.length, 'rendered modules equal the returned package catalog cardinality');
 });
 
 test('VC-SHELL-10 static source, __shell seam and real host-to-client end-to-end contract', async (t) => {
