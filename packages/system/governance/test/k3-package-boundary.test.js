@@ -22,10 +22,10 @@ import { FeatureSwitchManifest } from '../../../engram-kernel/src/index.js';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(HERE, '../../../..');
 const K3 = [
-  { dir: 'packages/system/feature-switch-hub', name: 'engram-feature-switch-hub', src: ['hub.js', 'index.js', 'plugin.js'] },
-  { dir: 'packages/system/governance', name: 'engram-governance', src: ['governance.js', 'index.js', 'plugin.js'] },
+  { dir: 'packages/system/feature-switch-hub', name: 'engram-feature-switch-hub', version: '0.1.0-k3.0', src: ['hub.js', 'index.js', 'plugin.js'] },
+  { dir: 'packages/system/governance', name: 'engram-governance', version: '0.1.0-k11.0', src: ['governance.js', 'index.js', 'plugin.js'] },
 ];
-const DEPENDENCIES = { 'engram-contracts': '0.1.0-k1.0', 'engram-sqlite-store': '0.1.0-k1.0' };
+const DEPENDENCIES = { 'engram-contracts': '0.1.0-k11.0', 'engram-sqlite-store': '0.1.0-k1.0' };
 const rootOf = (item) => path.join(REPO_ROOT, ...item.dir.split('/'));
 const readPkg = (root) => JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
 const toPosix = (value) => value.split(path.sep).join('/');
@@ -120,7 +120,7 @@ test('the two K3 packages are MIT workspace members with exact local-only manife
     const root = rootOf(item);
     const pkg = readPkg(root);
     assert.equal(pkg.name, item.name);
-    assert.equal(pkg.version, '0.1.0-k3.0');
+    assert.equal(pkg.version, item.version);
     assert.equal(pkg.private, true);
     assert.equal(pkg.license, 'MIT');
     assert.equal(pkg.type, 'module');
@@ -380,7 +380,7 @@ test('root workspaces, lockfile, node_modules links and the test glob agree for 
     const locked = lock.packages[item.dir];
     assert.ok(locked, 'package-lock.json is missing ' + item.dir);
     assert.equal(locked.name, pkg.name);
-    assert.equal(locked.version, '0.1.0-k3.0');
+    assert.equal(locked.version, item.version);
     assert.equal(locked.license, 'MIT');
     assert.deepEqual(locked.dependencies, DEPENDENCIES);
     assert.deepEqual(locked.engines, { node: '>=24' });

@@ -16,10 +16,10 @@ const REPO_ROOT = path.resolve(PKG_ROOT, '..', '..', '..');
 const ITEM = { dir: 'packages/packs/rule', name: 'engram-rule-pack', version: '0.1.0-k4.0' };
 const SOURCE_FILES = ['claim-extractor.js', 'index.js', 'plugin.js', 'rule-governance.js', 'rule-pack.js', 'rule-recall.js'];
 const DEPENDENCIES = {
-  'engram-contracts': '0.1.0-k1.0',
+  'engram-contracts': '0.1.0-k11.0',
   'engram-feature-switch-hub': '0.1.0-k3.0',
   'engram-gam-graph': '0.1.0-k2.0',
-  'engram-governance': '0.1.0-k3.0',
+  'engram-governance': '0.1.0-k11.0',
   'engram-schema-registry': '0.1.0-k2.0',
   'engram-sqlite-store': '0.1.0-k1.0',
   'engram-write-gate': '0.1.0-k2.0',

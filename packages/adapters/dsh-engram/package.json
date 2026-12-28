@@ -1,6 +1,6 @@
 {
   "name": "dsh-engram",
-  "version": "0.1.0-k10.0",
+  "version": "0.1.0-k11.0",
   "private": true,
   "type": "module",
   "description": "忆痕 Engram v5：DeepSeek Harness 的本地记忆、经验、规则与技能插件。自持内核、可替换领域包与薄适配器，共享可追溯 GAM 图谱；持续语义联想召回（上下文丢失感知去重）、按包数量自适应的工作台与星图。",
@@ -34,22 +34,22 @@
     "engram-schema-registry": "0.1.0-k2.0",
     "engram-gam-graph": "0.1.0-k2.0",
     "engram-write-gate": "0.1.0-k2.0",
-    "engram-governance": "0.1.0-k3.0",
+    "engram-governance": "0.1.0-k11.0",
     "engram-graph-organize": "0.1.0-m2b.0",
     "engram-feature-switch-hub": "0.1.0-k3.0",
-    "engram-memory-pack": "0.1.0-k4.0",
+    "engram-memory-pack": "0.1.0-k11.0",
     "engram-experience-pack": "0.1.0-k4.0",
     "engram-skill-pack": "0.1.0-k4.0",
     "engram-rule-pack": "0.1.0-k4.0",
     "engram-embedding-local": "0.1.0-k5.0",
-    "engram-index-engine": "0.1.0-k5.0",
-    "engram-disclosure-gate": "0.1.0-k5.0",
+    "engram-index-engine": "0.1.0-k11.0",
+    "engram-disclosure-gate": "0.1.0-k11.0",
     "engram-sleep-runtime": "0.1.0-k6.0",
     "engram-view-api": "0.1.0-k7.0",
     "engram-ui-shell": "0.1.0-k7.0",
-    "engram-command-api": "0.1.0-k7.0",
-    "engram-server-adapter": "0.1.0-k10.0",
-    "engram-client-adapter": "0.1.0-k10.0"
+    "engram-command-api": "0.1.0-k11.0",
+    "engram-server-adapter": "0.1.0-k11.0",
+    "engram-client-adapter": "0.1.0-k11.0"
   },
   "engines": {
     "node": ">=24"

@@ -17,12 +17,12 @@ import { gunzipSync } from 'node:zlib';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(HERE, '../../../..');
-const ITEM = { dir: 'packages/packs/memory', name: 'engram-memory-pack', version: '0.1.0-k4.0', src: ['index.js', 'memory-pack.js', 'plugin.js'] };
+const ITEM = { dir: 'packages/packs/memory', name: 'engram-memory-pack', version: '0.1.0-k11.0', src: ['index.js', 'memory-pack.js', 'plugin.js'] };
 const DEPENDENCIES = {
-  'engram-contracts': '0.1.0-k1.0',
+  'engram-contracts': '0.1.0-k11.0',
   'engram-feature-switch-hub': '0.1.0-k3.0',
   'engram-gam-graph': '0.1.0-k2.0',
-  'engram-governance': '0.1.0-k3.0',
+  'engram-governance': '0.1.0-k11.0',
   'engram-schema-registry': '0.1.0-k2.0',
   'engram-sqlite-store': '0.1.0-k1.0',
   'engram-write-gate': '0.1.0-k2.0',

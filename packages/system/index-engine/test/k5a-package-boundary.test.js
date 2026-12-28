@@ -21,13 +21,13 @@ import { GamGraph } from '../../gam-graph/src/index.js';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(HERE, '../../../..');
 const PACKAGES = [
-  { dir: 'packages/system/embedding-local', name: 'engram-embedding-local', src: ['embedding-local.js', 'index.js', 'plugin.js'] },
-  { dir: 'packages/system/index-engine', name: 'engram-index-engine', src: ['index-engine.js', 'index-projector.js', 'index-schema.js', 'index.js', 'plugin.js', 'semantic-field.js'] },
+  { dir: 'packages/system/embedding-local', name: 'engram-embedding-local', version: '0.1.0-k5.0', src: ['embedding-local.js', 'index.js', 'plugin.js'] },
+  { dir: 'packages/system/index-engine', name: 'engram-index-engine', version: '0.1.0-k11.0', src: ['index-engine.js', 'index-projector.js', 'index-schema.js', 'index.js', 'plugin.js', 'semantic-field.js'] },
 ];
 const DEPENDENCIES = {
-  'engram-embedding-local': { 'engram-contracts': '0.1.0-k1.0', 'engram-feature-switch-hub': '0.1.0-k3.0' },
+  'engram-embedding-local': { 'engram-contracts': '0.1.0-k11.0', 'engram-feature-switch-hub': '0.1.0-k3.0' },
   'engram-index-engine': {
-    'engram-content-fs': '0.1.0-k1.0', 'engram-contracts': '0.1.0-k1.0', 'engram-embedding-local': '0.1.0-k5.0',
+    'engram-content-fs': '0.1.0-k1.0', 'engram-contracts': '0.1.0-k11.0', 'engram-embedding-local': '0.1.0-k5.0',
     'engram-feature-switch-hub': '0.1.0-k3.0', 'engram-gam-graph': '0.1.0-k2.0', 'engram-sqlite-store': '0.1.0-k1.0',
   },
 };
@@ -146,7 +146,7 @@ test('the two K5a packages are MIT workspace members with exact local-only manif
     const root = rootOf(item);
     const pkg = readPkg(root);
     assert.equal(pkg.name, item.name);
-    assert.equal(pkg.version, '0.1.0-k5.0');
+    assert.equal(pkg.version, item.version);
     assert.equal(pkg.private, true);
     assert.equal(pkg.license, 'MIT');
     assert.equal(pkg.type, 'module');

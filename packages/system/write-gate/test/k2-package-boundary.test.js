@@ -20,20 +20,20 @@ const REPO_ROOT = path.resolve(HERE, '../../../..');
 const K2 = [
   {
     dir: 'packages/system/schema-registry', name: 'engram-schema-registry',
-    dependencies: { 'engram-contracts': '0.1.0-k1.0' },
+    dependencies: { 'engram-contracts': '0.1.0-k11.0' },
     src: ['errors.js', 'index.js', 'plugin.js', 'registry.js', 'validate.js'],
     builtins: ['node:util'],
   },
   {
     dir: 'packages/system/gam-graph', name: 'engram-gam-graph',
-    dependencies: { 'engram-contracts': '0.1.0-k1.0', 'engram-sqlite-store': '0.1.0-k1.0' },
+    dependencies: { 'engram-contracts': '0.1.0-k11.0', 'engram-sqlite-store': '0.1.0-k1.0' },
     src: ['graph.js', 'index.js', 'plugin.js'],
     builtins: ['node:crypto'],
   },
   {
     dir: 'packages/system/write-gate', name: 'engram-write-gate',
     dependencies: {
-      'engram-contracts': '0.1.0-k1.0', 'engram-gam-graph': '0.1.0-k2.0', 'engram-schema-registry': '0.1.0-k2.0',
+      'engram-contracts': '0.1.0-k11.0', 'engram-gam-graph': '0.1.0-k2.0', 'engram-schema-registry': '0.1.0-k2.0',
     },
     src: ['gate.js', 'index.js', 'plugin.js'],
     builtins: ['node:crypto'],

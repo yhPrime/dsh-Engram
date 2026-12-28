@@ -21,11 +21,11 @@ const REPO_ROOT = path.resolve(HERE, '../../../..');
 const ITEM = { dir: 'packages/system/disclosure-gate', name: 'engram-disclosure-gate', src: ['card-renderer.js', 'context-budget.js', 'disclosure-gate.js', 'index.js', 'lesson-usage-ledger.js', 'plugin.js', 'query-planner.js', 'relevance-calibration.js', 'relevance-selection.js', 'rule-injection-ledger.js', 'rule-recall-runtime.js', 'trial-policy.js'] };
 const DEPENDENCIES = {
   'engram-content-fs': '0.1.0-k1.0',
-  'engram-contracts': '0.1.0-k1.0',
+  'engram-contracts': '0.1.0-k11.0',
   'engram-feature-switch-hub': '0.1.0-k3.0',
   'engram-gam-graph': '0.1.0-k2.0',
-  'engram-governance': '0.1.0-k3.0',
-  'engram-index-engine': '0.1.0-k5.0',
+  'engram-governance': '0.1.0-k11.0',
+  'engram-index-engine': '0.1.0-k11.0',
 };
 const EXPECTED_EXPORTS = [
   'DISCLOSURE_DEFAULTS', 'DISCLOSURE_GATE_SERVICE', 'DISCLOSURE_SUPPORTED_TYPES', 'DISCLOSURE_SWITCHES',
@@ -135,7 +135,7 @@ test('the K5b package is an MIT workspace member with exact local-only manifest,
   const root = rootOf(ITEM);
   const pkg = readPkg(root);
   assert.equal(pkg.name, ITEM.name);
-  assert.equal(pkg.version, '0.1.0-k5.0');
+  assert.equal(pkg.version, '0.1.0-k11.0');
   assert.equal(pkg.private, true);
   assert.equal(pkg.license, 'MIT');
   assert.equal(pkg.type, 'module');
@@ -313,7 +313,7 @@ test('npm pack the K5b package: exact allowlisted tarball, byte-identical files 
   assert.deepEqual(packedPkg.exports, { '.': './src/index.js' });
   assert.equal(packedPkg.license, 'MIT');
   assert.equal(packedPkg.private, true);
-  assert.equal(packedPkg.version, '0.1.0-k5.0');
+  assert.equal(packedPkg.version, '0.1.0-k11.0');
   assert.ok(!tarPaths.some((file) => file.startsWith('test/')), 'tests must not be packed');
   assert.ok(tarPaths.every((file) => file === 'LICENSE' || file === 'README.md' || file === 'package.json' || file.startsWith('src/')), 'only allowlisted files may be packed');
 });

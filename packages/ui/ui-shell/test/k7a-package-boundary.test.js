@@ -32,8 +32,8 @@ const ITEMS = [
       'home-view.js': { builtins: [], bare: [], relative: [] },
     },
     dependencies: {
-      'engram-contracts': '0.1.0-k1.0', 'engram-feature-switch-hub': '0.1.0-k3.0',
-      'engram-gam-graph': '0.1.0-k2.0', 'engram-governance': '0.1.0-k3.0',
+      'engram-contracts': '0.1.0-k11.0', 'engram-feature-switch-hub': '0.1.0-k3.0',
+      'engram-gam-graph': '0.1.0-k2.0', 'engram-governance': '0.1.0-k11.0',
     },
     readmeNeedles: [
       '# engram-view-api', 'viewApi', 'engram.view.api',
@@ -57,7 +57,7 @@ const ITEMS = [
       'plugin.js': { builtins: [], bare: [], relative: ['./ui-shell.js'] },
     },
     dependencies: {
-      'engram-contracts': '0.1.0-k1.0', 'engram-feature-switch-hub': '0.1.0-k3.0', 'engram-view-api': '0.1.0-k7.0',
+      'engram-contracts': '0.1.0-k11.0', 'engram-feature-switch-hub': '0.1.0-k3.0', 'engram-view-api': '0.1.0-k7.0',
     },
     readmeNeedles: [
       '# engram-ui-shell', 'uiShell', 'engram.ui.shell',

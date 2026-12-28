@@ -31,9 +31,9 @@ const readPkg = () => JSON.parse(readFileSync(path.join(PKG_ROOT, 'package.json'
 const codeOnly = (text) => text.split(LF).filter((line) => !line.trim().startsWith('//')).join(LF);
 
 const EXPECTED_DEPENDENCIES = {
-  'engram-contracts': '0.1.0-k1.0',
+  'engram-contracts': '0.1.0-k11.0',
   'engram-feature-switch-hub': '0.1.0-k3.0',
-  'engram-memory-pack': '0.1.0-k4.0',
+  'engram-memory-pack': '0.1.0-k11.0',
   'engram-experience-pack': '0.1.0-k4.0',
   'engram-skill-pack': '0.1.0-k4.0',
 };
@@ -123,7 +123,7 @@ function packDirectory() {
 test('manifest and source import boundary: exact local-only pins/allowlist, no Node builtins, no direct sqlite/GAM/governance, no timers or network in src', () => {
   const pkg = readPkg();
   assert.equal(pkg.name, 'engram-command-api');
-  assert.equal(pkg.version, '0.1.0-k7.0');
+  assert.equal(pkg.version, '0.1.0-k11.0');
   assert.equal(pkg.private, true);
   assert.equal(pkg.type, 'module');
   assert.equal(pkg.license, 'MIT');
@@ -255,7 +255,7 @@ test('workspace wiring (lockfile, node_modules link, require.resolve, test globs
   assert.equal(lock.lockfileVersion, 3);
   assert.deepEqual(lock.packages[''].workspaces, rootPkg.workspaces);
   assert.deepEqual(lock.packages['packages/system/command-api'], {
-    name: 'engram-command-api', version: '0.1.0-k7.0', license: 'MIT',
+    name: 'engram-command-api', version: '0.1.0-k11.0', license: 'MIT',
     dependencies: EXPECTED_DEPENDENCIES, engines: { node: '>=24' },
   });
   assert.deepEqual(lock.packages['node_modules/engram-command-api'], { resolved: 'packages/system/command-api', link: true });
@@ -355,7 +355,7 @@ test('real npm pack: exact allowlist tarball with bytes identical to the working
   assert.deepEqual(packedPkg.scripts, pkg.scripts, 'packed metadata keeps scripts unchanged');
   assert.deepEqual(packedPkg.engines, pkg.engines);
   assert.equal(packedPkg.name, 'engram-command-api');
-  assert.equal(packedPkg.version, '0.1.0-k7.0');
+  assert.equal(packedPkg.version, '0.1.0-k11.0');
   assert.equal(packedPkg.license, 'MIT');
   assert.equal(entries.get('src/command-api.js').includes('export class CommandApi'), true);
   assert.equal(entries.get('src/index.js').includes('CommandApiError'), true);

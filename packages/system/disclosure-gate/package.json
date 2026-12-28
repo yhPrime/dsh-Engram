@@ -1,6 +1,6 @@
 {
   "name": "engram-disclosure-gate",
-  "version": "0.1.0-k5.0",
+  "version": "0.1.0-k11.0",
   "private": true,
   "type": "module",
   "description": "Engram v5 disclosure-gate: T0–T3 budgets, short-lived references, metadata versus body and feedback",
@@ -18,11 +18,11 @@
   },
   "dependencies": {
     "engram-content-fs": "0.1.0-k1.0",
-    "engram-contracts": "0.1.0-k1.0",
+    "engram-contracts": "0.1.0-k11.0",
     "engram-feature-switch-hub": "0.1.0-k3.0",
     "engram-gam-graph": "0.1.0-k2.0",
-    "engram-governance": "0.1.0-k3.0",
-    "engram-index-engine": "0.1.0-k5.0"
+    "engram-governance": "0.1.0-k11.0",
+    "engram-index-engine": "0.1.0-k11.0"
   },
   "engines": {
     "node": ">=24"

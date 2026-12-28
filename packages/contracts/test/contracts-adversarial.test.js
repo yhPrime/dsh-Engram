@@ -304,7 +304,7 @@ test('resolveDataRoot honors explicit > DSH_HOME > home with absolute results an
 test('engram-contracts is a dependency-free MIT package whose src imports only node:path/node:os/node:crypto and local files', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(CONTRACTS_ROOT, 'package.json'), 'utf8'));
   assert.equal(pkg.name, 'engram-contracts');
-  assert.equal(pkg.version, '0.1.0-k1.0');
+  assert.equal(pkg.version, '0.1.0-k11.0');
   assert.equal(pkg.license, 'MIT');
   assert.equal(pkg.type, 'module');
   assert.deepEqual(pkg.exports, { '.': './src/index.js' });
@@ -423,9 +423,9 @@ test('workspace members, lockfile entries and node_modules links agree for every
 
 test('the three new K1 packages are MIT workspace members: own LICENSE, allowlisted files and only the local contracts dependency', () => {
   const k1 = [
-    { dir: 'packages/contracts', name: 'engram-contracts', version: '0.1.0-k1.0', deps: undefined },
-    { dir: 'packages/system/sqlite-store', name: 'engram-sqlite-store', version: '0.1.0-k1.0', deps: { 'engram-contracts': '0.1.0-k1.0' } },
-    { dir: 'packages/system/content-fs', name: 'engram-content-fs', version: '0.1.0-k1.0', deps: { 'engram-contracts': '0.1.0-k1.0' } },
+    { dir: 'packages/contracts', name: 'engram-contracts', version: '0.1.0-k11.0', deps: undefined },
+    { dir: 'packages/system/sqlite-store', name: 'engram-sqlite-store', version: '0.1.0-k1.0', deps: { 'engram-contracts': '0.1.0-k11.0' } },
+    { dir: 'packages/system/content-fs', name: 'engram-content-fs', version: '0.1.0-k1.0', deps: { 'engram-contracts': '0.1.0-k11.0' } },
   ];
   for (const item of k1) {
     const root = path.join(REPO_ROOT, item.dir);

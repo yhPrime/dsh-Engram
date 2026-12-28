@@ -372,13 +372,13 @@ test('root lockfile pins only local workspace packages and their internal contra
     assert.deepEqual(lock.packages[`node_modules/${name}`], { resolved: target, link: true });
   }
   assert.equal(lock.packages['packages/engram-kernel'].version, pkg.version);
-  assert.deepEqual(lock.packages['packages/system/sqlite-store'].dependencies, { 'engram-contracts': '0.1.0-k1.0' });
-  assert.deepEqual(lock.packages['packages/system/content-fs'].dependencies, { 'engram-contracts': '0.1.0-k1.0' });
-  assert.deepEqual(lock.packages['packages/system/gam-graph'].dependencies, { 'engram-contracts': '0.1.0-k1.0', 'engram-sqlite-store': '0.1.0-k1.0' });
+  assert.deepEqual(lock.packages['packages/system/sqlite-store'].dependencies, { 'engram-contracts': '0.1.0-k11.0' });
+  assert.deepEqual(lock.packages['packages/system/content-fs'].dependencies, { 'engram-contracts': '0.1.0-k11.0' });
+  assert.deepEqual(lock.packages['packages/system/gam-graph'].dependencies, { 'engram-contracts': '0.1.0-k11.0', 'engram-sqlite-store': '0.1.0-k1.0' });
   assert.deepEqual(lock.packages['packages/system/write-gate'].dependencies, {
-    'engram-contracts': '0.1.0-k1.0', 'engram-gam-graph': '0.1.0-k2.0', 'engram-schema-registry': '0.1.0-k2.0',
+    'engram-contracts': '0.1.0-k11.0', 'engram-gam-graph': '0.1.0-k2.0', 'engram-schema-registry': '0.1.0-k2.0',
   });
-  assert.equal(lock.packages['packages/contracts'].version, '0.1.0-k1.0');
+  assert.equal(lock.packages['packages/contracts'].version, '0.1.0-k11.0');
 });
 
 test('package ships its own MIT LICENSE and declares license: MIT', () => {

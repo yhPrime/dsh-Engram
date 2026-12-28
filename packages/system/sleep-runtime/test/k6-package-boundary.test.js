@@ -21,12 +21,12 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(HERE, '../../../..');
 const ITEM = { dir: 'packages/system/sleep-runtime', name: 'engram-sleep-runtime', src: ['index.js', 'plugin.js', 'sleep-runtime.js'] };
 const DEPENDENCIES = {
-  'engram-contracts': '0.1.0-k1.0',
+  'engram-contracts': '0.1.0-k11.0',
   'engram-experience-pack': '0.1.0-k4.0',
   'engram-feature-switch-hub': '0.1.0-k3.0',
-  'engram-governance': '0.1.0-k3.0',
-  'engram-index-engine': '0.1.0-k5.0',
-  'engram-memory-pack': '0.1.0-k4.0',
+  'engram-governance': '0.1.0-k11.0',
+  'engram-index-engine': '0.1.0-k11.0',
+  'engram-memory-pack': '0.1.0-k11.0',
   'engram-skill-pack': '0.1.0-k4.0',
   'engram-sqlite-store': '0.1.0-k1.0',
 };

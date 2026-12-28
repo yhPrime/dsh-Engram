@@ -1,6 +1,6 @@
 {
   "name": "engram-contracts",
-  "version": "0.1.0-k1.0",
+  "version": "0.1.0-k11.0",
   "private": true,
   "type": "module",
   "description": "First machine-readable contracts for Engram storage ports, data root and blob references",
