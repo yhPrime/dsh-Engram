@@ -574,8 +574,8 @@ window.__ModuleLoader__.load({
     Object.assign(messages.en, {"home.eyebrow":"Home","home.lead":"What needs your attention now, how each knowledge domain is doing, which critical capabilities are off, and what failed recently.","home.todo.title":"Needs attention","home.todo.empty":"Nothing needs attention right now.","home.todo.jump":"Open","home.todo.openInbox":"Open inbox","home.todo.openSkills":"Open skills","home.todo.jobs":"Jobs","home.todo.reason.pending-review":"Waiting for review","home.todo.reason.draft":"Skill draft awaiting approval","home.todo.reason.stale-draft":"Skill draft is aging","home.todo.reason.missing-evidence":"Missing evidence","home.todo.reason.missing-outcome":"Missing outcome","home.todo.reason.dead-letter":"Job failed permanently","home.todo.reason.retrying-job":"Job failing and retrying","home.todo.jobsUnavailable":"Background job status is unavailable; failed jobs cannot be listed.","home.domains.title":"Knowledge domains","home.domains.active":"Active","home.domains.pending":"Pending","home.domains.empty":"No knowledge has been captured yet.","home.switches.title":"Capability switches","home.switches.total":"{enabled} on · {disabled} off · {overridden} overridden (total {total})","home.switches.criticalOff":"Critical capabilities off: {count}","home.switches.noneOff":"Every critical capability is on.","home.switches.openAll":"Open controls","home.switches.empty":"No switches are registered.","home.anomalies.title":"Anomalies and failures","home.anomalies.none":"No anomalies.","home.anomalies.jobsUnavailable":"Background job status is unavailable.","home.anomalies.jobsPaused":"Background jobs are paused by a switch.","home.anomalies.job":"Job {id} · {status}","home.anomalies.run":"Run {id} · {kind} · {status}","home.anomalies.nextStep":"Open Runtime trace to inspect the failed run; failed jobs retry on their own schedule or from their owner page.","home.anomalies.openTrace":"Open runtime trace","home.anomalies.dismiss":"Dismiss","home.anomalies.clientRefresh":"The last data read failed: {message}","home.anomalies.clientCommand":"The last command failed ({action}): {message}","home.anomalies.stale":"Recorded while you were on another tab ({tab})."});
     Object.assign(messages.zh, {"home.eyebrow":"首页","home.lead":"现在需要你处理什么、四类知识各自的状态、哪些关键能力被关闭、最近出了什么失败，一屏看清。","home.todo.title":"待处理","home.todo.empty":"当前没有需要处理的事项。","home.todo.jump":"前往处理","home.todo.openInbox":"打开沉淀台","home.todo.openSkills":"打开技能管理","home.todo.jobs":"后台任务","home.todo.reason.pending-review":"等待复核","home.todo.reason.draft":"技能草案待批准","home.todo.reason.stale-draft":"技能草案已超龄","home.todo.reason.missing-evidence":"缺少证据","home.todo.reason.missing-outcome":"缺少结果记录","home.todo.reason.dead-letter":"后台任务已失败终止","home.todo.reason.retrying-job":"后台任务失败重试中","home.todo.jobsUnavailable":"后台任务状态不可用，无法列出失败任务。","home.domains.title":"知识域","home.domains.active":"生效中","home.domains.pending":"待处理","home.domains.empty":"还没有沉淀任何知识。","home.switches.title":"能力开关","home.switches.total":"已启用 {enabled} · 已停用 {disabled} · 已覆盖 {overridden}（共 {total}）","home.switches.criticalOff":"关键能力已关闭：{count}","home.switches.noneOff":"所有关键能力均已开启。","home.switches.openAll":"打开控制台","home.switches.empty":"还没有登记任何功能开关。","home.anomalies.title":"异常与失败","home.anomalies.none":"无异常。","home.anomalies.jobsUnavailable":"后台任务状态不可用。","home.anomalies.jobsPaused":"后台任务已被开关停用。","home.anomalies.job":"任务 {id} · {status}","home.anomalies.run":"运行 {id} · {kind} · {status}","home.anomalies.nextStep":"可打开运行轨迹查看失败运行的详情；失败的后台任务会按计划重试，或到其所属页面处理。","home.anomalies.openTrace":"打开运行轨迹","home.anomalies.dismiss":"知道了","home.anomalies.clientRefresh":"最近一次读取数据失败：{message}","home.anomalies.clientCommand":"最近一次命令失败（{action}）：{message}","home.anomalies.stale":"这条失败记录发生在其他页签（{tab}）。"});
     Object.assign(messages.en, {"ui.badge":"v5 · local knowledge runtime","ui.refresh":"Refresh","ui.retry":"Try again","ui.updated":"Updated {time}","ui.type.memory":"Memory","ui.type.experience":"Experience","ui.type.skill":"Skill","ui.type.rule":"Rule","ui.type.other":"Knowledge","stat.nodes":"nodes","stat.themes":"themes","stat.relations":"relations","stat.pending":"pending","stat.runs":"runs","star.description":"A deep-space star sea: Engram’s sun sits at the centre, themes are the main stars, and memories, experiences and skills orbit them; switch to Layered 3D to separate the three bands. Drag to orbit and scroll to zoom.","star.layout":"Layout","star.orbit":"Star sea","star.layered":"Layered 3D","star.flags":"Display","star.flag.labels":"Labels","star.flag.layers":"Layers","star.flag.relations":"Relations","star.flag.motion":"Motion","star.flag.breathing":"Breathing","star.flag.stardust":"Stardust","star.legend":"Theme legend","star.selected":"Selected node","star.selectHint":"Select a node on the canvas to inspect its metadata.","star.empty":"No nodes have been captured yet.","star.canvas":"Knowledge star map with {nodes} nodes in {themes} themes. The legend and selected-node details provide text alternatives.","tree.description":"Themes group memories, experiences and skills by topic. This map is read-only.","tree.empty":"No themes yet.","tree.nodeCount":"{count} nodes","inbox.description":"Review pending memories, experiences and skills. Each action follows the feature switches and domain rules.","inbox.empty":"Your review queue is clear.","skills.description":"Agent-drafted skills wait for your review. Read the full skill and its provenance, then approve, revise or pause it. External skills stay read-only.","skills.empty":"No skills yet. Create a draft below.","trace.description":"Governance runs and recent GAM outbox events. This trace is read-only.","trace.runs":"Governance runs","trace.outbox":"Recent outbox","trace.empty":"No governance runs recorded yet.","trace.outboxEmpty":"No outbox events yet.","trace.started":"Started","trace.ended":"Finished","trace.status":"Status","trace.kind":"Kind","trace.error":"Error","trace.duration":"Duration","trace.actor":"Actor","trace.revision":"revision {revision}","controls.description":"Live feature switches. Changes are applied by the host and logged by the control plane.","controls.on":"On","controls.off":"Off","controls.clear":"Clear override","controls.override":"Override: {value}","controls.group.other":"Other","common.unknown":"unknown","common.notAvailable":"—"});
-    Object.assign(messages.en, { 'star.zoom': 'Zoom', 'star.zoomIn': 'Zoom in', 'star.zoomOut': 'Zoom out', 'star.resetZoom': 'Reset zoom', 'star.types': 'Node types', 'star.resetView': 'Reset view', 'star.interactionHint': 'Drag to orbit the star sea, scroll to zoom, hover or select a star to light its neighbors, and use the arrow keys to step through nodes.' });
-    Object.assign(messages.zh, { 'star.zoom': '缩放', 'star.zoomIn': '放大', 'star.zoomOut': '缩小', 'star.resetZoom': '重置缩放', 'star.resetView': '重置视角', 'star.types': '节点类型', 'star.interactionHint': '拖拽旋转星海视角，滚轮缩放；悬停或点击恒星点亮相邻节点，聚焦画布后可用方向键逐个浏览。' });
+    Object.assign(messages.en, { 'star.zoom': 'Zoom', 'star.zoomIn': 'Zoom in', 'star.zoomOut': 'Zoom out', 'star.resetZoom': 'Reset zoom', 'star.types': 'Node types', 'star.resetView': 'Reset view', 'star.interactionHint': 'Left-drag to pan, right-drag to rotate, scroll to zoom, hover or select a star to light its neighbors, and use the arrow keys to step through nodes.' });
+    Object.assign(messages.zh, { 'star.zoom': '缩放', 'star.zoomIn': '放大', 'star.zoomOut': '缩小', 'star.resetZoom': '重置缩放', 'star.resetView': '重置视角', 'star.types': '节点类型', 'star.interactionHint': '左键拖动平移，右键拖动旋转，滚轮缩放；悬停或点击恒星点亮相邻节点，聚焦画布后可用方向键逐个浏览。' });
     messages.en['view.disabled'] = 'This workbench is disabled by a feature switch.'; messages.zh['view.disabled'] = '该工作台已被功能开关停用。';
     Object.assign(messages.zh, {"ui.badge":"v5 · 本地知识运行时","ui.refresh":"刷新","ui.retry":"重试","ui.updated":"更新于 {time}","ui.type.memory":"记忆","ui.type.experience":"经验","ui.type.skill":"技能","ui.type.rule":"规则","ui.type.other":"知识","stat.nodes":"节点","stat.themes":"主题","stat.relations":"关系","stat.pending":"待处理","stat.runs":"运行","star.description":"深空星海：Engram 根恒星居中，主题是主星，记忆、经验与技能像恒星环绕其运行；可切上下分层，拖拽旋转、滚轮缩放，点击查看元数据。","star.layout":"布局","star.orbit":"星海","star.layered":"上下分层","star.flags":"显示","star.flag.labels":"文字","star.flag.layers":"层环","star.flag.relations":"关系","star.flag.motion":"运动","star.flag.breathing":"呼吸","star.flag.stardust":"星尘","star.legend":"主题图例","star.selected":"选中节点","star.selectHint":"点击画布上的节点，在这里查看它的元数据。","star.empty":"还没有沉淀任何节点。","star.canvas":"知识星图，共 {nodes} 个节点、{themes} 个主题。图例与选中节点详情提供文字替代。","tree.description":"主题把记忆、经验与技能按话题聚合。这张地图是只读的。","tree.empty":"还没有主题。","tree.nodeCount":"{count} 个节点","inbox.description":"复核待处理的记忆、经验与技能。写操作遵循功能开关与领域规则。","inbox.empty":"待复核队列已清空。","skills.description":"智能体起草的技能先在这里等待审阅。读完整正文与来源，再决定批准、修订或停用；外部技能保持只读。","skills.empty":"还没有技能，可在下方新建草案。","trace.description":"治理运行与最近 GAM outbox 事件。这张轨迹是只读的。","trace.runs":"治理运行","trace.outbox":"最近 outbox","trace.empty":"还没有治理运行记录。","trace.outboxEmpty":"还没有 outbox 事件。","trace.started":"开始","trace.ended":"结束","trace.status":"状态","trace.kind":"类型","trace.error":"错误","trace.duration":"耗时","trace.actor":"操作者","trace.revision":"修订 {revision}","controls.description":"实时功能开关。修改由宿主应用并记录到控制面。","controls.on":"开","controls.off":"关","controls.clear":"清除覆盖","controls.override":"覆盖值：{value}","controls.group.other":"其他","common.unknown":"未知","common.notAvailable":"—"});
     Object.assign(messages.en, { 'ui.type.root': 'Root', 'ui.type.theme': 'Theme' });
@@ -601,10 +601,10 @@ window.__ModuleLoader__.load({
     // m8-P5 star map overlay copy (en/zh paired).
     Object.assign(messages.en, { 'star.entry': 'Star map', 'star.entry.disabled': 'The star map is turned off by the ui.star-map feature switch. Enable it in Controls to open the star map.', 'star.overlay.label': 'Knowledge star map', 'star.loading': 'Loading the star map…', 'star.error': 'The star map could not be loaded: {error}', 'star.disabled': 'The star map view is disabled: {reason}', 'star.close': 'Close star map', 'star.focus': 'Focus', 'star.deselect': 'Clear selection', 'star.aggregate': 'Group of {count} nodes', 'star.themeSummary': 'Theme {label} · {count} nodes', 'star.switchBusy': 'Saving display option “{name}”… other display switches are temporarily unavailable.' });
     Object.assign(messages.zh, { 'star.entry': '星图', 'star.entry.disabled': '星图已被 ui.star-map 功能开关关闭，请在控制台启用后再打开。', 'star.overlay.label': '知识星图', 'star.loading': '正在加载星图…', 'star.error': '星图加载失败：{error}', 'star.disabled': '星图视图已被停用：{reason}', 'star.close': '关闭星图', 'star.focus': '聚焦', 'star.deselect': '取消选中', 'star.aggregate': '{count} 个节点的聚合', 'star.themeSummary': '主题 {label} · {count} 个节点', 'star.switchBusy': '正在保存显示选项「{name}」，其他开关暂不可用。' });
-    messages.en['star.description'] = 'Console-contained deep-space star map: Engram’s sun sits at the centre, themes are the main stars, and the selected theme’s memories, experiences, skills and rules orbit it. Drag to pan, Shift+drag to rotate, scroll to zoom, and double-click a node to focus it.';
-    messages.zh['star.description'] = '控制台内的深空星图：Engram 根恒星居中，主题是主星，当前展开主题下的记忆、经验、技能与规则环绕其运行。拖拽平移，按住 Shift 拖拽旋转，滚轮缩放，双击节点聚焦。';
-    messages.en['star.interactionHint'] = 'Drag to pan, Shift+drag to rotate, scroll to zoom, double-click a node to focus, double-click empty space to reset, F focuses the selection and 0 resets the view. Arrow keys step through the visible units.';
-    messages.zh['star.interactionHint'] = '拖拽平移，按住 Shift 拖拽旋转，滚轮缩放，双击节点聚焦，双击空白处复位，F 聚焦当前选中，0 重置视角；方向键逐个浏览可见单元。';
+    messages.en['star.description'] = 'Console-contained deep-space star map: Engram’s sun sits at the centre, themes are the main stars, and the selected theme’s memories, experiences, skills and rules orbit it. Left-drag to pan, right-drag to rotate, scroll to zoom, and double-click a node to focus it.';
+    messages.zh['star.description'] = '控制台内的深空星图：Engram 根恒星居中，主题是主星，当前展开主题下的记忆、经验、技能与规则环绕其运行。左键拖动平移，右键拖动旋转，滚轮缩放，双击节点聚焦。';
+    messages.en['star.interactionHint'] = 'Left-drag to pan, right-drag to rotate, scroll to zoom, double-click a node to focus, double-click empty space to reset, F focuses the selection and 0 resets the view. Arrow keys step through the visible units.';
+    messages.zh['star.interactionHint'] = '左键拖动平移，右键拖动旋转，滚轮缩放，双击节点聚焦，双击空白处复位，F 聚焦当前选中，0 重置视角；方向键逐个浏览可见单元。';
     // m8-P6 registry copy: group labels, malformed-catalog notice and the generic unrendered-workbench fallback (en/zh paired).
     Object.assign(messages.en, { 'nav.group.main': 'Main', 'nav.group.system': 'System', 'nav.group.other': 'Other', 'nav.contrib.invalid': '{count} invalid contribution entries were ignored: {ids}', 'wb.unrendered.title': 'This workbench has no built-in renderer yet', 'wb.unrendered.body': 'Registered {title} ({id}), but this client has no renderer for it. Open Controls to manage its feature switches.' });
     Object.assign(messages.zh, { 'nav.group.main': '主区', 'nav.group.system': '系统', 'nav.group.other': '其他', 'nav.contrib.invalid': '已忽略 {count} 条无效贡献：{ids}', 'wb.unrendered.title': '这个工作台还没有内置渲染器', 'wb.unrendered.body': '已注册 {title}（{id}），但当前客户端没有它的渲染器。可打开控制台管理它的功能开关。' });
@@ -1694,6 +1694,12 @@ const ENGRAM_TYPE_VISUAL_DATA = {"version":1,"geometries":{"icosahedron":{"id":"
     function starWheelFactor(deltaY) {
       return Math.exp(Math.max(-480, Math.min(480, Number(deltaY) || 0)) * 0.00085);
     }
+    // S3: rotation is right-drag only; macOS Control+click arrives as a primary-button press with ctrlKey, so it is the same gesture.
+    function isStarRotatePointer(event) {
+      if (!event) return false;
+      if (event.button === 2) return true;
+      return event.ctrlKey === true && (event.button === 0 || event.button === undefined);
+    }
     function applyStarZoomAnchor(panX, panY, dx, dy, ratio) {
       const k = Number(ratio) > 0 && Number.isFinite(Number(ratio)) ? Number(ratio) : 1;
       if (Math.abs(k - 1) < 1e-9) return { panX, panY };
@@ -1905,7 +1911,7 @@ const ENGRAM_TYPE_VISUAL_DATA = {"version":1,"geometries":{"icosahedron":{"id":"
       const store = {
         state, version: 0, keyboardOrder: [], lodSnapshot: null, stage: null,
         camera: { yaw: -0.42, pitch: 0.26, dist: 1420, targetDist: 1420, panX: 0, panY: 0, panTargetX: null, panTargetY: null, zoomAnchor: null, defaultDist: 1420, velYaw: 0, velPitch: 0 },
-        render: { hoveredId: null, dragging: false, aggregates: [], aggregateHits: [] },
+      render: { hoveredId: null, dragging: false, aggregates: [], aggregateHits: [], nodes: null },
         app: { openControlSwitch: null },
         get fetchSeq() { return fetchSeq; }, get pageToken() { return pageToken; },
         nextPageToken() { pageToken += 1; return pageToken; },
@@ -1941,7 +1947,7 @@ const ENGRAM_TYPE_VISUAL_DATA = {"version":1,"geometries":{"icosahedron":{"id":"
           const cam = store.camera;
           cam.yaw = -0.42; cam.pitch = 0.26; cam.dist = 1420; cam.targetDist = 1420; cam.panX = 0; cam.panY = 0; cam.panTargetX = null; cam.panTargetY = null; cam.zoomAnchor = null; cam.defaultDist = 1420; cam.velYaw = 0; cam.velPitch = 0;
           store.keyboardOrder = []; store.lodSnapshot = null;
-          store.render = { hoveredId: null, dragging: false, aggregates: [], aggregateHits: [] };
+          store.render = { hoveredId: null, dragging: false, aggregates: [], aggregateHits: [], nodes: null };
           store.emit();
           store.loadStarView();
           store.watchMotion();
@@ -2155,7 +2161,7 @@ const ENGRAM_TYPE_VISUAL_DATA = {"version":1,"geometries":{"icosahedron":{"id":"
         } catch (error) { observer = null; }
         return () => { if (observer !== null) { try { observer.disconnect(); } catch (error) { /* observer already gone */ } } };
       }, []);
-      // m8-P5 layered 3D renderer: full-viewport canvas, shared camera (pan / zoom anchor / shift-rotate), reveal, LOD and skin.
+      // m8-P5 layered 3D renderer: full-viewport canvas, shared camera (left-drag pan / right-drag rotate / zoom anchor), reveal, LOD and skin.
       useEffect(() => {
         if (layout !== 'layers') return undefined;
         const currentData = data;
@@ -2292,8 +2298,9 @@ const ENGRAM_TYPE_VISUAL_DATA = {"version":1,"geometries":{"icosahedron":{"id":"
           if (hit.kind === 'aggregate') { starStore.expandAggregate(hit.hit.unit.id); focusAggregateHit(hit.hit); return; }
         };
         const onPointerDown = (event) => {
-          if (event.button !== undefined && event.button !== 0) return;
-          scratch.layersDrag = { x: event.clientX, y: event.clientY, panX: cam.panX, panY: cam.panY, yaw: cam.yaw, pitch: cam.pitch, shift: !!event.shiftKey, moved: false, pointerId: event.pointerId };
+          const rotate = isStarRotatePointer(event);
+          if (event.button !== undefined && event.button !== 0 && !rotate) return;
+          scratch.layersDrag = { x: event.clientX, y: event.clientY, panX: cam.panX, panY: cam.panY, yaw: cam.yaw, pitch: cam.pitch, mode: rotate ? 'rotate' : 'pan', moved: false, pointerId: event.pointerId };
           cam.zoomAnchor = null; cam.panTargetX = null; cam.panTargetY = null;
           starStore.state.userZoom = true;
           starStore.setHover(null);
@@ -2303,10 +2310,11 @@ const ENGRAM_TYPE_VISUAL_DATA = {"version":1,"geometries":{"icosahedron":{"id":"
         const onPointerMove = (event) => {
           const drag = scratch.layersDrag;
           if (drag) {
-            const dx = event.clientX - drag.x; const dy = event.clientY - drag.y; const shift = event.shiftKey !== undefined ? !!event.shiftKey : drag.shift;
+            const dx = event.clientX - drag.x; const dy = event.clientY - drag.y;
             if (Math.hypot(dx, dy) > STAR_DRAG_THRESHOLD) drag.moved = true;
             if (drag.moved) {
-              if (shift) { cam.yaw = drag.yaw + dx * 0.006; cam.pitch = clamp(drag.pitch + dy * 0.006, -1.35, 1.35); }
+              // S3: left-drag pans both axes; right-drag (or macOS Control+click) rotates the star map itself (yaw/pitch, sensitivity 0.006, pitch clamped).
+              if (drag.mode === 'rotate') { cam.yaw = drag.yaw + dx * 0.006; cam.pitch = clamp(drag.pitch + dy * 0.006, -1.35, 1.35); }
               else { cam.panX = drag.panX - dx; cam.panY = drag.panY - dy; }
               starStore.setHover(null);
             }
@@ -2322,7 +2330,7 @@ const ENGRAM_TYPE_VISUAL_DATA = {"version":1,"geometries":{"icosahedron":{"id":"
           if (canvas.style) canvas.style.cursor = 'grab';
           try { if (canvas.releasePointerCapture && event.pointerId !== undefined) canvas.releasePointerCapture(event.pointerId); } catch (e) {}
           if (!drag) return;
-          if (drag.moved) { scratch.layersLastClick = null; return; }
+          if (drag.moved || drag.mode === 'rotate') { scratch.layersLastClick = null; return; }
           const hit = pickAt(event.clientX, event.clientY);
           const clickId = hit === null ? 'empty' : hit.kind === 'node' ? 'node:' + hit.id : hit.kind === 'theme' ? 'theme:' + hit.key : 'agg:' + hit.hit.unit.id;
           const at = nowFn(); const prev = scratch.layersLastClick;
@@ -2335,6 +2343,7 @@ const ENGRAM_TYPE_VISUAL_DATA = {"version":1,"geometries":{"icosahedron":{"id":"
           else if (hit.kind === 'aggregate') starStore.selectAggregate(hit.hit.unit.id);
         };
         const onPointerLeave = () => { scratch.layersDrag = null; starStore.setHover(null); if (canvas.style) canvas.style.cursor = 'grab'; };
+        const onContextMenu = (event) => { if (typeof event.preventDefault === 'function') event.preventDefault(); };
         const onWheel = (event) => {
           if (typeof event.preventDefault === 'function') event.preventDefault();
           const delta = normalizeStarWheelDelta(event);
@@ -2355,6 +2364,7 @@ const ENGRAM_TYPE_VISUAL_DATA = {"version":1,"geometries":{"icosahedron":{"id":"
         window.addEventListener('pointerup', onPointerUp);
         canvas.addEventListener('pointerdown', onPointerDown);
         canvas.addEventListener('pointerleave', onPointerLeave);
+        canvas.addEventListener('contextmenu', onContextMenu);
         canvas.addEventListener('wheel', onWheel, { passive: false });
         if (canvas.style) canvas.style.cursor = 'grab';
         let pinchDistance = 0;
@@ -2499,6 +2509,7 @@ const ENGRAM_TYPE_VISUAL_DATA = {"version":1,"geometries":{"icosahedron":{"id":"
           if (resizeObserver !== null) { try { resizeObserver.disconnect(); } catch (e) {} }
           canvas.removeEventListener('pointerdown', onPointerDown);
           canvas.removeEventListener('pointerleave', onPointerLeave);
+          canvas.removeEventListener('contextmenu', onContextMenu);
           canvas.removeEventListener('wheel', onWheel);
           canvas.removeEventListener('touchstart', onTouchStart);
           canvas.removeEventListener('touchmove', onTouchMove);
@@ -2643,6 +2654,9 @@ const ENGRAM_TYPE_VISUAL_DATA = {"version":1,"geometries":{"icosahedron":{"id":"
           return style
         }
         const store = stateRef.current
+        // Read-only observability hook: the orbit renderer's live entry map (each entry carries its last
+        // projected screenX/screenY), mirroring render.aggregateHits for the HUD and tests.
+        starStore.render.nodes = store.nodes
         const cam = starStore.camera
         const FOCAL = 1100
         // 原子公转角速度量化后查表：每帧只算 64 组 sin/cos，代替每原子 2 次三角函数。
@@ -2687,6 +2701,9 @@ const ENGRAM_TYPE_VISUAL_DATA = {"version":1,"geometries":{"icosahedron":{"id":"
             else entry.visible = true
           }
         }
+        // S2 (decision ③): fit to the live painted positions. Auto-spin and right-drag change cam.yaw/cam.pitch
+        // after mount, so the framing is re-fitted whenever the current angle or the orbiting nodes ask for more
+        // distance than the current fit provides — a node can no longer rotate behind the camera and stay culled.
         const fitCameraDistance = () => {
           const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch)
           const fitDensity = planStarDensity(nodes.length, themes.length, { width, height })
@@ -2695,10 +2712,13 @@ const ENGRAM_TYPE_VISUAL_DATA = {"version":1,"geometries":{"icosahedron":{"id":"
           const limitX = Math.max(60, width / 2 - Math.max(24, width * padX))
           const limitY = Math.max(60, height / 2 - Math.max(24, height * padY))
           let need = STAR_ZOOM_MIN
+          // Fit against where nodes are actually painted this frame (orbit/entrance positions included), not the
+          // static layout targets: family drift and atom orbits move them around the target, and the stale fit
+          // let orbiting nodes poke out of the viewport even at the angle it was computed for.
           const consider = (entry) => {
-            const wx = Number.isFinite(entry.targetX) ? entry.targetX : entry.x
-            const wy = Number.isFinite(entry.targetY) ? entry.targetY : entry.y
-            const wz = Number.isFinite(entry.targetZ) ? entry.targetZ : entry.z
+            const wx = entry.x
+            const wy = entry.y
+            const wz = entry.z
             const x1 = wx * cy - wz * sy; const z1 = wx * sy + wz * cy; const y1 = wy * cp - z1 * sp; const z2 = wy * sp + z1 * cp
             need = Math.max(need, (Math.abs(x1) * FOCAL) / limitX - z2, (Math.abs(y1) * FOCAL) / limitY - z2, 180 - z2)
           }
@@ -2712,6 +2732,20 @@ const ENGRAM_TYPE_VISUAL_DATA = {"version":1,"geometries":{"icosahedron":{"id":"
             cam.dist = target; cam.targetDist = target; cam.panX = 0; cam.panY = 0; cam.panTargetX = null; cam.panTargetY = null; cam.zoomAnchor = null
             starStore.setZoomPercent(100)
           }
+        }
+        // Re-fit every frame against the live painted positions (auto-spin, right-drag, orbit drift and entrance
+        // moves all change what needs framing), but only grow the distance so the view never pumps. The user's
+        // zoom is scaled by the same factor, keeping the HUD ratio intact.
+        const refitCameraIfNeeded = () => {
+          const target = fitCameraDistance()
+          const prev = cam.defaultDist > 0 ? cam.defaultDist : target
+          if (!(target > prev + 0.5)) return false
+          const k = target / prev
+          cam.defaultDist = target
+          cam.dist = Math.max(STAR_ZOOM_MIN, Math.min(STAR_ZOOM_MAX, cam.dist * k))
+          cam.targetDist = Math.max(STAR_ZOOM_MIN, Math.min(STAR_ZOOM_MAX, cam.targetDist * k))
+          starStore.setZoomPercent(starZoomPercent(cam.defaultDist, cam.dist))
+          return true
         }
         const resize = () => {
           const oldWidth = width
@@ -2915,7 +2949,8 @@ const ENGRAM_TYPE_VISUAL_DATA = {"version":1,"geometries":{"icosahedron":{"id":"
           if (hit.kind === 'aggregate') { starStore.expandAggregate(hit.hit.unit.id); focusAggregateHit(hit.hit); return }
         }
         const onPointerDown = (event) => {
-          if (event.button !== undefined && event.button !== 0) return
+          const rotate = isStarRotatePointer(event)
+          if (event.button !== undefined && event.button !== 0 && !rotate) return
           lastInteraction = nowFn()
           store.autoPauseUntil = 0
           cam.velYaw = 0
@@ -2925,7 +2960,7 @@ const ENGRAM_TYPE_VISUAL_DATA = {"version":1,"geometries":{"icosahedron":{"id":"
             x: event.clientX, y: event.clientY,
             panX: cam.panX, panY: cam.panY,
             yaw: cam.yaw, pitch: cam.pitch,
-            shift: !!event.shiftKey,
+            mode: rotate ? 'rotate' : 'pan',
             moved: false,
             pointerId: event.pointerId,
           }
@@ -2940,12 +2975,11 @@ const ENGRAM_TYPE_VISUAL_DATA = {"version":1,"geometries":{"icosahedron":{"id":"
             const dy = event.clientY - store.dragging.y
             if (Math.hypot(dx, dy) > STAR_DRAG_THRESHOLD) { store.dragMoved = true; store.dragging.moved = true }
             if (store.dragMoved) {
-              const shift = event.shiftKey !== undefined ? !!event.shiftKey : store.dragging.shift
-              if (shift) {
+              // S3: left-drag pans the camera on both axes; right-drag (or macOS Control+click) is the only rotation gesture.
+              if (store.dragging.mode === 'rotate') {
                 cam.yaw = store.dragging.yaw + dx * 0.006
                 cam.pitch = Math.max(-1.35, Math.min(1.35, store.dragging.pitch + dy * 0.006))
               } else {
-                // m8-P5 (lead decision 4): a plain drag pans the camera; Shift+drag rotates it.
                 cam.panX = store.dragging.panX - dx
                 cam.panY = store.dragging.panY - dy
               }
@@ -2965,12 +2999,17 @@ const ENGRAM_TYPE_VISUAL_DATA = {"version":1,"geometries":{"icosahedron":{"id":"
           starStore.setHover(null)
           if (canvas.style) canvas.style.cursor = 'grab'
         }
+        const onContextMenu = (event) => { if (typeof event.preventDefault === 'function') event.preventDefault() }
         const onPointerUp = (event) => {
           if (canvas.style) canvas.style.cursor = 'grab'
           try { if (canvas.releasePointerCapture && event.pointerId !== undefined) canvas.releasePointerCapture(event.pointerId) } catch (error) {}
           const drag = store.dragging
           store.dragging = null
-          if (drag && drag.moved) { store.autoPauseUntil = nowFn() + 1200; store.lastClick = null; return }
+          if (drag && (drag.moved || drag.mode === 'rotate')) {
+            if (drag.moved) store.autoPauseUntil = nowFn() + 1200
+            store.lastClick = null
+            return
+          }
           const hit = pickAt(event.clientX, event.clientY)
           const clickId = hit === null ? 'empty' : hit.kind === 'node' ? 'node:' + hit.id : hit.kind === 'theme' ? 'theme:' + hit.key : hit.kind === 'aggregate' ? 'agg:' + hit.hit.unit.id : 'root'
           const at = nowFn()
@@ -3017,6 +3056,7 @@ const ENGRAM_TYPE_VISUAL_DATA = {"version":1,"geometries":{"icosahedron":{"id":"
         window.addEventListener('pointerup', onPointerUp)
         canvas.addEventListener('pointerdown', onPointerDown)
         canvas.addEventListener('pointerleave', onPointerLeave)
+        canvas.addEventListener('contextmenu', onContextMenu)
         canvas.addEventListener('wheel', onWheel, { passive: false })
         if (canvas.style) canvas.style.cursor = 'grab'
         let pinchDistance = 0
@@ -3106,6 +3146,8 @@ const ENGRAM_TYPE_VISUAL_DATA = {"version":1,"geometries":{"icosahedron":{"id":"
           store.viewYaw = Math.sin(store.t * 0.9) * 0.012 * calm
           store.viewPitch = Math.cos(store.t * 0.7) * 0.007 * calm
           if (rotation !== 0 && store.dragging === null && now > (store.autoPauseUntil || 0)) cam.yaw += rotation * dt
+          // S2 (decision ③): auto-spin and right-drag change the camera angle — keep the framing fitted to it.
+          refitCameraIfNeeded()
           const cx = width / 2
           const cy = height / 2
           const cameraTrig = {
@@ -3753,12 +3795,13 @@ const ENGRAM_TYPE_VISUAL_DATA = {"version":1,"geometries":{"icosahedron":{"id":"
           if (visibilityObserver !== null) visibilityObserver.disconnect()
           canvas.removeEventListener('pointerdown', onPointerDown)
           canvas.removeEventListener('pointerleave', onPointerLeave)
+          canvas.removeEventListener('contextmenu', onContextMenu)
           canvas.removeEventListener('wheel', onWheel)
           canvas.removeEventListener('touchstart', onTouchStart)
           canvas.removeEventListener('touchmove', onTouchMove)
           canvas.removeEventListener('touchend', onTouchEnd)
           canvas.removeEventListener('touchcancel', onTouchEnd)
-          if (starStore.render) starStore.render.aggregateHits = []
+          if (starStore.render) { starStore.render.aggregateHits = []; if (starStore.render.nodes === store.nodes) starStore.render.nodes = null }
         }
       }, [data, layout, flags.labels, flags.relations, flags.motion, flags.breathing, flags.stardust, flags.lod])
       const onCanvasKey = (event) => {
@@ -5736,7 +5779,7 @@ const ENGRAM_TYPE_VISUAL_DATA = {"version":1,"geometries":{"icosahedron":{"id":"
         STAR_SWITCH_IDS, STAR_ENTRY_MOTION_SWITCH, STAR_LOD_SWITCH,
         STAR_DENSITY_SPARSE_MAX, STAR_DENSITY_DENSE_MAX, STAR_DENSITY_MIN_SPACING,
         planStarDensity, layoutGraph, starViewportRect,
-        starPhaseReduce, starSpreadStart, starSpreadTransform, starSpreadProgress, normalizeStarWheelDelta, starWheelFactor, applyStarZoomAnchor, starZoomPercent,
+        starPhaseReduce, starSpreadStart, starSpreadTransform, starSpreadProgress, normalizeStarWheelDelta, starWheelFactor, isStarRotatePointer, applyStarZoomAnchor, starZoomPercent,
         classifyStarNode, starLayerOf, starThemeKey, starNodeThemeKey, defaultExpandedThemeId, planStarReveal, nextRevealBatch, shouldDegradeStarReveal, planStarLod, planStarFocusView,
         getStarState: () => starStore.state,
         getStarCamera: () => starStore.camera,

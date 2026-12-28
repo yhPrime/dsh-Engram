@@ -35,7 +35,7 @@ const plain = (value) => JSON.parse(JSON.stringify(value));
 
 function fakeCanvas(options = {}) {
   const rect = { left: 0, top: 0, width: 1280, height: 800, ...(options.rect || {}) };
-  const state = { ops: [], arcs: [], texts: [], gradients: [], transforms: [], listeners: {}, listenerOptions: {}, removed: [], opsCount: 0 };
+  const state = { ops: [], arcs: [], texts: [], gradients: [], transforms: [], listeners: {}, listenerOptions: {}, removed: [], opsCount: 0, capture: { set: [], release: [] } };
   const bump = () => { state.opsCount += 1; if (options.onOp) options.onOp(state.opsCount); };
   const makeGradient = (...a) => { const g = { args: a, stops: [], addColorStop(offset, color) { this.stops.push([offset, color]); } }; state.gradients.push(g); return g; };
   const ctx = {
@@ -50,10 +50,10 @@ function fakeCanvas(options = {}) {
     setLineDash() {}, drawImage() {}, rect() {}, roundRect() { state.ops.push(['roundRect']); },
     measureText(t) { return { width: String(t).length * 6.5 }; },
   };
-  const canvas = { width: 960, height: 560, style: {}, getContext() { return ctx; }, getBoundingClientRect() { return { ...rect }; }, setPointerCapture() {}, releasePointerCapture() {},
+  const canvas = { width: 960, height: 560, style: {}, getContext() { return ctx; }, getBoundingClientRect() { return { ...rect }; }, setPointerCapture(id) { state.capture.set.push(id); }, releasePointerCapture(id) { state.capture.release.push(id); },
     addEventListener(t, f, o) { (state.listeners[t] = state.listeners[t] || []).push(f); state.listenerOptions[t] = o; },
     removeEventListener(t, f) { state.listeners[t] = (state.listeners[t] || []).filter((x) => x !== f); state.removed.push(t); } };
-  return { canvas, ctx, state, setRect(next) { Object.assign(rect, next); }, dispatch(t, event) { for (const f of [...(state.listeners[t] || [])]) f(event); } };
+  return { canvas, ctx, state, capture: state.capture, setRect(next) { Object.assign(rect, next); }, dispatch(t, event) { for (const f of [...(state.listeners[t] || [])]) f(event); } };
 }
 
 function loadClient(options) {
@@ -553,12 +553,34 @@ test('VC-STAR-7 wheel zoom: normalized delta, clamped target, pointer anchor hel
   canvasNode.props.onKeyDown({ key: '0', preventDefault() {} }); assert.equal(cam.dist, cam.defaultDist); assert.equal(cam.panX, 0); assert.equal(cam.yaw, -0.42); assert.equal(cam.pitch, 0.26);
 });
 
-test('VC-STAR-8 drag pans by default, click is suppressed beyond the threshold, Shift+drag rotates, layers pan/pinch work', async () => {
-  const app = await boot({ starView: activeStar() }); const opened = await openOverlay(app, { frames: 36 }); const surface = opened.surface; const cam = app.star.getStarCamera();
+test('VC-STAR-8 left-drag pans both axes, right-drag rotates (contextmenu blocked, pitch clamped, macOS Control+click equivalent), Shift+drag no longer rotates, layers pan/rotate/pinch work', async () => {
+  const app = await boot({ starView: activeStar() }); const opened = await openOverlay(app, { frames: 36 }); const surface = opened.surface; const cam = app.star.getStarCamera(); const star = app.star;
+  const dict = app.env.dicts.get('engram');
+  // the interaction copy now matches the gestures in both locales, and the HUD renders that copy
+  assert.equal(dict.en['star.interactionHint'], 'Left-drag to pan, right-drag to rotate, scroll to zoom, double-click a node to focus, double-click empty space to reset, F focuses the selection and 0 resets the view. Arrow keys step through the visible units.');
+  assert.equal(dict.zh['star.interactionHint'], '左键拖动平移，右键拖动旋转，滚轮缩放，双击节点聚焦，双击空白处复位，F 聚焦当前选中，0 重置视角；方向键逐个浏览可见单元。');
+  assert.equal(dict.en['star.interactionHint'].includes('Shift'), false, 'no stale Shift+drag hint');
+  assert.equal(dict.zh['star.interactionHint'].includes('Shift'), false, 'no stale Shift+drag hint (zh)');
+  assert.ok(dict.en['star.description'].includes('Left-drag to pan, right-drag to rotate') && dict.zh['star.description'].includes('左键拖动平移，右键拖动旋转'), 'the overlay description follows the same contract');
+  const hintNode = opened.overlayTree.find((n) => n.props && n.props.className === 'engram-star-hint');
+  assert.ok(hintNode, 'HUD shows the interaction hint');
+  assert.equal(textOf(hintNode), dict.en['star.interactionHint']);
+  // pure gesture classifier: right button and macOS Control+click rotate; Shift is not a rotation modifier anymore
+  assert.equal(star.isStarRotatePointer({ button: 2 }), true);
+  assert.equal(star.isStarRotatePointer({ button: 0, ctrlKey: true }), true, 'macOS Control+click is equivalent to right-click');
+  assert.equal(star.isStarRotatePointer({ button: 2, ctrlKey: true }), true);
+  assert.equal(star.isStarRotatePointer({ button: 0 }), false);
+  assert.equal(star.isStarRotatePointer({ button: 0, shiftKey: true }), false, 'Shift+left is not a rotation gesture');
+  assert.equal(star.isStarRotatePointer({ button: 1 }), false);
+  assert.equal(star.isStarRotatePointer(null), false);
+  // the canvas blocks the browser context menu in the orbit renderer
+  assert.equal(typeof surface.state.listeners.contextmenu?.[0], 'function');
+  let menuPrevented = 0; surface.dispatch('contextmenu', { preventDefault() { menuPrevented += 1; } });
+  assert.equal(menuPrevented, 1, 'orbit canvas intercepts contextmenu');
   assert.equal(surface.canvas.style.cursor, 'grab');
   pointerDown(surface, 600, 400); assert.equal(surface.canvas.style.cursor, 'grabbing');
   pointerMove(app, 640, 420);
-  assert.equal(cam.panX, -40); assert.equal(cam.panY, -20); assert.equal(cam.yaw, -0.42); assert.equal(cam.pitch, 0.26, 'plain drag does not rotate');
+  assert.equal(cam.panX, -40); assert.equal(cam.panY, -20); assert.equal(cam.yaw, -0.42); assert.equal(cam.pitch, 0.26, 'plain left drag pans both axes and does not rotate');
   assert.equal(app.star.getStarState().selectedId, null);
   pointerUp(app, 640, 420); assert.equal(app.star.getStarState().selectedId, null, 'drag release does not click-select');
   assert.equal(app.star.getStarState().hover, null); assert.equal(surface.canvas.style.cursor, 'grab');
@@ -566,25 +588,149 @@ test('VC-STAR-8 drag pans by default, click is suppressed beyond the threshold, 
   pointerDown(surface, spot.x, spot.y); pointerMove(app, spot.x + 2, spot.y + 1); pointerUp(app, spot.x + 2, spot.y + 1);
   assert.equal(app.star.getStarState().selectedId, spot.id, 'sub-threshold movement is still a click');
   clickAt(app, 6, 6); assert.equal(app.star.getStarState().selectedId, null, 'clicking empty space clears the selection');
+  // right-drag rotates the star map itself: yaw/pitch with sensitivity 0.006, pan untouched, no click-select on release
   const before = { yaw: cam.yaw, pitch: cam.pitch, panX: cam.panX, panY: cam.panY };
-  pointerDown(surface, 300, 300, { shiftKey: true }); pointerMove(app, 350, 310, { shiftKey: true }); pointerUp(app, 350, 310);
-  assert.ok(Math.abs(cam.yaw - (before.yaw + 50 * 0.006)) < 1e-9); assert.ok(Math.abs(cam.pitch - (before.pitch + 10 * 0.006)) < 1e-9);
-  assert.equal(cam.panX, before.panX); assert.equal(cam.panY, before.panY);
+  pointerDown(surface, 300, 300, { button: 2, pointerId: 9 });
+  assert.equal(surface.capture.set.includes(9), true, 'right-drag captures the pointer');
+  pointerMove(app, 350, 310, { button: 2, pointerId: 9 });
+  assert.ok(Math.abs(cam.yaw - (before.yaw + 50 * 0.006)) < 1e-9, 'right-drag yaw uses sensitivity 0.006');
+  assert.ok(Math.abs(cam.pitch - (before.pitch + 10 * 0.006)) < 1e-9, 'right-drag pitch uses sensitivity 0.006');
+  assert.equal(cam.panX, before.panX); assert.equal(cam.panY, before.panY, 'right-drag never pans');
+  pointerUp(app, 2500, 2500, { button: 2, pointerId: 9 });
+  assert.equal(surface.capture.release.includes(9), true, 'pointer capture is released even when the pointer ends outside the canvas');
+  assert.equal(app.star.getStarState().selectedId, null, 'a right-drag never click-selects');
+  // pitch is clamped to [-1.35, 1.35]
+  pointerDown(surface, 300, 300, { button: 2 }); pointerMove(app, 300, 1300, { button: 2 }); pointerUp(app, 300, 1300, { button: 2 });
+  assert.equal(cam.pitch, 1.35, 'right-drag pitch clamps at +1.35'); assert.equal(cam.yaw, before.yaw + 50 * 0.006, 'vertical right-drag leaves yaw alone');
+  pointerDown(surface, 300, 300, { button: 2 }); pointerMove(app, 300, -700, { button: 2 }); pointerUp(app, 300, -700, { button: 2 });
+  assert.equal(cam.pitch, -1.35, 'right-drag pitch clamps at -1.35');
+  // a plain right-click (no drag) neither selects nor focuses
+  pointerDown(surface, 5, 5, { button: 2 }); pointerUp(app, 5, 5, { button: 2 });
+  assert.equal(app.star.getStarState().selectedId, null, 'right-click without movement does not select');
+  assert.equal(app.star.getStarState().focusSeq, 0, 'right-click without movement does not focus');
+  // macOS Control+click drag behaves exactly like right-drag
+  const ctrlBefore = { yaw: cam.yaw, pitch: cam.pitch, panX: cam.panX, panY: cam.panY };
+  pointerDown(surface, 300, 300, { button: 0, ctrlKey: true }); pointerMove(app, 320, 305, { button: 0, ctrlKey: true }); pointerUp(app, 320, 305, { button: 0, ctrlKey: true });
+  assert.ok(Math.abs(cam.yaw - (ctrlBefore.yaw + 20 * 0.006)) < 1e-9, 'Control+click drag rotates yaw');
+  assert.ok(Math.abs(cam.pitch - (-1.35 + 5 * 0.006)) < 1e-9, 'Control+click drag rotates pitch');
+  assert.equal(cam.panX, ctrlBefore.panX); assert.equal(cam.panY, ctrlBefore.panY, 'Control+click drag never pans');
+  // Shift+left-drag rotation is deleted: Shift is just a plain pan modifier now
+  const shiftBefore = { yaw: cam.yaw, pitch: cam.pitch, panX: cam.panX, panY: cam.panY };
+  pointerDown(surface, 300, 300, { shiftKey: true }); pointerMove(app, 350, 310, { shiftKey: true }); pointerUp(app, 350, 310, { shiftKey: true });
+  assert.equal(cam.yaw, shiftBefore.yaw, 'Shift+left-drag no longer rotates yaw');
+  assert.equal(cam.pitch, shiftBefore.pitch, 'Shift+left-drag no longer rotates pitch');
+  assert.equal(cam.panX, shiftBefore.panX - 50, 'Shift+left-drag pans on x'); assert.equal(cam.panY, shiftBefore.panY - 10, 'Shift+left-drag pans on y');
   app.star.getStarStore().setLayout('layers'); let ovTree = app.renderOverlay(); app.commit();
   let stageTree = app.renderStage(ovTree); const layerCanvas = canvasOf(stageTree); assert.equal(layerCanvas.props['data-engram-star-renderer'], 'star-sea-layers');
   const surface2 = fakeCanvas(); layerCanvas.props.ref.current = surface2.canvas; app.commit(); app.pump(30, 16);
-  app.surface = surface2; const panBefore = { panX: cam.panX, panY: cam.panY, yaw: cam.yaw };
+  app.surface = surface2; const panBefore = { panX: cam.panX, panY: cam.panY, yaw: cam.yaw, pitch: cam.pitch };
   pointerDown(surface2, 600, 400); pointerMove(app, 650, 410); pointerUp(app, 650, 410);
-  assert.equal(cam.panX, panBefore.panX - 50); assert.equal(cam.panY, panBefore.panY - 10); assert.equal(cam.yaw, panBefore.yaw, 'layers plain drag pans');
-  const rotBefore = { yaw: cam.yaw, pitch: cam.pitch, panX: cam.panX };
-  pointerDown(surface2, 300, 300, { shiftKey: true }); pointerMove(app, 320, 305, { shiftKey: true }); pointerUp(app, 320, 305);
-  assert.ok(Math.abs(cam.yaw - (rotBefore.yaw + 20 * 0.006)) < 1e-9); assert.equal(cam.panX, rotBefore.panX);
+  assert.equal(cam.panX, panBefore.panX - 50); assert.equal(cam.panY, panBefore.panY - 10); assert.equal(cam.yaw, panBefore.yaw, 'layers left-drag pans');
+  assert.equal(cam.pitch, panBefore.pitch, 'layers left-drag does not rotate');
+  // layers: Shift+left-drag is also a plain pan now
+  const shiftLayer = { yaw: cam.yaw, pitch: cam.pitch, panX: cam.panX, panY: cam.panY };
+  pointerDown(surface2, 300, 300, { shiftKey: true }); pointerMove(app, 310, 305, { shiftKey: true }); pointerUp(app, 310, 305, { shiftKey: true });
+  assert.equal(cam.yaw, shiftLayer.yaw); assert.equal(cam.pitch, shiftLayer.pitch, 'layers Shift+left-drag no longer rotates');
+  assert.equal(cam.panX, shiftLayer.panX - 10); assert.equal(cam.panY, shiftLayer.panY - 5, 'layers Shift+left-drag pans');
+  // layers: right-drag rotates yaw/pitch, keeps pan, blocks the context menu; Control+click is equivalent
+  assert.equal(typeof surface2.state.listeners.contextmenu?.[0], 'function');
+  let layerMenu = 0; surface2.dispatch('contextmenu', { preventDefault() { layerMenu += 1; } });
+  assert.equal(layerMenu, 1, 'layers canvas intercepts contextmenu');
+  const rotBefore = { yaw: cam.yaw, pitch: cam.pitch, panX: cam.panX, panY: cam.panY };
+  pointerDown(surface2, 300, 300, { button: 2, pointerId: 11 }); pointerMove(app, 320, 305, { button: 2, pointerId: 11 }); pointerUp(app, 320, 305, { button: 2, pointerId: 11 });
+  assert.ok(Math.abs(cam.yaw - (rotBefore.yaw + 20 * 0.006)) < 1e-9, 'layers right-drag rotates yaw');
+  assert.ok(Math.abs(cam.pitch - (rotBefore.pitch + 5 * 0.006)) < 1e-9, 'layers right-drag rotates pitch');
+  assert.equal(cam.panX, rotBefore.panX); assert.equal(cam.panY, rotBefore.panY, 'layers right-drag never pans');
+  assert.equal(surface2.capture.set.includes(11), true, 'layers right-drag captures the pointer');
+  pointerDown(surface2, 300, 300, { button: 0, ctrlKey: true }); pointerMove(app, 320, 305, { button: 0, ctrlKey: true }); pointerUp(app, 320, 305, { button: 0, ctrlKey: true });
+  assert.ok(Math.abs(cam.yaw - (rotBefore.yaw + 40 * 0.006)) < 1e-9, 'layers Control+click drag rotates like right-drag');
+  pointerDown(surface2, 300, 300, { button: 0, ctrlKey: true }); pointerMove(app, 300, 900, { button: 0, ctrlKey: true }); pointerUp(app, 300, 900, { button: 0, ctrlKey: true });
+  assert.equal(cam.pitch, 1.35, 'layers right-drag pitch clamps at +1.35');
   let pinchPrevented = 0; const touch = (touches) => ({ touches, preventDefault() { pinchPrevented += 1; } });
   surface2.dispatch('touchstart', touch([{ clientX: 100, clientY: 100 }, { clientX: 200, clientY: 100 }]));
   const pinchTargetBefore = cam.targetDist;
   surface2.dispatch('touchmove', touch([{ clientX: 120, clientY: 100 }, { clientX: 180, clientY: 100 }]));
   assert.ok(cam.targetDist > pinchTargetBefore, 'pinch out increases the target distance'); assert.ok(pinchPrevented >= 2);
   surface2.dispatch('touchend', { touches: [] });
+});
+
+test('M81-STAR-5 camera auto-refit under spin: angle drift re-fits the camera so no node rotates out of view, rotation ignores ui.star-map.motion off, and a manual zoom keeps its ratio', async () => {
+  const W = 1280; const H = 800;
+  const view = activeStar({ nodeCount: 30, themeCount: 4, switches: { motion: true } });
+  const app = await boot({ starView: view }); await openOverlay(app, { frames: 0, pump: false });
+  const cam = app.star.getStarCamera(); const star = app.star; const store = star.getStarStore();
+  assert.equal(star.getStarState().flags.motion, true, 'fixture runs the idle auto-spin');
+  app.pump(60, 16);
+  // every painted entry is the renderer's own projected state; the draw pass culls at canvas bounds + 60px.
+  const painted = () => {
+    const list = [];
+    const entries = store.render && store.render.nodes ? store.render.nodes : new Map();
+    for (const entry of entries.values()) {
+      const node = entry.node;
+      if (node.kind === 'experience' && entry.visible === false) continue;
+      if (entry.alpha <= 0.01 || entry.aggregated) continue;
+      if (entry.revealAlpha === undefined || entry.revealAlpha <= 0.001) continue;
+      list.push(entry);
+    }
+    return list;
+  };
+  const culled = () => painted().filter((entry) => entry.screenX < -60 || entry.screenX > W + 60 || entry.screenY < -60 || entry.screenY > H + 60).map((entry) => [entry.node.id || entry.node.kind, Math.round(entry.screenX), Math.round(entry.screenY)]);
+  const offCanvas = () => painted().filter((entry) => entry.screenX < 0 || entry.screenX > W || entry.screenY < 0 || entry.screenY > H).map((entry) => [entry.node.id || entry.node.kind, Math.round(entry.screenX), Math.round(entry.screenY)]);
+  assert.ok(painted().length > 10, 'entering the star map paints the root, themes and expanded atoms');
+  assert.deepEqual(culled(), [], 'the first painted frame keeps every node inside the cull window');
+  assert.deepEqual(offCanvas(), [], 'and inside the viewport');
+  // Spin the rendered angle through a full turn in 5° steps: each step is exactly the drift the idle auto-rotation produces.
+  const initialDefault = cam.defaultDist; let lastDefault = cam.defaultDist; let refits = 0; const worst = { x: 0, y: 0 };
+  for (let step = 0; step < 72; step += 1) {
+    cam.yaw += Math.PI / 36; app.pump(1, 16);
+    assert.deepEqual(culled(), [], 'no node rotates out of view at step ' + step);
+    assert.deepEqual(offCanvas(), [], 'no node leaves the viewport at step ' + step);
+    for (const entry of painted()) { worst.x = Math.max(worst.x, Math.abs(entry.screenX - W / 2)); worst.y = Math.max(worst.y, Math.abs(entry.screenY - H / 2)); }
+    if (cam.defaultDist > lastDefault + 0.5) { refits += 1; lastDefault = cam.defaultDist; }
+  }
+  assert.ok(refits >= 1, 'out-of-fit angles trigger automatic re-framing (' + refits + ' refits)');
+  assert.ok(cam.defaultDist > initialDefault, 'the fit distance grew to cover the widest swept angle (' + initialDefault.toFixed(1) + ' -> ' + cam.defaultDist.toFixed(1) + ')');
+  assert.ok(worst.x < W / 2 && worst.y < H / 2, 'even the widest painted offset stays on the canvas: ' + JSON.stringify(worst));
+  assert.equal(star.starZoomPercent(cam.defaultDist, cam.dist), 100, 'without manual zoom the HUD stays at the 100% fit');
+  assert.ok(Math.abs(cam.dist - cam.defaultDist) < 1e-6, 'without manual zoom the camera distance follows the refit');
+  // A refit also happens without any pointer event when the idle spin moves the angle (single large drift step).
+  const beforeDrift = cam.defaultDist; cam.yaw += 0.35; app.pump(1, 16);
+  assert.ok(cam.defaultDist >= beforeDrift, 'the frame loop re-fits after angle drift on its own');
+  assert.deepEqual(culled(), [], 'still nothing is culled after the drift step');
+  // ui.star-map.motion off: no auto-spin, but the manual right-drag rotation still works.
+  const still = await boot({ starView: activeStar({ nodeCount: 12, themeCount: 3 }) });
+  const stillOpen = await openOverlay(still, { frames: 36 });
+  const sCam = still.star.getStarCamera();
+  assert.equal(still.star.getStarState().flags.motion, false);
+  const stillYaw = sCam.yaw; still.pump(30, 16);
+  assert.equal(sCam.yaw, stillYaw, 'motion off: the camera does not auto-spin');
+  pointerDown(stillOpen.surface, 400, 300, { button: 2 }); pointerMove(still, 440, 320, { button: 2 }); pointerUp(still, 440, 320, { button: 2 });
+  assert.ok(Math.abs(sCam.yaw - (stillYaw + 40 * 0.006)) < 1e-9, 'motion off: right-drag rotation is not gated by the motion switch');
+  assert.ok(Math.abs(sCam.pitch - (0.26 + 20 * 0.006)) < 1e-9, 'motion off: right-drag pitch is not gated by the motion switch');
+  // ui.star-map.motion on: the idle spin advances the angle and right-drag still adds rotation on top of it.
+  const moving = await boot({ starView: activeStar({ nodeCount: 12, themeCount: 3, switches: { motion: true } }) });
+  const movingOpen = await openOverlay(moving, { frames: 36 });
+  const mCam = moving.star.getStarCamera();
+  const spinYaw = mCam.yaw; moving.pump(10, 16);
+  assert.ok(mCam.yaw > spinYaw, 'motion on: the idle camera auto-orbits');
+  const dragYaw = mCam.yaw; const dragPitch = mCam.pitch;
+  pointerDown(movingOpen.surface, 400, 300, { button: 2 }); pointerMove(moving, 450, 320, { button: 2 });
+  assert.ok(Math.abs(mCam.yaw - (dragYaw + 50 * 0.006)) < 1e-9, 'motion on: right-drag rotation still applies');
+  assert.ok(Math.abs(mCam.pitch - (dragPitch + 20 * 0.006)) < 1e-9, 'motion on: right-drag pitch still applies');
+  pointerUp(moving, 450, 320, { button: 2 });
+  // Manual zoom survives an angle refit: the fit factor scales dist and defaultDist together.
+  const zoomed = await boot({ starView: activeStar({ nodeCount: 40, themeCount: 8, switches: { motion: true } }) });
+  const zoomedOpen = await openOverlay(zoomed, { frames: 20 });
+  const zCam = zoomed.star.getStarCamera();
+  zoomedOpen.surface.dispatch('wheel', { deltaY: 120, clientX: W / 2, clientY: H / 2, preventDefault() {} });
+  zoomed.pump(40, 16);
+  const pctBefore = zoomed.star.getStarState().zoomPercent; const zDistBefore = zCam.dist; const zDefBefore = zCam.defaultDist;
+  assert.ok(pctBefore < 100, 'wheel-out zoomed the view relative to the fit: ' + pctBefore);
+  let grew = false;
+  for (let step = 0; step < 72 && !grew; step += 1) { zCam.yaw += Math.PI / 36; zoomed.pump(1, 16); if (zCam.defaultDist > zDefBefore + 0.5) grew = true; }
+  assert.equal(grew, true, 'the sweep forced at least one refit');
+  assert.equal(zoomed.star.getStarState().zoomPercent, pctBefore, 'the user zoom ratio survives an angle refit');
+  assert.ok(zCam.dist > zDistBefore, 'the camera distance scales with the fit so the framing stays consistent');
 });
 
 test('VC-STAR-9 double-click focuses a node, empty double-click resets, drag-then-click does not focus, keyboard F/0, aggregate expand', async () => {
