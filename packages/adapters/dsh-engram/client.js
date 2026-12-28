@@ -1639,9 +1639,11 @@ const ENGRAM_TYPE_VISUAL_DATA = {"version":1,"geometries":{"icosahedron":{"id":"
         level, nodeCount: count, themeCount: themes, width, height,
         minSpacing: STAR_DENSITY_MIN_SPACING[level],
         clusterGap: level === 'sparse' ? 34 : level === 'dense' ? 40 : 48,
-        // Dense graphs aggregate at the fit/mid posture only. Once the user zooms into the
-        // near band (ratio <= STAR_LOD_RATIO_MID), the density boost releases and individuals
-        // are shown; selecting, hovering or expanding a group also keeps individuals visible.
+        // Density metadata only: the tiers drive spacing and camera padding. The density boost
+        // never changes the LOD level — the default/mid posture keeps active/pending nodes as
+        // individuals and only aggregates dormant ones; far aggregation (which also folds
+        // non-dormant nodes) requires zooming out past STAR_LOD_RATIO_FAR. Selecting, hovering
+        // or expanding a group also keeps individuals visible.
         aggregationAtFit: level === 'sparse' ? 'near' : 'far',
         densityBoost: level !== 'sparse',
       };
@@ -1792,9 +1794,11 @@ const ENGRAM_TYPE_VISUAL_DATA = {"version":1,"geometries":{"icosahedron":{"id":"
       else if (Number(cam.fitDist) > 0 && Number.isFinite(Number(cam.dist))) ratio = Number(cam.dist) / Number(cam.fitDist);
       const density = planStarDensity(viewNodes.length, themes.length, viewport);
       const baseLevel = !enabled ? 'near' : ratio > STAR_LOD_RATIO_FAR ? 'far' : ratio > STAR_LOD_RATIO_MID ? 'mid' : 'near';
-      // Density may lift the default/mid posture to far, but it is never a hard floor:
-      // zooming in past STAR_LOD_RATIO_MID yields baseLevel 'near' and shows individuals.
-      const level = enabled && density.densityBoost && baseLevel === 'mid' ? 'far' : baseLevel;
+      // Density never lifts the default/mid posture to far. At the fit posture (ratio 1, baseLevel 'mid')
+      // only dormant nodes aggregate; every active/pending node stays an individual so the default view is
+      // the real star field. Folding non-dormant nodes happens only after the user zooms out into the far
+      // band (ratio > STAR_LOD_RATIO_FAR). density is still reported as metadata for callers that read it.
+      const level = baseLevel;
       const forced = new Set((Array.isArray(options.forcedIds) ? options.forcedIds : []).map((id) => String(id)));
       const expanded = new Set((Array.isArray(options.expandedAggregates) ? options.expandedAggregates : []).map((id) => String(id)));
       const grid = Number.isFinite(Number(options.gridSize)) && Number(options.gridSize) > 0 ? Number(options.gridSize) : STAR_LOD_GRID;

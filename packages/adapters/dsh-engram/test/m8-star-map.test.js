@@ -913,6 +913,11 @@ test('VC-STAR-12 planStarLod: near/mid/far levels, exact conservation, forced no
   for (const unit of mid.aggregates) assert.ok(unit.memberIds.every((id) => ['retired', 'superseded', 'rejected', 'stale', 'expired'].includes(view.nodes.find((n) => n.id === id).state)), 'mid only aggregates dormant nodes');
   const individualIds = mid.units.filter((u) => u.kind === 'node').map((u) => u.id).sort();
   assert.deepEqual(plain(individualIds), ['e-pend', 'm-act', 'r-pend'], 'mid keeps active and pending nodes as individuals');
+  // Default fit posture (dist == fitDist, so ratio 1): the mid band, never lifted to far by density.
+  const fit = star.planStarLod(view, null, { dist: 900, fitDist: 900 }, { width: 1280, height: 800 }, { enabled: true });
+  assert.equal(fit.lodLevel, 'mid'); assert.equal(fit.forcedByDensity, false); assert.equal(fit.ratio, 1); check(fit);
+  assert.deepEqual(plain(fit.units.filter((u) => u.kind === 'node').map((u) => u.id).sort()), ['e-pend', 'm-act', 'r-pend'], 'fit posture keeps every active and pending node as an individual');
+  for (const unit of fit.aggregates) assert.ok(unit.memberIds.every((id) => ['retired', 'superseded', 'rejected', 'stale', 'expired'].includes(view.nodes.find((n) => n.id === id).state)), 'fit posture aggregates only dormant nodes');
   const forced = star.planStarLod(view, null, { ratio: 1.1 }, { width: 1280, height: 800 }, { enabled: true, forcedIds: ['m-d1'] });
   check(forced); assert.ok(forced.units.some((u) => u.kind === 'node' && u.id === 'm-d1'), 'forced nodes are never swallowed');
   const far = star.planStarLod(view, null, { ratio: 2 }, { width: 1280, height: 800 }, { enabled: true });
@@ -1091,19 +1096,24 @@ test('VC-STAR-16 reduced-motion and ui.star-map.enter-motion=false skip spread/r
   assert.ok(css.includes('transition: none;') && css.includes('transition: none !important; animation: none !important;'), 'baseline reduced-motion rules stay');
 });
 
-test('VC-STAR-17 1200-node overlay smoke: renders, labels-off zero text, interactions respond, LOD far conserves real counts', async () => {
+test('VC-STAR-17 overlay smoke: 1200-node fit posture shows individuals under labels off and interactions respond; a zoomed-out overlay reaches LOD far and conserves real counts', async () => {
   const big = activeStar({ nodeCount: 1200, themeCount: 60, switches: { motion: true, breathing: true, stardust: true, relations: true, layers: true } });
   const app = await boot({ starView: big }); const opened = await openOverlay(app, { frames: 46 }); const surface = opened.surface;
   assert.equal(app.star.getStarState().reveal, 'done'); assert.equal(app.star.getStarState().flags.labels, false);
-  assert.ok(surface.state.texts.length > 0 && surface.state.texts.every(([value]) => /^\d+$/.test(String(value))), 'labels off draws only aggregate count badges, never node titles');
+  assert.equal(surface.state.texts.length, 0, 'labels off draws no text at fit: every node is an individual and there are no aggregate count badges yet');
   assert.ok(surface.state.arcs.length > 500, 'the star sea paints many halos/stars'); assert.ok(surface.state.ops.length > 1000);
-  // LOD far: real counts conserved, aggregate units reduce the unit set
-  const cam = app.star.getStarCamera(); cam.zoomAnchor = null; cam.panTargetX = null; cam.panTargetY = null; cam.targetDist = Math.min(3200, cam.defaultDist * 1.6); cam.dist = cam.targetDist;
-  app.pump(3, 16); const snapshot = app.star.getStarStore().lodSnapshot; assert.ok(snapshot); assert.equal(snapshot.lodLevel, 'far');
-  const expandedKey = app.star.getStarState().expandedThemeId; const expandedNodes = big.data.nodes.filter((n) => n.themeId === expandedKey).length;
-  const total = snapshot.units.reduce((acc, unit) => acc + unit.count, 0); assert.equal(total, expandedNodes, 'LOD never loses nodes of the expanded theme');
-  assert.ok(snapshot.units.length < expandedNodes, 'far zoom uses aggregate units'); assert.ok(snapshot.aggregates.length > 0);
-  for (const unit of snapshot.aggregates) assert.equal(unit.count, unit.memberIds.length);
+  // Default fit posture (no zoom yet, ratio 1): the first view shows every visible node as an individual, never far aggregates.
+  const fitSnap = app.star.getStarStore().lodSnapshot; assert.ok(fitSnap);
+  const fitExpandedKey = app.star.getStarState().expandedThemeId; const fitVisibleNodes = big.data.nodes.filter((n) => n.themeId === fitExpandedKey).length;
+  assert.equal(fitSnap.lodLevel, 'mid', 'the default fit posture stays in the mid band');
+  assert.equal(fitSnap.forcedByDensity, false, 'density does not lift the fit posture to far');
+  assert.equal(fitSnap.aggregates.length, 0, 'all-active nodes stay individual at fit');
+  assert.equal(fitSnap.units.length, fitVisibleNodes, 'fit posture shows every visible node as an individual');
+  assert.ok(fitSnap.units.every((unit) => unit.kind === 'node' && unit.count === 1));
+  assert.equal(fitSnap.ratio, 1, 'the snapshot was taken at the fit camera ratio');
+  // For 1200 nodes the fit distance is already clamped at STAR_ZOOM_MAX (3200), so zooming out cannot pass the 1.35 far ratio:
+  // this default view stays mid and keeps every active node individual. Far folding is exercised on the zoomable overlay below,
+  // and dense far conservation at the planner level is covered by VC-STAR-12 and M81-STAR-6.
   // double-click focus and ESC close still respond
   const off = surface.state.ops.length; app.pump(1, 16); const spots = frameSpots(surface, off); assert.ok(spots.length > 0);
   const seq = app.star.getStarState().focusSeq; clickAt(app, spots[0].x, spots[0].y); clickAt(app, spots[0].x, spots[0].y);
@@ -1112,6 +1122,23 @@ test('VC-STAR-17 1200-node overlay smoke: renders, labels-off zero text, interac
   app.document.fire('keydown', { key: 'Escape', preventDefault() {}, stopPropagation() {} });
   assert.equal(app.star.getStarState().phase, 'closing'); app.renderOverlay(); app.commit(); app.pump(14, 16);
   assert.equal(app.star.getStarState().open, false, 'ESC closes the 1200-node overlay');
+  // A smaller overlay whose fit distance is below STAR_ZOOM_MAX can genuinely zoom out past 1.35 into LOD far:
+  // real counts stay conserved, aggregates replace the individuals and labels off shows only numeric count badges.
+  const small = activeStar({ nodeCount: 60, themeCount: 3, switches: { motion: true, breathing: true, stardust: true, relations: true, layers: true } });
+  const farApp = await boot({ starView: small }); const farOpened = await openOverlay(farApp, { frames: 46 }); const farSurface = farOpened.surface;
+  assert.equal(farApp.star.getStarState().reveal, 'done'); assert.equal(farApp.star.getStarState().flags.labels, false);
+  const farFit = farApp.star.getStarStore().lodSnapshot; assert.ok(farFit);
+  assert.equal(farFit.lodLevel, 'mid'); assert.equal(farFit.forcedByDensity, false); assert.equal(farFit.aggregates.length, 0, 'fit posture aggregates nothing while every node is active');
+  assert.equal(farSurface.state.texts.length, 0, 'labels off draws no text at fit');
+  const farCam = farApp.star.getStarCamera(); assert.ok(farCam.defaultDist < 3200 / 1.35, 'fixture fit distance leaves room to zoom out past 1.35 inside STAR_ZOOM_MAX (defaultDist ' + farCam.defaultDist + ', dist ' + farCam.dist + ', ratio ' + farFit.ratio + ')');
+  farCam.zoomAnchor = null; farCam.panTargetX = null; farCam.panTargetY = null; farCam.targetDist = Math.min(3200, farCam.defaultDist * 1.6); farCam.dist = farCam.targetDist;
+  farApp.pump(10, 16); const snapshot = farApp.star.getStarStore().lodSnapshot; assert.ok(snapshot);
+  assert.ok(snapshot.ratio > 1.35, 'zooming out settles past the 1.35 far ratio (ratio ' + snapshot.ratio + ')'); assert.equal(snapshot.lodLevel, 'far');
+  assert.ok(farSurface.state.texts.length > 0 && farSurface.state.texts.every(([value]) => /^\d+$/.test(String(value))), 'labels off draws only aggregate count badges after zooming out, never node titles');
+  const expandedKey = farApp.star.getStarState().expandedThemeId; const expandedNodes = small.data.nodes.filter((n) => n.themeId === expandedKey).length;
+  const total = snapshot.units.reduce((acc, unit) => acc + unit.count, 0); assert.equal(total, expandedNodes, 'LOD never loses nodes of the expanded theme');
+  assert.ok(snapshot.units.length < expandedNodes, 'far zoom uses aggregate units'); assert.ok(snapshot.aggregates.length > 0);
+  for (const unit of snapshot.aggregates) assert.equal(unit.count, unit.memberIds.length);
   const second = await boot({ starView: activeStar({ nodeCount: 1200, themeCount: 60 }) }); await openOverlay(second, { frames: 0, pump: false });
   second.pump(1, 16); assert.equal(second.star.getStarState().reveal, 'running');
   let prevented = false; second.surface.dispatch('wheel', { deltaY: -100, clientX: 640, clientY: 400, preventDefault() { prevented = true; } });
@@ -1280,7 +1307,7 @@ test('M81-STAR-2 DPR clarity: physical canvas pixels follow DPR and sprite/vigne
   assert.ok(source.includes("'|dpr:' + dpr + '|'"), 'vignette cache key includes DPR');
 });
 
-test('M81-STAR-3 density tiers: sparse/normal, dense/200 and very-dense/1200 minimum spacing, theme rings and fit-posture aggregation', () => {
+test('M81-STAR-3 density tiers: sparse/normal, dense/200 and very-dense/1200 minimum spacing, theme rings and fit-posture individuals', () => {
   const app = createApp({}); const star = app.star; const visual = app.plugin.__visual;
   const sparse = star.planStarDensity(8, 2, { width: 1280, height: 800 });
   const dense = star.planStarDensity(200, 10, { width: 1280, height: 800 });
@@ -1304,20 +1331,21 @@ test('M81-STAR-3 density tiers: sparse/normal, dense/200 and very-dense/1200 min
       if (Number.isFinite(d) && d < minimum) minimum = d;
     }
     if (count > 1) assert.ok(minimum >= density.minSpacing - 1e-6, density.level + ' minimum spacing: ' + minimum + ' >= ' + density.minSpacing);
-    // Fit/mid posture: dense graphs start aggregated; sparse graph keeps its ordinary ratio tiers.
+    // Fit/mid posture: density metadata never lifts the plan to far; the default fit view keeps every individual.
     const enabledPlan = star.planStarLod(view, null, { ratio: 1.0 }, { width: 1280, height: 800 }, { enabled: true });
     const disabledPlan = star.planStarLod(view, null, { ratio: 0.9 }, { width: 1280, height: 800 }, { enabled: false });
     assert.equal(enabledPlan.density.level, density.level);
-    assert.equal(enabledPlan.lodLevel, count === 8 ? 'mid' : 'far');
-    assert.equal(enabledPlan.forcedByDensity, count !== 8);
+    assert.equal(enabledPlan.lodLevel, 'mid', density.level + ' fit posture stays in the mid band; density never lifts it to far');
+    assert.equal(enabledPlan.forcedByDensity, false, 'density no longer forces the fit posture to far');
     assert.equal(enabledPlan.units.reduce((sum, unit) => sum + unit.count, 0), count, 'aggregation never loses real nodes');
-    if (count > 8) assert.ok(enabledPlan.aggregates.length > 0 && enabledPlan.units.length < count, density.level + ' fit posture uses LOD aggregation');
-    else assert.equal(enabledPlan.units.length, count);
+    assert.equal(enabledPlan.aggregates.length, 0, density.level + ' fit posture aggregates nothing when every node is non-dormant');
+    assert.equal(enabledPlan.units.length, count, density.level + ' fit posture shows every node as an individual');
+    assert.ok(enabledPlan.units.every((unit) => unit.kind === 'node' && unit.count === 1));
     assert.equal(disabledPlan.lodLevel, 'near'); assert.equal(disabledPlan.aggregates.length, 0); assert.equal(disabledPlan.units.length, count, 'ui.star-map.lod=false still disables all density aggregation');
   }
 });
 
-test('M81-STAR-4 zooming in releases dense aggregation: ratios 0.94/0.5/0.1 show every individual, fit posture still aggregates', () => {
+test('M81-STAR-4 zooming in releases dense aggregation: ratios 0.94/0.5/0.1 and the fit posture show every individual', () => {
   const app = createApp({}); const star = app.star;
   for (const [count, themeCount] of [[200, 10], [1200, 60]]) {
     const view = activeStar({ nodeCount: count, themeCount }).data;
@@ -1331,13 +1359,68 @@ test('M81-STAR-4 zooming in releases dense aggregation: ratios 0.94/0.5/0.1 show
       assert.equal(plan.units.reduce((sum, unit) => sum + unit.count, 0), count, 'counts remain conserved after zoom release');
     }
     const fit = star.planStarLod(view, null, { ratio: 1.0 }, { width: 1280, height: 800 }, { enabled: true });
-    assert.equal(fit.lodLevel, 'far'); assert.equal(fit.forcedByDensity, true, 'density boost applies only to the fit/mid posture');
-    assert.ok(fit.aggregates.length > 0 && fit.units.length < count);
+    assert.equal(fit.lodLevel, 'mid', 'fit posture stays in the mid band');
+    assert.equal(fit.forcedByDensity, false, 'density never forces the fit posture');
+    assert.equal(fit.aggregates.length, 0, 'fit posture shows all-active nodes as individuals');
+    assert.equal(fit.units.length, count);
+    assert.ok(fit.units.every((unit) => unit.kind === 'node' && unit.count === 1));
     // Threshold is inclusive on the near side: 0.95 is still an individual view.
     const boundary = star.planStarLod(view, null, { ratio: 0.95 }, { width: 1280, height: 800 }, { enabled: true });
     assert.equal(boundary.lodLevel, 'near'); assert.equal(boundary.units.length, count);
   }
   const source = CLIENT;
-  assert.ok(source.includes("density.densityBoost && baseLevel === 'mid' ? 'far' : baseLevel"), 'density is a fit-posture boost, never a monotonic hard floor');
+  assert.ok(source.includes('const level = baseLevel;'), 'density never lifts the default/mid posture to far');
+  assert.equal(source.includes("density.densityBoost && baseLevel === 'mid' ? 'far' : baseLevel"), false, 'the fit-posture density boost is gone');
+  assert.ok(source.includes('const STAR_LOD_RATIO_FAR = 1.35;'), 'aggregating non-dormant nodes stays gated on zooming out past the far ratio');
   assert.equal(source.includes('lodFloor'), false, 'the misleading hard-floor name is gone from the implementation');
+});
+
+test('M81-STAR-6 real-library LOD fit regression (1435 nodes, one uncategorized/null theme, mostly candidate): fit posture shows every non-dormant node as an individual and aggregates only dormant nodes; far folding starts only after zooming past 1.35', () => {
+  const app = createApp({}); const star = app.star;
+  const count = 1435; const nodes = [];
+  for (let i = 0; i < count; i += 1) {
+    const dormant = i % 12 === 0; const active = !dormant && i % 5 === 0;
+    nodes.push({ id: 'node-' + i, typeId: 'memory.fact', state: dormant ? 'retired' : active ? 'active' : 'candidate', theme: null, themeId: null, title: 'Node ' + i });
+  }
+  // One uncategorized theme whose name is null, mirroring the real library where every node.theme/themeId is null.
+  const themes = [{ id: 'uncategorized', theme: null, label: '', shape: 'sphere', count }];
+  const view = { root: { id: 'engram-root', title: 'Engram', shape: 'icosahedron' }, themes, nodes, edges: [] };
+  const dormantIds = new Set(nodes.filter((n) => n.state === 'retired').map((n) => n.id));
+  const nonDormant = count - dormantIds.size;
+  assert.ok(nonDormant > count * 0.9, 'fixture models a real library dominated by non-dormant candidate nodes');
+  const before = JSON.stringify(view); const viewport = { width: 1280, height: 800 };
+  const idle = star.planStarDensity(count, themes.length, viewport); assert.equal(idle.level, 'very-dense');
+
+  // Default posture: camera at fit distance (dist == fitDist -> ratio 1), LOD enabled, no forced ids.
+  const fit = star.planStarLod(view, null, { dist: 1024, fitDist: 1024 }, viewport, { enabled: true });
+  assert.equal(fit.lodLevel, 'mid', 'default fit posture is the mid band, never lifted to far by density');
+  assert.equal(fit.ratio, 1); assert.equal(fit.enabled, true);
+  assert.equal(fit.density.level, 'very-dense');
+  assert.equal(fit.density.aggregationAtFit, idle.aggregationAtFit, 'density metadata is preserved for callers that read it');
+  assert.equal(fit.density.densityBoost, idle.densityBoost);
+  assert.equal(fit.forcedByDensity, false, 'density boost no longer forces far at fit');
+  const fitNodes = fit.units.filter((u) => u.kind === 'node');
+  assert.equal(fitNodes.length, nonDormant, 'fit shows every non-dormant node as an individual: ' + fitNodes.length + ' of ' + nonDormant);
+  assert.ok(fitNodes.every((u) => u.count === 1 && !dormantIds.has(u.id)), 'no dormant node is shown individually at fit');
+  const fitIds = new Set(fitNodes.map((u) => u.id));
+  for (const node of nodes) assert.equal(fitIds.has(node.id), !dormantIds.has(node.id), 'fit individual membership matches non-dormant status: ' + node.id);
+  assert.ok(fit.aggregates.length > 0, 'dormant nodes still aggregate in the mid band at fit');
+  assert.equal(fit.aggregates.length, 1, 'single theme + single layer folds the dormant nodes into one mid aggregate');
+  for (const unit of fit.aggregates) {
+    assert.equal(unit.count, unit.memberIds.length);
+    assert.ok(unit.memberIds.every((id) => dormantIds.has(id)), 'fit aggregates contain dormant nodes only');
+  }
+  assert.equal(fit.aggregates[0].count, dormantIds.size);
+  assert.equal(fit.units.reduce((sum, u) => sum + u.count, 0), count, 'fit units conserve all 1435 nodes');
+
+  // Still inside the mid band at the 1.35 boundary (strict >): individuals stay the default star field.
+  const boundary = star.planStarLod(view, null, { ratio: 1.35 }, viewport, { enabled: true });
+  assert.equal(boundary.lodLevel, 'mid'); assert.equal(boundary.units.filter((u) => u.kind === 'node').length, nonDormant);
+  // Folding non-dormant nodes starts only once the user zooms out past STAR_LOD_RATIO_FAR.
+  const far = star.planStarLod(view, null, { ratio: 1.36 }, viewport, { enabled: true });
+  assert.equal(far.lodLevel, 'far'); assert.equal(far.aggregates.length, 1); assert.equal(far.aggregates[0].count, count);
+  assert.equal(far.units.length, 1); assert.ok(far.units.length < fit.units.length, 'zooming out collapses the field into aggregates');
+  assert.ok(far.aggregates[0].memberIds.some((id) => !dormantIds.has(id)), 'far folds non-dormant nodes too');
+  assert.equal(far.units.reduce((sum, u) => sum + u.count, 0), count, 'far units conserve all 1435 nodes');
+  assert.equal(JSON.stringify(view), before, 'the 1435-node view is not mutated');
 });
