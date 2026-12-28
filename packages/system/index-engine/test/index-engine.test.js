@@ -89,18 +89,26 @@ test('an unavailable provider leaves vectors null and pauses automatic search wi
   assert.ok(index.searchLexical('关闭句柄').length >= 1);
 });
 
-test('state, type, tags, scope, updatedAfter and asOf filters are applied; automatic search defaults to active state', async (t) => {
+test('state, type, tags, scope, updatedAfter and asOf filters are applied; automatic search defaults to active and candidate', async (t) => {
   const { index } = await boot(t);
   index.upsert(M1);
   index.upsert(doc('draft1', '关闭句柄后再删除草稿临时目录', { state: 'draft', tags: ['windows'] }));
+  index.upsert(doc('candidate1', '关闭句柄后再删除候选临时目录', { state: 'candidate' }));
+  index.upsert(doc('retired1', '关闭句柄后再删除退役临时目录', { state: 'retired' }));
+  index.upsert(doc('rejected1', '关闭句柄后再删除拒绝临时目录', { state: 'rejected' }));
   index.upsert(doc('expired1', '关闭句柄后再删除旧临时目录', { validUntil: '2026-12-22T00:00:00.000Z' }));
   let auto = index.search('关闭句柄后再删除临时目录');
   assert.equal(auto.status, 'ok');
   assert.equal(auto.candidates.some((item) => item.nodeId === 'draft1'), false);
+  assert.equal(auto.candidates.some((item) => item.nodeId === 'retired1'), false);
+  assert.equal(auto.candidates.some((item) => item.nodeId === 'rejected1'), false);
   assert.equal(auto.candidates.some((item) => item.nodeId === 'm1'), true);
+  assert.equal(auto.candidates.some((item) => item.nodeId === 'candidate1'), true, 'candidate is included by default');
   assert.ok(index.searchLexical('关闭句柄后再删除临时目录', { states: ['draft'] }).some((item) => item.nodeId === 'draft1'));
   assert.ok(index.searchSemantic('关闭句柄后再删除临时目录', { states: ['draft'] }).candidates.length >= 1);
   assert.equal(index.search('关闭句柄后再删除临时目录', { states: ['draft'] }).candidates[0].nodeId, 'draft1');
+  assert.equal(index.search('关闭句柄后再删除临时目录', { states: ['retired'] }).candidates.some((item) => item.nodeId === 'retired1'), true, 'explicit states still reach retired');
+  assert.equal(index.search('关闭句柄后再删除临时目录', { states: ['rejected'] }).candidates.some((item) => item.nodeId === 'rejected1'), true, 'explicit states still reach rejected');
   assert.equal(index.searchLexical('关闭句柄', { typeIds: ['experience.lesson'] }).length, 0);
   assert.equal(index.searchLexical('关闭句柄', { tags: ['windows', 'temp'] }).some((item) => item.nodeId === 'm1'), true);
   assert.equal(index.searchLexical('关闭句柄', { tags: ['windows', 'missing'] }).some((item) => item.nodeId === 'm1'), false);
@@ -160,7 +168,7 @@ test('rebuild recreates memory, experience and skill docs from GAM plus skill fi
   assert.ok(index.searchLexical('zanzibar phrase').some((item) => item.nodeId === 'skill1'));
   assert.ok(index.searchLexical('failing test fixing code').some((item) => item.nodeId === 'exp1'));
   assert.ok(index.search('关闭句柄后再删除临时目录').candidates.some((item) => item.nodeId === 'mem1'));
-  assert.equal(index.search('candidate only zebra phrase').candidates.some((item) => item.nodeId === 'cand1'), false, 'candidate is not automatic');
+  assert.equal(index.search('candidate only zebra phrase').candidates.some((item) => item.nodeId === 'cand1'), true, 'candidate is included in the default search states');
   assert.ok(index.searchLexical('zebra phrase').some((item) => item.nodeId === 'cand1'));
 });
 

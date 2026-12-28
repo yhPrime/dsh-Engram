@@ -31,6 +31,8 @@ const snapshot = (store) => Object.fromEntries([
 
 test('real 21-plugin runtime: engram_remember -> active + find visible, engram_correct same key -> supersede, engram_forget -> retired + find gone; replay adds no writes', async (t) => {
   const rt = await boot(t);
+  // Explicit auto-activation is opt-in now; enable it for the maintenance-tool activation path.
+  rt.services.featureSwitches.setEnabled('governance.auto-activate-explicit', true);
   const a = rt.services.serverAdapter;
   const store = rt.services.sqliteStore;
   const graph = rt.services.gamGraph;
@@ -111,7 +113,10 @@ test('engram_correct without an explicit canonicalKey stays dormant and does not
   assert.equal(dormant.threshold.decision, 'dormant');
   assert.equal(graph.getNode(dormant.nodeId).state, 'candidate');
   assert.equal(graph.listNodes({ typeId: 'memory.fact', state: 'active' }).length, 0);
-  assert.equal(rt.services.disclosureGate.find('m2c2bnokeytoken').results.length, 0);
+  const foundDormant = rt.services.disclosureGate.find('m2c2bnokeytoken');
+  assert.equal(foundDormant.results.length, 1, 'dormant candidate is findable by default');
+  assert.equal(foundDormant.results[0].state, 'candidate');
+  assert.throws(() => rt.services.disclosureGate.read({ ref: foundDormant.results[0].ref, full: true }), (error) => error && error.code === 'DISCLOSURE_REF_REVOKED', 'candidate bodies stay unreadable');
   assert.match(store.get('SELECT canonical_key FROM engram_auto_candidates WHERE candidate_id = ?', dormant.candidateId).canonical_key, /^auto:[0-9a-f]{64}$/);
 
   const writesBefore = count(store, 'write_commands');

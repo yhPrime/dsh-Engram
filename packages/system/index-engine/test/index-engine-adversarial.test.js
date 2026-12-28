@@ -331,7 +331,7 @@ test('filters (typeIds/states/scope/environment/tags/updatedAfter/asOf) narrow l
   assert.deepEqual(sem({ asOf: '2026-12-10T00:00:00.000Z' }), ['fa']);
   assert.deepEqual(sem({ updatedAfter: '2026-12-21T00:00:00.000Z' }), ['fb', 'fc']);
 
-  assert.deepEqual(fused(), ['fa', 'fc'], 'fused search defaults to state active');
+  assert.deepEqual(fused(), ['fa', 'fc'], 'fused search defaults to active and candidate (no candidate fixture here)');
   assert.deepEqual(fused({ states: ['draft'] }), ['fb']);
   assert.deepEqual(fused({ states: ['active', 'draft'] }), ['fa', 'fb', 'fc']);
   assert.deepEqual(fused({ tags: ['windows', 'temp'] }), ['fa']);
@@ -696,8 +696,8 @@ test('rebuild recreates memory/experience/skill docs from GAM plus skill files a
   assert.deepEqual(skillRow.text.split('\n'), ['Zanzibar skill', 'A skill about special phrases', 'for zanzibar', ...body.split('\n')]);
   assert.equal(index.searchLexical('skipword').length, 0, 'schema v2 / non-indexable / empty nodes are skipped');
   assert.equal(index.searchLexical('zebra').some((item) => item.nodeId === 'cand1'), true);
-  assert.equal(index.search('candidate only zebra phrase').candidates.some((item) => item.nodeId === 'cand1'), false, 'candidate is excluded by the automatic active default');
-  assert.equal(index.search('draft only quokka phrase').candidates.some((item) => item.nodeId === 'draft1'), false, 'draft is excluded by the automatic active default');
+  assert.equal(index.search('candidate only zebra phrase').candidates.some((item) => item.nodeId === 'cand1'), true, 'candidate is included by the automatic active+candidate default');
+  assert.equal(index.search('draft only quokka phrase').candidates.some((item) => item.nodeId === 'draft1'), false, 'draft is excluded by the automatic active+candidate default');
   assert.equal(index.search('candidate only zebra phrase', { states: ['candidate'] }).candidates.some((item) => item.nodeId === 'cand1'), true);
   assert.equal(index.searchLexical('关闭句柄', { environment: 'win' }).some((item) => item.nodeId === 'mem1'), true);
   assert.equal(index.searchLexical('关闭句柄', { environment: 'linux' }).length, 0);

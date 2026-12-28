@@ -636,7 +636,9 @@ export class IndexEngine {
     const limit = this.#checkLimit(this.#limitOf(options, 10));
     const filters = {};
     for (const key of FILTER_KEYS) if (options[key] !== undefined) filters[key] = options[key];
-    if (filters.states === undefined) filters.states = ['active'];
+    // engram_find and fused search must see candidate material by default (the live library is
+    // overwhelmingly candidate); draft/retired/rejected stay hidden unless explicitly requested.
+    if (filters.states === undefined) filters.states = ['active', 'candidate'];
     const semantic = this.searchSemantic(query, { ...filters, limit, ...(options.minScore === undefined ? {} : { minScore: options.minScore }) });
     if (semantic.status !== 'ok') return semantic;
     const lexical = this.searchLexical(query, { ...filters, limit: Math.min(100, limit * 2) });
