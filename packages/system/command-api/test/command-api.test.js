@@ -41,11 +41,11 @@ async function boot(t) {
 }
 function cErr(code) { return (error) => error instanceof CommandApiError && error.code === code; }
 
-test('action catalogue is complete, fresh, frozen and has the 24 UI command descriptors', async (t) => {
+test('action catalogue is complete, fresh, frozen and has the 25 UI command descriptors', async (t) => {
   const b = await boot(t);
   const actions = b.command.listActions();
-  assert.equal(actions.length, 24);
-  assert.deepEqual(actions.map((a) => a.action), ['memory.promote','memory.reject','memory.retire','experience.verify','experience.activate','experience.retire','experience.weaken','experience.supersede','experience.addSource','experience.attachEvidence','experience.recordOutcome','skill.draft','skill.import','skill.activate','skill.deprecate','skill.retire','skill.restore','skill.revise','rule.activate','rule.retire','rule.capture','controls.setEnabled','controls.clearOverride','skill.reviewBatch']);
+  assert.equal(actions.length, 25);
+  assert.deepEqual(actions.map((a) => a.action), ['memory.promote','memory.approve-batch','memory.reject','memory.retire','experience.verify','experience.activate','experience.retire','experience.weaken','experience.supersede','experience.addSource','experience.attachEvidence','experience.recordOutcome','skill.draft','skill.import','skill.activate','skill.deprecate','skill.retire','skill.restore','skill.revise','rule.activate','rule.retire','rule.capture','controls.setEnabled','controls.clearOverride','skill.reviewBatch']);
   const reviewBatch = actions.find((a) => a.action === 'skill.reviewBatch');
   assert.deepEqual([reviewBatch.group, reviewBatch.uiSwitch, reviewBatch.required], ['skill-manager', 'ui.skill-manager', ['decision', 'items', 'reviewer']]);
   assert.deepEqual(new Set(actions.map((a) => a.group)), new Set(['inbox','skill-manager','controls']));

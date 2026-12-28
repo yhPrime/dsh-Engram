@@ -66,6 +66,8 @@ export const MEMORY_SWITCHES = deepFreeze([
 
 const DATA_FIELDS = new Set(['text', 'title', 'theme', 'tags', 'scope', 'kind', 'confidence', 'environment', 'validFrom', 'validUntil']);
 const TRANSITION_FIELDS = new Set(['nodeId', 'expectedRevision', 'actor', 'reason', 'reviewer', 'note', 'byNodeId']);
+const BATCH_FIELDS = new Set(['items', 'reviewer', 'note', 'actor', 'reason']);
+const MAX_BATCH_ITEMS = 50;
 const MEMORY_CANDIDATE_KINDS = new Set(['memory', 'memory.fact', 'memory.fact@1']);
 // Only an explicit preference auto-activates. Memory does not classify or activate rules.
 const MEMORY_ACTIVE_KINDS = new Set(['preference']);
@@ -207,24 +209,34 @@ export class MemoryPack {
       return memoryGateResult('reject', ['invalid-operation']);
     }
     if (!validateMemoryData(candidate.data)) return memoryGateResult('reject', ['invalid-data']);
+    // Auto-activation is opt-in. When governance.auto-activate-explicit is off, an otherwise
+    // active verdict degrades to dormant (the candidate still exists and is findable).
+    const verdict = (decision, reasons) => (decision === 'active' && !this.#autoActivateEnabled()
+      ? memoryGateResult('dormant', [...reasons, 'auto-activate-disabled'])
+      : memoryGateResult(decision, reasons));
     const operation = candidate.operation.trim().toLowerCase();
     const dataKind = candidate.data.kind;
     if (operation === 'remember' && MEMORY_ACTIVE_KINDS.has(dataKind)) {
-      return memoryGateResult('active', ['explicit-remember-preference']);
+      return verdict('active', ['explicit-remember-preference']);
     }
     if (operation === 'correct') {
       const key = typeof candidate.canonicalKey === 'string' ? candidate.canonicalKey.trim() : '';
       const explicit = key.length > 0 && !/^auto:[0-9a-f]{64}$/.test(key);
       return explicit
-        ? memoryGateResult('active', ['explicit-correct-tool'])
+        ? verdict('active', ['explicit-correct-tool'])
         : memoryGateResult('dormant', ['missing-explicit-canonical-key']);
     }
-    if (operation === 'forget') return memoryGateResult('active', ['explicit-forget-tool']);
+    if (operation === 'forget') return verdict('active', ['explicit-forget-tool']);
     const reasons = [];
     if (operation !== 'remember') reasons.push('operation-not-remember');
     if (!MEMORY_ACTIVE_KINDS.has(dataKind)) reasons.push('weak-speculation');
     if (reasons.length === 0) reasons.push('weak-speculation');
     return memoryGateResult('dormant', reasons);
+  }
+
+  #autoActivateEnabled() {
+    try { return this.#switches.isEnabled('governance.auto-activate-explicit') === true; }
+    catch { return false; }
   }
 
   #requireFeature(id) {
@@ -308,6 +320,66 @@ export class MemoryPack {
   promote(input) {
     this.#requireFeature('memory.review');
     return this.#reviewThenTransition(input, 'active', 'approve', ['candidate']);
+  }
+
+  approveBatch(input) {
+    // Same permission and review/write-gate path as promote(): memory.review must be on, a
+    // reviewer is required, and every approved item records a governance review then transitions
+    // through write-gate in one per-item transaction. Items are isolated so one failure never
+    // rolls back another; already-active entries are reported as already_processed (idempotent).
+    this.#requireFeature('memory.review');
+    if (!isPlainObject(input)) throw new MemoryPackError('MEMORY_INVALID', 'approveBatch input must be an object');
+    for (const key of Object.keys(input)) if (!BATCH_FIELDS.has(key)) throw new MemoryPackError('MEMORY_INVALID', `unknown field: ${key}`);
+    if (!text(input.reviewer)) throw new MemoryPackError('MEMORY_REVIEW_REQUIRED', 'reviewer must be a non-empty string');
+    if (input.note !== undefined && typeof input.note !== 'string') throw new MemoryPackError('MEMORY_INVALID', 'note must be a string when present');
+    if (!Array.isArray(input.items) || input.items.length < 1 || input.items.length > MAX_BATCH_ITEMS) {
+      throw new MemoryPackError('MEMORY_INVALID', `items must be an array of 1..${MAX_BATCH_ITEMS} entries`, { max: MAX_BATCH_ITEMS, count: Array.isArray(input.items) ? input.items.length : null });
+    }
+    const items = [];
+    const seen = new Set();
+    for (const item of input.items) {
+      if (!isPlainObject(item)) throw new MemoryPackError('MEMORY_INVALID', 'each item must be an object');
+      for (const key of Object.keys(item)) if (key !== 'nodeId' && key !== 'expectedRevision') throw new MemoryPackError('MEMORY_INVALID', `unknown item field: ${key}`);
+      if (!text(item.nodeId)) throw new MemoryPackError('MEMORY_INVALID', 'item nodeId must be a non-empty string');
+      if (!Number.isSafeInteger(item.expectedRevision) || item.expectedRevision < 1) throw new MemoryPackError('MEMORY_INVALID', 'item expectedRevision must be a positive integer');
+      if (seen.has(item.nodeId)) throw new MemoryPackError('MEMORY_INVALID', `duplicate item nodeId: ${item.nodeId}`);
+      seen.add(item.nodeId);
+      items.push({ nodeId: item.nodeId, expectedRevision: item.expectedRevision });
+    }
+    const results = [];
+    for (let index = 0; index < items.length; index += 1) {
+      const item = items[index];
+      try {
+        const node = this.#memoryNode(item.nodeId);
+        if (node.state === 'active') {
+          results.push({ index, nodeId: node.id, ok: true, status: 'already_processed', alreadyProcessed: true, state: node.state, revision: node.revision });
+          continue;
+        }
+        this.#assertState(node, ['candidate'], 'active');
+        const updated = this.promote({
+          nodeId: item.nodeId, expectedRevision: item.expectedRevision, reviewer: input.reviewer,
+          ...(input.note !== undefined ? { note: input.note } : {}),
+          ...(input.actor !== undefined ? { actor: input.actor } : {}),
+          ...(input.reason !== undefined ? { reason: input.reason } : {}),
+        });
+        results.push({ index, nodeId: node.id, ok: true, status: 'approved', state: updated.state, revision: updated.revision });
+      } catch (error) {
+        results.push({
+          index, nodeId: item.nodeId, ok: false, status: 'failed',
+          code: error && typeof error.code === 'string' ? error.code : 'MEMORY_BATCH_FAILED',
+          message: error && typeof error.message === 'string' ? error.message.slice(0, 240) : 'memory batch item failed',
+        });
+      }
+    }
+    const approved = results.filter((entry) => entry.ok && entry.status === 'approved').length;
+    const alreadyProcessed = results.filter((entry) => entry.ok && entry.alreadyProcessed === true).length;
+    const failed = results.length - approved - alreadyProcessed;
+    return {
+      ok: failed === 0, partial: approved + alreadyProcessed > 0 && failed > 0, action: 'memory.approve-batch',
+      reviewer: input.reviewer,
+      summary: { requested: items.length, approved, alreadyProcessed, failed },
+      results,
+    };
   }
 
   reject(input) {

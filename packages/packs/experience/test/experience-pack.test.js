@@ -179,7 +179,7 @@ test('recordOutcome hurt rolls back feedback when the weakening transition fails
   const next = kernel.plugin(writeGatePlugin); await next.whenReady();
   await experienceHandle.whenReady();
   assert.equal(experienceHandle.state, 'active');
-  assert.equal(kernel.switches.size, EXPERIENCE_SWITCHES.length);
+  assert.equal(kernel.switches.size, EXPERIENCE_SWITCHES.length + 1, 'experience switches plus governance.auto-activate-explicit');
   assert.ok(kernel.ctx.get(EXPERIENCE_PACK_SERVICE));
 });
 

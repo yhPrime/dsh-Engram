@@ -174,7 +174,7 @@ test('experience.lesson@1 definition, error type and all ten switches are canoni
     assert.deepEqual(registered.dependsOn || [], entry.dependsOn || []);
     assert.equal(switches.isEnabled(entry.id), entry.default);
   }
-  assert.equal(kernel.switches.size, 10);
+  assert.equal(kernel.switches.size, 11);
   assert.equal(EXPERIENCE_PACK_METHODS.length, 13);
   for (const method of EXPERIENCE_PACK_METHODS) assert.equal(typeof pack[method], 'function', 'ExperiencePack.' + method);
   const error = new ExperiencePackError('EXPERIENCE_INVALID', 'bad input', { field: 'text' });
@@ -903,7 +903,7 @@ for (const key of Object.keys(REMOUNT_PLUGINS)) {
     await next.whenReady();
     await b.handles.experience.whenReady();
     assert.equal(b.handles.experience.state, 'active');
-    assert.equal(b.kernel.switches.size, 10, 'no duplicate switch entries after remount');
+  assert.equal(b.kernel.switches.size, 11, 'no duplicate switch entries after remount');
     const fresh = {
       pack: b.kernel.ctx.get(EXPERIENCE_PACK_SERVICE),
       schemas: b.kernel.ctx.get('schemaRegistry'),
@@ -919,7 +919,7 @@ for (const key of Object.keys(REMOUNT_PLUGINS)) {
   for (const id of ALL_SWITCH_IDS) assert.equal(fresh.switches.isEnabled(id), id === 'experience.distill' || id === 'experience.telemetry' || id === 'experience.trial' || id === 'experience.growth' ? false : true, id + ' after remount');
     assert.equal(fresh.pack.capture({ ...BASE, title: 'after remount' }).state, 'candidate');
     assert.doesNotThrow(() => registerExperienceDefinition(fresh.schemas, fresh.switches));
-    assert.equal(b.kernel.switches.size, 10);
+  assert.equal(b.kernel.switches.size, 11);
     assert.equal(fresh.schemas.list('experience.lesson').length, 1);
     assert.ok(fresh.graph.listNodes({ typeId: EXPERIENCE_TYPE_ID }).length >= 2);
     assert.equal(fresh.store.transaction(() => 1), 1);
@@ -935,7 +935,7 @@ test('disposing and re-adding the experience-pack plugin itself reuses the manif
   const next = kernel.plugin(experiencePackPlugin);
   await next.whenReady();
   assert.equal(next.state, 'active');
-  assert.equal(kernel.switches.size, 10);
+  assert.equal(kernel.switches.size, 11);
   assert.equal(kernel.ctx.get('schemaRegistry').require(EXPERIENCE_TYPE_ID, 1), definition);
   assert.equal(kernel.ctx.get('schemaRegistry').list('experience.lesson').length, 1);
   const replayed = kernel.ctx.get(EXPERIENCE_PACK_SERVICE);
@@ -970,7 +970,7 @@ test('registerExperienceDefinition is idempotent on repeat calls and keeps schem
   switches.setEnabled('experience.capture', false);
   assert.equal(switches.isEnabled('experience.capture'), false);
   for (let i = 0; i < 3; i += 1) assert.doesNotThrow(() => registerExperienceDefinition(schemas, switches));
-  assert.equal(kernel.switches.size, 10);
+  assert.equal(kernel.switches.size, 11);
   assert.equal(schemas.list().length, 1);
   assert.equal(schemas.list('experience.lesson').length, 1);
   assert.equal(schemas.require(EXPERIENCE_TYPE_ID, 1), definition, 'the registered definition object is reused, not replaced');

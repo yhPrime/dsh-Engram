@@ -202,7 +202,7 @@ test('shipped K3 sources stay inside the package with an allowlisted import boun
 test('public K3 export surfaces resolve by package name, match by-path imports and block deep imports', async () => {
   const expected = {
     'engram-feature-switch-hub': ['FEATURE_SWITCH_HUB_SERVICE', 'FEATURE_SWITCH_MIGRATION', 'FeatureSwitchError', 'FeatureSwitchHub', 'featureSwitchHubPlugin'],
-    'engram-governance': ['GOVERNANCE_MIGRATION', 'GOVERNANCE_SERVICE', 'GovernanceError', 'GovernanceStore', 'governancePlugin'],
+  'engram-governance': ['GOVERNANCE_MIGRATION', 'GOVERNANCE_SERVICE', 'GOVERNANCE_SWITCHES', 'GovernanceError', 'GovernanceStore', 'governancePlugin'],
   };
   const modules = {};
   for (const item of K3) {
@@ -305,7 +305,7 @@ test('extracted K3 tarballs run a real governance and switch cycle with only the
   const extractedRoot = path.join(extracted, 'node_modules');
   const govMod = await import(pathToFileURL(path.join(extractedRoot, 'engram-governance', 'src', 'index.js')).href);
   const hubMod = await import(pathToFileURL(path.join(extractedRoot, 'engram-feature-switch-hub', 'src', 'index.js')).href);
-  assert.deepEqual(Object.keys(govMod).sort(), ['GOVERNANCE_MIGRATION', 'GOVERNANCE_SERVICE', 'GovernanceError', 'GovernanceStore', 'governancePlugin']);
+  assert.deepEqual(Object.keys(govMod).sort(), ['GOVERNANCE_MIGRATION', 'GOVERNANCE_SERVICE', 'GOVERNANCE_SWITCHES', 'GovernanceError', 'GovernanceStore', 'governancePlugin']);
   assert.deepEqual(Object.keys(hubMod).sort(), ['FEATURE_SWITCH_HUB_SERVICE', 'FEATURE_SWITCH_MIGRATION', 'FeatureSwitchError', 'FeatureSwitchHub', 'featureSwitchHubPlugin']);
 
   const graph = new GamGraph(store);

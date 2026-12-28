@@ -32,13 +32,14 @@ async function boot(t) {
   return {
     memory: kernel.ctx.get(MEMORY_PACK_SERVICE), graph: kernel.ctx.get('gamGraph'),
     store: kernel.ctx.get('sqliteStore'), writeGate: kernel.ctx.get('writeGate'),
+    switches: kernel.ctx.get('featureSwitches'),
   };
 }
 
 const WINDOW = { validFrom: '2026-01-01T00:00:00.000Z', validUntil: '2026-02-01T00:00:00.000Z' };
 
 test('memory.fact@1 accepts optional environment/validFrom/validUntil without changing schemaVersion', async (t) => {
-  const { memory, writeGate } = await boot(t);
+  const { memory, writeGate, switches } = await boot(t);
   const input = {
     text: 'Use tabs for Go files.', kind: 'preference', scope: 'repo',
     environment: 'e'.repeat(160), validFrom: '2026-01-01T08:00:00.123456789+08:00', validUntil: '2026-02-01T00:00:00Z',
@@ -62,7 +63,13 @@ test('memory.fact@1 accepts optional environment/validFrom/validUntil without ch
   assert.equal(direct.schemaVersion, 1);
   assert.equal(direct.data.environment, 'ci');
   assert.equal(memory.list().length, 8);
-  const verdict = memory.assessGate({ candidate: { kind: 'memory', operation: 'remember', data: { text: 'prefer tabs', kind: 'preference', ...WINDOW } } });
+  const preferenceInput = { candidate: { kind: 'memory', operation: 'remember', data: { text: 'prefer tabs', kind: 'preference', ...WINDOW } } };
+  const offVerdict = memory.assessGate(preferenceInput);
+  assert.equal(offVerdict.decision, 'dormant', 'governance.auto-activate-explicit defaults off');
+  assert.deepEqual(offVerdict.reasons, ['explicit-remember-preference', 'auto-activate-disabled']);
+  assert.equal(switches.get('governance.auto-activate-explicit').default, false);
+  switches.setEnabled('governance.auto-activate-explicit', true);
+  const verdict = memory.assessGate(preferenceInput);
   assert.equal(verdict.decision, 'active');
   assert.deepEqual(verdict.reasons, ['explicit-remember-preference']);
 });

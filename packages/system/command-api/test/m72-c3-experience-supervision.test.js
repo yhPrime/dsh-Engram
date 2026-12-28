@@ -127,11 +127,11 @@ test('verify/activate remain internal diagnostics and CommandApi constructor fai
   const noop = () => {};
   const pack = (...methods) => Object.fromEntries(methods.map((method) => [method, noop]));
   const switches = { setEnabled: noop, clearOverride: noop, get() { const e = new Error('unknown'); e.code = 'SWITCH_UNKNOWN'; throw e; }, isEnabled: () => true };
-  assert.throws(() => new CommandApi({ memoryPack: pack('promote', 'reject', 'retire'), experiencePack: pack('verify', 'activate', 'retire', 'addSource', 'attachEvidence', 'recordOutcome'), skillPack: pack('draft', 'importDraft', 'activate', 'deprecate', 'retire', 'restore', 'revise'), rulePack: pack('capture', 'activate', 'retire'), switches }), cErr('COMMAND_INVALID'));
-  const api = new CommandApi({ memoryPack: pack('promote', 'reject', 'retire'), experiencePack: pack('verify', 'activate', 'retire', 'weaken', 'supersede', 'addSource', 'attachEvidence', 'recordOutcome'), skillPack: pack('draft', 'importDraft', 'activate', 'deprecate', 'retire', 'restore', 'revise'), rulePack: pack('capture', 'activate', 'retire'), switches });
+  assert.throws(() => new CommandApi({ memoryPack: pack('promote', 'approveBatch', 'reject', 'retire'), experiencePack: pack('verify', 'activate', 'retire', 'addSource', 'attachEvidence', 'recordOutcome'), skillPack: pack('draft', 'importDraft', 'activate', 'deprecate', 'retire', 'restore', 'revise'), rulePack: pack('capture', 'activate', 'retire'), switches }), cErr('COMMAND_INVALID'));
+  const api = new CommandApi({ memoryPack: pack('promote', 'approveBatch', 'reject', 'retire'), experiencePack: pack('verify', 'activate', 'retire', 'weaken', 'supersede', 'addSource', 'attachEvidence', 'recordOutcome'), skillPack: pack('draft', 'importDraft', 'activate', 'deprecate', 'retire', 'restore', 'revise'), rulePack: pack('capture', 'activate', 'retire'), switches });
   const actions = api.listActions();
   assert.ok(actions.some((entry) => entry.action === 'experience.weaken'));
   assert.ok(actions.some((entry) => entry.action === 'experience.supersede'));
   assert.equal(actions.find((entry) => entry.action === 'experience.supersede').required.includes('byNodeId'), true);
-  assert.equal(actions.some((entry) => entry.title.toLowerCase().includes('approve') || entry.title.toLowerCase().includes('promote experience')), false);
+  assert.equal(actions.filter((entry) => entry.action.startsWith('experience.')).some((entry) => entry.title.toLowerCase().includes('approve') || entry.title.toLowerCase().includes('promote experience')), false);
 });

@@ -176,15 +176,24 @@ test('assessGate is an own frozen-period read-only property; prototype/export un
 
   b.switches.setEnabled('memory.pack', false);
   const whileDisabled = b.pack.assessGate({ ...activeCandidate, data: { text: 'Read while writes disabled', kind: 'preference' } });
-  assert.equal(whileDisabled.decision, 'active');
+  assert.equal(whileDisabled.decision, 'dormant', 'switch defaults off (and dependsOn memory.pack), so no auto-activation');
+  assert.deepEqual(whileDisabled.reasons, ['explicit-remember-preference', 'auto-activate-disabled']);
   assert.deepEqual(snapshot(), before, 'read-only port remains readable without write side effects');
 });
 
-test('assessGate memory matrix: explicit remember preference is active, weak speculation is dormant, invalid candidates reject', async (t) => {
+test('assessGate memory matrix: auto-activate switch defaults off; when on only explicit preference/tool candidates are active, weak speculation stays dormant, invalid candidates reject', async (t) => {
   const farm = createFarm(t);
   const b = await bootMemory(farm, farm.root());
   const base = { kind: 'memory', operation: 'remember', data: { text: 'Persistent preference text', kind: 'preference' } };
   const verdict = (candidate) => b.pack.assessGate(candidate);
+  const autoSwitch = b.switches.get('governance.auto-activate-explicit');
+  assert.equal(autoSwitch.default, false);
+  assert.equal(b.switches.isEnabled('governance.auto-activate-explicit'), false);
+  assert.match(autoSwitch.title, /[\u4e00-\u9fff]/, 'switch carries a Chinese title');
+  assert.deepEqual(verdict(base), { decision: 'dormant', reasons: ['explicit-remember-preference', 'auto-activate-disabled'], policyVersion: 'memory-gate-v1' });
+  assert.deepEqual(verdict({ ...base, operation: 'forget' }), { decision: 'dormant', reasons: ['explicit-forget-tool', 'auto-activate-disabled'], policyVersion: 'memory-gate-v1' });
+  assert.deepEqual(verdict({ ...base, data: { text: 'Ordinary auto capture', kind: 'fact', confidence: 0.99 } }), { decision: 'dormant', reasons: ['weak-speculation'], policyVersion: 'memory-gate-v1' }, 'ordinary auto capture never auto-activates');
+  b.switches.setEnabled('governance.auto-activate-explicit', true);
   assert.deepEqual(verdict(base), { decision: 'active', reasons: ['explicit-remember-preference'], policyVersion: 'memory-gate-v1' });
   assert.deepEqual(verdict({ operation: 'remember', data: { text: 'Kind optional preference', kind: 'preference' } }), { decision: 'active', reasons: ['explicit-remember-preference'], policyVersion: 'memory-gate-v1' });
   assert.deepEqual(verdict({ candidate: base }), { decision: 'active', reasons: ['explicit-remember-preference'], policyVersion: 'memory-gate-v1' });
@@ -196,6 +205,7 @@ test('assessGate memory matrix: explicit remember preference is active, weak spe
   ]) {
     assert.deepEqual(verdict({ ...base, data }), { decision: 'dormant', reasons: ['weak-speculation'], policyVersion: 'memory-gate-v1' });
   }
+  assert.deepEqual(verdict({ ...base, data: { text: 'High-confidence ordinary capture', kind: 'fact', confidence: 0.99 } }), { decision: 'dormant', reasons: ['weak-speculation'], policyVersion: 'memory-gate-v1' }, 'ordinary auto capture is not auto-activated even when the switch is on');
   // M2c-2b by-tool operations: explicit correct requires an explicit (non auto-derived) canonicalKey.
   assert.deepEqual(verdict({ ...base, operation: 'correct' }), { decision: 'dormant', reasons: ['missing-explicit-canonical-key'], policyVersion: 'memory-gate-v1' });
   assert.deepEqual(verdict({ ...base, operation: 'correct', canonicalKey: 'auto:' + 'a'.repeat(64) }), { decision: 'dormant', reasons: ['missing-explicit-canonical-key'], policyVersion: 'memory-gate-v1' });
@@ -230,6 +240,8 @@ test('assessGate memory matrix: explicit remember preference is active, weak spe
   for (const data of invalidData) {
     assert.deepEqual(verdict({ ...base, data }), { decision: 'reject', reasons: ['invalid-data'], policyVersion: 'memory-gate-v1' });
   }
+  b.switches.setEnabled('governance.auto-activate-explicit', false);
+  assert.equal(verdict(base).decision, 'dormant', 'turning the switch off again stops auto-activation');
   assert.equal(b.pack.list().length, 0);
   assert.equal(b.graph.listNodes({}).length, 0);
 });
@@ -254,6 +266,7 @@ test('M7 S5 memory refuses legacy kind=rule/procedure at capture, direct write g
     assert.deepEqual(verdict, { decision: 'reject', reasons: ['invalid-data'], policyVersion: 'memory-gate-v1' }, 'memory gate rejects ' + kind + ' before classification');
   }
   // Only fact/preference (or an absent kind) remain valid memory material; facts stay dormant here.
+  b.switches.setEnabled('governance.auto-activate-explicit', true);
   assert.equal(b.pack.assessGate({ kind: 'memory', operation: 'remember', data: { text: 'fact material', kind: 'fact' } }).decision, 'dormant');
   assert.equal(b.pack.assessGate({ kind: 'memory', operation: 'remember', data: { text: 'preference material', kind: 'preference' } }).decision, 'active');
   assert.deepEqual(counts(), before, 'every refusal is read-only and writes no memory or governance row');
@@ -263,6 +276,7 @@ test('M7 S5 memory refuses legacy kind=rule/procedure at capture, direct write g
 test('real kernel: memory gate activates explicit preferences and refuses legacy rule data before any node is written', async (t) => {
   const farm = createFarm(t);
   const b = await bootMemory(farm, farm.root(), { withGraph: true });
+  b.switches.setEnabled('governance.auto-activate-explicit', true);
   const seq = { value: 0 };
   const preference = seedCandidate(b.store, seq, {
     operation: 'remember', data: { text: 'Explicit persistent preference m2b2memorytoken', kind: 'preference', scope: 'personal' },
@@ -301,7 +315,9 @@ test('real kernel: memory gate activates explicit preferences and refuses legacy
   assert.equal(prefRead.tier, 3);
   assert.match(prefRead.content, /Explicit persistent preference m2b2memorytoken/);
   assert.equal(b.disclosure.find('m2b2ruletoken').results.length, 0);
-  assert.equal(b.disclosure.find('m2b2weaktoken').results.length, 0);
+  const weakFound = b.disclosure.find('m2b2weaktoken');
+  assert.equal(weakFound.results.length, 1, 'dormant candidate is findable by default now');
+  assert.equal(weakFound.results[0].state, 'candidate');
   assert.equal(b.index.stats().byState.active, 1);
   assert.equal(b.index.stats().byState.candidate, 1);
   for (const candidate of [preference]) {
@@ -330,4 +346,63 @@ test('real kernel: memory gate activates explicit preferences and refuses legacy
   assert.equal(b.organizer.status().active, 1);
   assert.equal(b.organizer.status().dormant, 1);
   assert.equal(b.organizer.status().pending, 0);
+});
+
+test('governance.auto-activate-explicit defaults off and, when on, activates only explicit preference/tool candidates; ordinary auto capture stays candidate', async (t) => {
+  const farm = createFarm(t);
+  const seedThree = (b) => {
+    const seq = { value: 0 };
+    return {
+      preference: seedCandidate(b.store, seq, {
+        candidateId: 'm2b2-switch-preference', operation: 'remember', canonicalKey: 'gate:switch:preference',
+        data: { text: 'Explicit preference m2b2switchpreftoken', kind: 'preference', scope: 'personal' },
+      }),
+      tool: seedCandidate(b.store, seq, {
+        candidateId: 'm2b2-switch-tool', operation: 'correct', canonicalKey: 'pref:m2b2:switch:tool',
+        data: { text: 'Explicit tool correction m2b2switchtooltoken', kind: 'fact', scope: 'personal' },
+      }),
+      ordinary: seedCandidate(b.store, seq, {
+        candidateId: 'm2b2-switch-ordinary', operation: 'remember', canonicalKey: 'auto:' + 'c'.repeat(64),
+        data: { text: 'Ordinary auto capture m2b2switchordinarytoken', kind: 'fact', confidence: 0.99, scope: 'personal' },
+      }),
+    };
+  };
+
+  const off = await bootMemory(farm, farm.root(), { withGraph: true });
+  const autoSwitch = off.switches.get('governance.auto-activate-explicit');
+  assert.equal(autoSwitch.default, false);
+  assert.equal(off.switches.isEnabled('governance.auto-activate-explicit'), false);
+  assert.equal(typeof autoSwitch.title, 'string');
+  assert.ok(autoSwitch.title.length > 0);
+  const offSeeds = seedThree(off);
+  const offReport = off.organizer.organize({ limit: 10 });
+  assert.equal(offReport.status, 'ok');
+  assert.equal(offReport.active, 0, 'default-off: nothing auto-activates');
+  assert.equal(offReport.dormant, 3);
+  for (const seeded of Object.values(offSeeds)) {
+    assert.equal(off.graph.getNode(nodeIdOf(seeded.candidateId)).state, 'candidate', seeded.candidateId);
+  }
+  // The unverified preference is still findable as candidate metadata, but its body is not readable.
+  const found = off.disclosure.find('m2b2switchpreftoken');
+  assert.equal(found.status, 'ok');
+  const offeredPreference = found.results.find((item) => item.metadata?.title === 'Explicit preference m2b2switchpreftoken');
+  assert.ok(offeredPreference);
+  assert.equal(offeredPreference.state, 'candidate');
+  assert.throws(() => off.disclosure.read({ ref: offeredPreference.ref, full: true }), (error) => error && error.code === 'DISCLOSURE_REF_REVOKED');
+
+  const on = await bootMemory(farm, farm.root(), { withGraph: true });
+  const onSeeds = seedThree(on);
+  on.switches.setEnabled('governance.auto-activate-explicit', true);
+  const onReport = on.organizer.organize({ limit: 10 });
+  assert.equal(onReport.status, 'ok');
+  assert.equal(onReport.processed, 3);
+  assert.equal(onReport.active, 2, 'only explicit preference and explicit tool candidates activate');
+  assert.equal(onReport.dormant, 1);
+  assert.equal(on.graph.getNode(nodeIdOf(onSeeds.preference.candidateId)).state, 'active');
+  assert.equal(on.graph.getNode(nodeIdOf(onSeeds.tool.candidateId)).state, 'active');
+  assert.equal(on.graph.getNode(nodeIdOf(onSeeds.ordinary.candidateId)).state, 'candidate', 'ordinary auto capture never auto-activates');
+  const activeFound = on.disclosure.find('m2b2switchpreftoken');
+  assert.equal(activeFound.results.find((item) => item.metadata?.title === 'Explicit preference m2b2switchpreftoken').state, 'active');
+  const candidateFound = on.disclosure.find('m2b2switchordinarytoken');
+  assert.equal(candidateFound.results.find((item) => item.metadata?.title === 'Ordinary auto capture m2b2switchordinarytoken').state, 'candidate');
 });

@@ -331,7 +331,9 @@ test('real kernel: experience assessGate as graph-organize provider keeps insuff
   assert.deepEqual(b.governance.listFeedback({ nodeId: firstNodeId }).map((item) => item.outcome), ['helped']);
   assert.equal(b.governance.listReviews({ nodeId: firstNodeId })[0].decision, 'defer');
   assert.equal(b.governance.listReviews({ nodeId: firstNodeId })[0].reviewer, 'auto-governor:experience-gate-v1');
-  assert.equal(b.disclosure.find('cobaltowlx').results.length, 0);
+  const dormantFound = b.disclosure.find('cobaltowlx');
+  assert.equal(dormantFound.results.some((item) => item.state === 'active'), false);
+  assert.equal(dormantFound.results.some((item) => item.state === 'candidate'), true, 'dormant candidate is findable by default');
 
   // Read-only port re-assessment of the same candidate before/after supplementing evidence on its dormant node.
   const beforeSupplement = b.pack.assessGate({ candidate: first.candidate, nodeId: firstNodeId });

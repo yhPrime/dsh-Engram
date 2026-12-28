@@ -258,7 +258,7 @@ test('public K4a export surface resolves by package name, matches by-path import
   assert.ok(Object.isFrozen(contracts.MEMORY_PACK_CONTRACT));
   assert.ok(Object.isFrozen(contracts.K4_CONTRACTS));
   assert.equal(contracts.K4_CONTRACTS[0].id, 'engram.memory');
-  const expectedMethods = ['capture', 'get', 'list', 'promote', 'reject', 'contest', 'resolveContest',
+  const expectedMethods = ['capture', 'get', 'list', 'promote', 'approveBatch', 'reject', 'contest', 'resolveContest',
     'supersede', 'expire', 'retire', 'attachEvidence', 'recordFeedback'];
   assert.deepEqual([...contracts.MEMORY_PACK_METHODS], expectedMethods);
   assert.ok(Object.isFrozen(contracts.MEMORY_PACK_METHODS));

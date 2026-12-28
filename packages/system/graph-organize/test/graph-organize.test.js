@@ -458,7 +458,7 @@ test('default no provider is fail-closed dormant: matrix of dormant/rejected/ski
   for (const token of ['silentbellword', 'silentlessonword']) {
     const found = b.disclosure.find(token);
     assert.equal(found.status, 'ok');
-    assert.equal(found.results.length, 0, token + ' is not active');
+    assert.equal(found.results.some((item) => item.state === 'active'), false, token + ' is not active');
   }
 
   assert.equal(count(b.store, LEDGER), 7);
@@ -634,7 +634,7 @@ test('injected thresholdProvider decides active/dormant/reject per candidate and
   assert.equal(b.disclosure.find('brightfoxword').results.length, 1);
   assert.equal(b.disclosure.find('vividdeerword').results.length, 1);
   for (const token of ['quietowlword', 'fadedbeetleword', 'lostmooseword', 'hushbadgerword']) {
-    assert.equal(b.disclosure.find(token).results.length, 0, token + ' is not active');
+    assert.equal(b.disclosure.find(token).results.some((item) => item.state === 'active'), false, token + ' is not active');
   }
   const stats = b.index.stats();
   assert.equal(stats.total, 6);
@@ -813,7 +813,7 @@ test('same canonicalKey with a different value supersedes the old node atomicall
   assert.equal(b.graph.getNode(r2.nodeId).state, 'active', 'a dormant candidate never supersedes an active fact');
   assert.equal(b.graph.getNode(r2.nodeId).revision, 2);
   assert.equal(b.disclosure.find('newroasttoken').results.length, 1);
-  assert.equal(b.disclosure.find('dormantcocoatoken').results.length, 0);
+  assert.equal(b.disclosure.find('dormantcocoatoken').results.some((item) => item.state === 'active'), false);
   assert.equal(b.governance.listReviews({ nodeId: r2.nodeId })[0].decision, 'approve');
   assert.equal(b.governance.listReviews({ nodeId: nodeIdOf(dormantReplacement.candidateId) })[0].decision, 'defer');
   assert.equal(count(b.store, 'gam_nodes'), 4);
@@ -1086,6 +1086,8 @@ test('real memory and experience pack verdict reasons reach review notes, audit 
       thresholdProvider: (ctx) => (ctx.kind === 'memory' ? memoryPack : experiencePack).assessGate(ctx),
     },
   });
+  // Explicit preference auto-activation is opt-in; enable it for this gate-reason wiring test.
+  b.switches.setEnabled('governance.auto-activate-explicit', true);
   memoryPack = b.memoryPack;
   experiencePack = b.experiencePack;
   assert.equal(typeof memoryPack?.assessGate, 'function');

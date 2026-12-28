@@ -158,7 +158,7 @@ test('remounting writeGate restarts memory pack without duplicate schema/switch 
   const next = kernel.plugin(writeGatePlugin); await next.whenReady();
   await memoryHandle.whenReady();
   assert.equal(memoryHandle.state, 'active');
-  assert.equal(kernel.switches.size, MEMORY_SWITCHES.length);
+  assert.equal(kernel.switches.size, MEMORY_SWITCHES.length + 1, 'memory switches plus governance.auto-activate-explicit');
   const after = kernel.ctx.get(MEMORY_PACK_SERVICE);
   assert.ok(after);
   assert.equal(after.get(node.id).state, 'candidate');

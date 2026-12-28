@@ -139,7 +139,7 @@ test('memory.fact@1 definition and all six switches are deeply frozen, canonical
     assert.deepEqual(registered.dependsOn, entry.dependsOn || []);
     assert.equal(switches.isEnabled(entry.id), true);
   }
-  assert.equal(kernel.switches.size, 6);
+  assert.equal(kernel.switches.size, 7, 'six memory switches plus the governance auto-activate switch');
   for (const method of MEMORY_PACK_METHODS) assert.equal(typeof memory[method], 'function', 'MemoryPack.' + method);
 });
 
@@ -822,7 +822,7 @@ test('registerMemoryDefinition is idempotent on repeat calls and keeps schema de
   switches.setEnabled('memory.capture', false);
   assert.equal(switches.isEnabled('memory.capture'), false);
   for (let i = 0; i < 3; i += 1) assert.doesNotThrow(() => registerMemoryDefinition(schemas, switches));
-  assert.equal(kernel.switches.size, 6);
+  assert.equal(kernel.switches.size, 7);
   assert.equal(schemas.list().length, 1);
   assert.equal(schemas.list('memory.fact').length, 1);
   assert.equal(schemas.require(MEMORY_TYPE_ID, 1), definition, 'the registered definition object is reused, not replaced');
@@ -849,7 +849,7 @@ for (const key of ['writeGate', 'governance', 'featureSwitches', 'schemaRegistry
     await next.whenReady();
     await b.handles.memory.whenReady();
     assert.equal(b.handles.memory.state, 'active');
-    assert.equal(b.kernel.switches.size, 6, 'no duplicate switch entries after remount');
+    assert.equal(b.kernel.switches.size, 7, 'no duplicate switch entries after remount');
     const fresh = {
       memory: b.kernel.ctx.get(MEMORY_PACK_SERVICE), schemas: b.kernel.ctx.get('schemaRegistry'),
       switches: b.kernel.ctx.get('featureSwitches'), graph: b.kernel.ctx.get('gamGraph'), store: b.kernel.ctx.get('sqliteStore'),
@@ -861,7 +861,7 @@ for (const key of ['writeGate', 'governance', 'featureSwitches', 'schemaRegistry
     for (const id of ALL_SWITCH_IDS) assert.equal(fresh.switches.isEnabled(id), true, id + ' after remount');
     assert.equal(fresh.memory.capture({ ...BASE, title: 'after remount' }).state, 'candidate');
     assert.doesNotThrow(() => registerMemoryDefinition(fresh.schemas, fresh.switches));
-    assert.equal(b.kernel.switches.size, 6);
+    assert.equal(b.kernel.switches.size, 7);
     assert.equal(fresh.schemas.list('memory.fact').length, 1);
     assert.ok(fresh.graph.listNodes({ typeId: MEMORY_TYPE_ID }).length >= 2);
     assert.ok(fresh.store.transaction(() => 1) === 1);
@@ -877,7 +877,7 @@ test('disposing and re-adding the memory-pack plugin itself reuses the manifest 
   const next = kernel.plugin(memoryPackPlugin);
   await next.whenReady();
   assert.equal(next.state, 'active');
-  assert.equal(kernel.switches.size, 6);
+  assert.equal(kernel.switches.size, 7);
   assert.equal(kernel.ctx.get('schemaRegistry').require(MEMORY_TYPE_ID, 1), definition);
   assert.equal(kernel.ctx.get('schemaRegistry').list('memory.fact').length, 1);
   const replayed = kernel.ctx.get(MEMORY_PACK_SERVICE);

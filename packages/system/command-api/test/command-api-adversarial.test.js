@@ -26,7 +26,7 @@ import { CommandApi, CommandApiError, commandApiPlugin, COMMAND_API_SERVICE } fr
 import { ruleConfirmationDigest } from 'engram-contracts';
 
 const PACK_METHODS = Object.freeze({
-  memory: ['promote', 'reject', 'retire'],
+  memory: ['promote', 'approveBatch', 'reject', 'retire'],
   experience: ['verify', 'activate', 'retire', 'weaken', 'supersede', 'addSource', 'attachEvidence', 'recordOutcome'],
   skill: ['draft', 'importDraft', 'activate', 'deprecate', 'retire', 'restore', 'revise'],
   rule: ['capture', 'activate', 'retire'],
@@ -36,6 +36,7 @@ const UI_SWITCH_IDS = ['ui.shell', 'ui.inbox', 'ui.skill-manager', 'ui.controls'
 const REQUIRED_VALUES = Object.freeze({ nodeId: 'node-1', expectedRevision: 7, reviewer: 'alice', confirmationDigest: 'a'.repeat(64), id: 'memory.capture', enabled: true, name: 'skill-name', description: 'skill description', body: 'skill body', filename: 'import.md', contentBase64: 'aGVsbG8=', kind: 'manual', sourceId: 'source-1', outcome: 'helped', title: 'rule title', text: 'rule text', recall: { positions: ['task-before'], text: 'recall text' }, byNodeId: 'node-2', decision: 'activate', items: [{ nodeId: 'node-1', expectedRevision: 7, revHash: 'c'.repeat(64) }] });
 const EXPECTED_ACTIONS = Object.freeze([
   { action: 'memory.promote', title: 'Promote memory', group: 'inbox', uiSwitch: 'ui.inbox', required: ['nodeId', 'expectedRevision', 'reviewer'] },
+  { action: 'memory.approve-batch', title: 'Approve memories in batch', group: 'inbox', uiSwitch: 'ui.inbox', required: ['items', 'reviewer'] },
   { action: 'memory.reject', title: 'Reject memory', group: 'inbox', uiSwitch: 'ui.inbox', required: ['nodeId', 'expectedRevision', 'reviewer'] },
   { action: 'memory.retire', title: 'Retire memory', group: 'inbox', uiSwitch: 'ui.inbox', required: ['nodeId', 'expectedRevision'] },
   { action: 'experience.verify', title: 'Verify experience', group: 'inbox', uiSwitch: 'ui.inbox', required: ['nodeId', 'expectedRevision'] },
@@ -60,7 +61,7 @@ const EXPECTED_ACTIONS = Object.freeze([
   { action: 'controls.clearOverride', title: 'Clear feature override', group: 'controls', uiSwitch: 'ui.controls', required: ['id'] },
   { action: 'skill.reviewBatch', title: 'Review skills in batch', group: 'skill-manager', uiSwitch: 'ui.skill-manager', required: ['decision', 'items', 'reviewer'] },
 ]);
-// The generic one-call-per-action matrices below cover the 21 pre-existing actions; skill.reviewBatch has its own matrices in this file and in m72-b2-skill-review-batch.test.js.
+// The generic one-call-per-action matrices below cover the 22 non-skill-batch actions; skill.reviewBatch has its own matrices in this file and in m72-b2-skill-review-batch.test.js.
 const NON_BATCH_ACTIONS = Object.freeze(EXPECTED_ACTIONS.filter((definition) => definition.action !== 'skill.reviewBatch'));
 
 const cErr = (code) => (error) => error instanceof CommandApiError && error.code === code;
@@ -172,11 +173,11 @@ const DOMAIN_TABLES = ['gam_nodes', 'gam_node_revisions', 'gam_edges', 'gam_outb
 const tableCounts = (store) => Object.fromEntries(DOMAIN_TABLES.map((table) => [table, store.get('SELECT count(*) AS n FROM ' + table).n]));
 const deltas = (before, after) => Object.fromEntries(DOMAIN_TABLES.filter((table) => before[table] !== after[table]).map((table) => [table, after[table] - before[table]]));
 
-test('action catalogue is exact, frozen and copied: 24 rows match the documented matrix and caller mutations never reach internals', () => {
+test('action catalogue is exact, frozen and copied: 25 rows match the documented matrix and caller mutations never reach internals', () => {
   const { api } = makeApi();
   const actions = api.listActions();
   assert.deepEqual(actions, EXPECTED_ACTIONS);
-  assert.equal(actions.length, 24);
+  assert.equal(actions.length, 25);
   for (const definition of actions) {
     assert.deepEqual(Object.keys(definition).sort(), ['action', 'group', 'required', 'title', 'uiSwitch']);
     assert.equal(Object.isFrozen(definition), true, definition.action + ' descriptor frozen');
@@ -209,7 +210,7 @@ test('action catalogue is exact, frozen and copied: 24 rows match the documented
   assert.deepEqual(api.listActions(), EXPECTED_ACTIONS);
 });
 
-test('all 24 commands reach the real packs/hub, return their result unchanged and transition real state; extra fields reach the domain', async (t) => {
+test('all 25 commands reach the real packs/hub, return their result unchanged and transition real state; extra fields reach the domain', async (t) => {
   const b = await boot(t);
   // --- memory ---
   const mp = b.memory.capture({ text: 'promote through command', title: 'promote' });
@@ -221,6 +222,27 @@ test('all 24 commands reach the real packs/hub, return their result unchanged an
   assert.equal(promoteReview.decision, 'approve'); assert.equal(promoteReview.reviewer, 'alice'); assert.equal(promoteReview.note, 'ui-promote-note');
   const promoteRevision = b.graph.listRevisions(mp.id).at(-1);
   assert.equal(promoteRevision.actor, 'ui-actor'); assert.equal(promoteRevision.reason, 'ui-promote-reason');
+  const mb1 = b.memory.capture({ text: 'approve-batch through command 1' });
+  const mb2 = b.memory.capture({ text: 'approve-batch through command 2' });
+  const batchApproved = runCommand(b.command, 'memory.approve-batch', {
+    reviewer: 'alice', note: 'ui-batch-note',
+    items: [{ nodeId: mb1.id, expectedRevision: mb1.revision }, { nodeId: mb2.id, expectedRevision: mb2.revision }],
+  });
+  assert.equal(batchApproved.ok, true); assert.equal(batchApproved.partial, false);
+  assert.equal(batchApproved.action, 'memory.approve-batch'); assert.equal(batchApproved.reviewer, 'alice');
+  assert.deepEqual(batchApproved.summary, { requested: 2, approved: 2, alreadyProcessed: 0, failed: 0 });
+  assert.deepEqual(batchApproved.results.map((entry) => [entry.nodeId, entry.ok, entry.status, entry.state]), [[mb1.id, true, 'approved', 'active'], [mb2.id, true, 'approved', 'active']]);
+  assert.equal(b.memory.get(mb1.id).state, 'active'); assert.equal(b.memory.get(mb2.id).state, 'active');
+  assert.equal(b.governance.listReviews({ nodeId: mb1.id })[0].decision, 'approve');
+  assert.equal(b.governance.listReviews({ nodeId: mb1.id })[0].reviewer, 'alice');
+  assert.equal(b.governance.listReviews({ nodeId: mb1.id })[0].note, 'ui-batch-note');
+  const batchRepeated = runCommand(b.command, 'memory.approve-batch', {
+    reviewer: 'alice', items: [{ nodeId: mb1.id, expectedRevision: mb1.revision }, { nodeId: mb2.id, expectedRevision: mb2.revision }],
+  });
+  assert.equal(batchRepeated.ok, true);
+  assert.deepEqual(batchRepeated.summary, { requested: 2, approved: 0, alreadyProcessed: 2, failed: 0 });
+  assert.equal(b.memory.get(mb1.id).revision, batchApproved.results[0].revision, 'repeat approve-batch is idempotent');
+  assert.equal(b.governance.listReviews({ nodeId: mb1.id }).length, 1, 'repeat approve-batch adds no review');
   const mr = b.memory.capture({ text: 'reject through command' });
   const rejected = runCommand(b.command, 'memory.reject', { nodeId: mr.id, expectedRevision: 1, reviewer: 'bob', note: 'reject-note' });
   assert.equal(rejected.state, 'rejected'); assert.equal(b.memory.get(mr.id).state, 'rejected');
@@ -386,8 +408,12 @@ test('domain preconditions keep their original error type/code/details; a disabl
   const mc = b.memory.capture({ text: 'candidate with memory.review off' });
   error = attempt(() => runCommand(b.command, 'memory.promote', { nodeId: mc.id, expectedRevision: 1, reviewer: 'x' }));
   assert.ok(isNotCommand(error)); assert.equal(error.name, 'MemoryPackError'); assert.equal(error.code, 'MEMORY_FEATURE_DISABLED'); assert.deepEqual(error.details, { switchId: 'memory.review' });
+  error = attempt(() => runCommand(b.command, 'memory.approve-batch', { items: [{ nodeId: mc.id, expectedRevision: 1 }], reviewer: 'x' }));
+  assert.ok(isNotCommand(error)); assert.equal(error.name, 'MemoryPackError'); assert.equal(error.code, 'MEMORY_FEATURE_DISABLED'); assert.deepEqual(error.details, { switchId: 'memory.review' });
   assert.equal(b.memory.get(mc.id).state, 'candidate');
   runCommand(b.command, 'controls.clearOverride', { id: 'memory.review' });
+  error = attempt(() => runCommand(b.command, 'memory.approve-batch', { items: [{ nodeId: mc.id, expectedRevision: 1 }], reviewer: '   ' }));
+  assert.ok(isNotCommand(error)); assert.equal(error.name, 'MemoryPackError'); assert.equal(error.code, 'MEMORY_REVIEW_REQUIRED');
   runCommand(b.command, 'controls.setEnabled', { id: 'skill.activate', enabled: false });
   const skb = b.skill.draft({ name: 'Skill B', description: 'd', body: '## One' });
   error = attempt(() => runCommand(b.command, 'skill.activate', { nodeId: skb.id, expectedRevision: 1, reviewer: 'x' }));
@@ -395,7 +421,7 @@ test('domain preconditions keep their original error type/code/details; a disabl
   runCommand(b.command, 'controls.clearOverride', { id: 'skill.activate' });
 });
 
-test('required-field matrix over the 21 pre-existing actions plus explicit skill.reviewBatch required fields: every required field is an own, defined field, checked before any delegate call', () => {
+test('required-field matrix over the 22 non-skill-batch actions plus explicit skill.reviewBatch required fields: every required field is an own, defined field, checked before any delegate call', () => {
   const { api, spies, hub, delegateCalls } = makeApi({ missingMode: 'undefined' });
   for (const definition of NON_BATCH_ACTIONS) {
     const base = validInput(definition);
@@ -635,7 +661,7 @@ test('real UI switches: disabled commands read no getter, call no domain code, c
   b.switches.setEnabled('ui.controls', true);
   assert.equal(runCommand(b.command, 'controls.clearOverride', { id: 'memory.capture' }).override, null);
 
-  // master off: every one of the 21 commands is blocked at ui.shell, even with valid input
+  // master off: every one of the 22 non-skill-batch commands is blocked at ui.shell, even with valid input
   const masterOff = runCommand(b.command, 'controls.setEnabled', { id: 'ui.shell', enabled: false });
   assert.equal(masterOff.enabled, false); assert.equal(masterOff.override, false);
   assert.equal(b.switches.isEnabled('ui.inbox'), false, 'ui.inbox cascades off with ui.shell');
@@ -742,7 +768,7 @@ test('arbitrary thrown values from packs, hub, getters and the gate are rethrown
         hub[method] = () => { throw sentinel; };
       } else {
         const [group, rawMethod] = definition.action.split('.');
-        const method = definition.action === 'skill.import' ? 'importDraft' : rawMethod;
+        const method = definition.action === 'skill.import' ? 'importDraft' : (definition.action === 'memory.approve-batch' ? 'approveBatch' : rawMethod);
         spies[PACK_KEYS[group]][method] = () => { throw sentinel; };
       }
       const api = new CommandApi({ memoryPack: spies.memoryPack, experiencePack: spies.experiencePack, skillPack: spies.skillPack, rulePack: spies.rulePack, switches: hub });
@@ -913,4 +939,3 @@ test('no extra command audit: a successful command writes exactly the same rows 
   assert.equal(calls.length, before);
   }
 });
-

@@ -187,14 +187,14 @@ test('M4 replay execute is isolated, auditable, deterministic and idempotent; te
   assert.equal(summary1.mode, 'execute');
   assert.equal(summary1.status, 'ok');
   assert.equal(summary1.outcomes.total, 4);
-  assert.equal(summary1.outcomes.active, 1);
-  assert.equal(summary1.outcomes.dormant, 2);
+  assert.equal(summary1.outcomes.active, 0, 'auto-activation is off by default, so the explicit preference stays dormant');
+  assert.equal(summary1.outcomes.dormant, 3);
   assert.equal(summary1.outcomes.skipped, 1);
   assert.equal(summary1.outcomes.failed, 0);
   assert.equal(summary1.outcomes.alreadyOrganized, 0);
   assert.equal(summary1.governanceRun.kind, 'replay');
   assert.equal(summary1.governanceRun.status, 'succeeded');
-  assert.equal(summary1.governanceRun.stats.outcomes.active, 1);
+  assert.equal(summary1.governanceRun.stats.outcomes.active, 0);
   assert.equal(summary1.governanceRun.stats.alreadyOrganized, 0);
   assert.equal(summary1.governanceRun.cursorBefore.targetTotal, 4);
   assert.equal(sha256(fs.readFileSync(fixture.snapshotPath)), beforeHash);
@@ -208,7 +208,7 @@ test('M4 replay execute is isolated, auditable, deterministic and idempotent; te
   assert.equal(rows1.every((row) => row.candidateId === `m4-replay:${row.sourceId}`), true);
   assert.equal(rows1.every((row) => row.nodeId === `auto:m4-replay:${row.sourceId}`), true);
   assert.equal(rows1.every((row) => row.alreadyOrganized === false), true);
-  assert.equal(bySource1.get(ids.pref).outcome, 'active');
+  assert.equal(bySource1.get(ids.pref).outcome, 'dormant');
   assert.equal(bySource1.get(ids.pref).policyVersion, 'memory-gate-v1');
   assert.equal(bySource1.get(ids.pref).reviewer, 'auto-governor:memory-gate-v1');
   assert.equal(bySource1.get(ids.weak).outcome, 'dormant');
@@ -223,7 +223,7 @@ test('M4 replay execute is isolated, auditable, deterministic and idempotent; te
   const dbPath = path.join(runDir, 'dataRoot', 'engram.db');
   const firstNodes = queryDb(dbPath, 'SELECT id, state FROM gam_nodes ORDER BY id');
   assert.deepEqual(firstNodes.map((row) => row.id), [ids.pref, ids.weak, ids.experience, ids.skill].map((id) => `auto:m4-replay:${id}`).sort());
-  assert.equal(firstNodes.find((row) => row.id === `auto:m4-replay:${ids.pref}`).state, 'active');
+  assert.equal(firstNodes.find((row) => row.id === `auto:m4-replay:${ids.pref}`).state, 'candidate');
   assert.equal(firstNodes.find((row) => row.id === `auto:m4-replay:${ids.weak}`).state, 'candidate');
   assert.equal(firstNodes.find((row) => row.id === `auto:m4-replay:${ids.experience}`).state, 'candidate');
   assert.equal(firstNodes.find((row) => row.id === `auto:m4-replay:${ids.skill}`).state, 'draft');
@@ -239,8 +239,8 @@ test('M4 replay execute is isolated, auditable, deterministic and idempotent; te
   const summary2 = await runReplay({ mode: 'execute', runId: 'fixture-exec', runDir, manifestPath: fixture.manifestPath, snapshotPath: fixture.snapshotPath });
   assert.equal(summary2.status, 'ok');
   assert.equal(summary2.outcomes.total, 4);
-  assert.equal(summary2.outcomes.active, 1);
-  assert.equal(summary2.outcomes.dormant, 2);
+  assert.equal(summary2.outcomes.active, 0);
+  assert.equal(summary2.outcomes.dormant, 3);
   assert.equal(summary2.outcomes.skipped, 1);
   assert.equal(summary2.outcomes.alreadyOrganized, 4);
   assert.equal(summary2.governanceRun.status, 'succeeded');

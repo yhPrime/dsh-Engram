@@ -7,6 +7,7 @@ export class CommandApiError extends Error {
 const REQUIRED = Object.freeze(['action', 'title', 'group', 'uiSwitch', 'required']);
 const ACTIONS = Object.freeze([
   Object.freeze({ action: 'memory.promote', title: 'Promote memory', group: 'inbox', uiSwitch: 'ui.inbox', required: Object.freeze(['nodeId', 'expectedRevision', 'reviewer']) }),
+  Object.freeze({ action: 'memory.approve-batch', title: 'Approve memories in batch', group: 'inbox', uiSwitch: 'ui.inbox', required: Object.freeze(['items', 'reviewer']) }),
   Object.freeze({ action: 'memory.reject', title: 'Reject memory', group: 'inbox', uiSwitch: 'ui.inbox', required: Object.freeze(['nodeId', 'expectedRevision', 'reviewer']) }),
   Object.freeze({ action: 'memory.retire', title: 'Retire memory', group: 'inbox', uiSwitch: 'ui.inbox', required: Object.freeze(['nodeId', 'expectedRevision']) }),
   Object.freeze({ action: 'experience.verify', title: 'Verify experience', group: 'inbox', uiSwitch: 'ui.inbox', required: Object.freeze(['nodeId', 'expectedRevision']) }),
@@ -49,7 +50,7 @@ function trustedContext(context, allowSessionId = false) {
 export class CommandApi {
   #memory; #experience; #skill; #rule; #switches;
   constructor({ memoryPack, experiencePack, skillPack, rulePack, switches }) {
-    if (!memoryPack || typeof memoryPack.promote !== 'function' || typeof memoryPack.reject !== 'function' || typeof memoryPack.retire !== 'function') throw new CommandApiError('COMMAND_INVALID', 'CommandApi needs memoryPack');
+    if (!memoryPack || typeof memoryPack.promote !== 'function' || typeof memoryPack.approveBatch !== 'function' || typeof memoryPack.reject !== 'function' || typeof memoryPack.retire !== 'function') throw new CommandApiError('COMMAND_INVALID', 'CommandApi needs memoryPack');
     if (!experiencePack || typeof experiencePack.verify !== 'function' || typeof experiencePack.activate !== 'function' || typeof experiencePack.retire !== 'function' || typeof experiencePack.addSource !== 'function' || typeof experiencePack.attachEvidence !== 'function' || typeof experiencePack.recordOutcome !== 'function' || typeof experiencePack.weaken !== 'function' || typeof experiencePack.supersede !== 'function') throw new CommandApiError('COMMAND_INVALID', 'CommandApi needs experiencePack');
     if (!skillPack || typeof skillPack.draft !== 'function' || typeof skillPack.importDraft !== 'function' || typeof skillPack.activate !== 'function' || typeof skillPack.deprecate !== 'function' || typeof skillPack.retire !== 'function' || typeof skillPack.restore !== 'function' || typeof skillPack.revise !== 'function') throw new CommandApiError('COMMAND_INVALID', 'CommandApi needs skillPack');
     if (!rulePack || typeof rulePack.capture !== 'function' || typeof rulePack.activate !== 'function' || typeof rulePack.retire !== 'function') throw new CommandApiError('COMMAND_INVALID', 'CommandApi needs rulePack');
@@ -68,6 +69,7 @@ export class CommandApi {
     if (this.#hasSwitch(definition.uiSwitch) && !this.#switches.isEnabled(definition.uiSwitch)) throw new CommandApiError('COMMAND_FEATURE_DISABLED', definition.uiSwitch + ' is disabled', { action: definition.action, switchId: definition.uiSwitch });
   }
   #delegate(definition, input, context) {
+    if (definition.action === 'memory.approve-batch') return this.#memory.approveBatch(input);
     if (definition.action.startsWith('memory.')) return this.#memory[definition.action.slice(7)](input);
     if (definition.action.startsWith('experience.')) {
       const method = definition.action.slice(11);
