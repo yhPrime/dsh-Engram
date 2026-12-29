@@ -239,6 +239,8 @@ test('text extraction only joins text blocks and lastUserMessage ignores empty s
   assert.equal(textOfContent('a'), 'a'); assert.equal(textOfContent([{ type: 'text', text: 'a' }, { type: 'image' }, { type: 'text', text: 'b' }]), 'a\nb'); assert.equal(textOfContent(null), '');
   const injected = { role: 'user', source: { kind: 'engram-disclosure' }, content: [{ type: 'text', text: 'auto' }] };
   const real = user('u', 'question'); assert.equal(lastUserMessage([real, injected]), real); assert.equal(lastUserMessage([injected]), undefined);
+  const unknown = { role: 'user', source: { kind: 'unknown-host-source' }, content: [{ type: 'text', text: 'not an attested user message' }] };
+  assert.equal(lastUserMessage([real, unknown]), real); assert.equal(lastUserMessage([unknown]), undefined, 'unknown source kinds are not promoted to user input');
 });
 
 import { createDshSessionCompletionSource } from '../host-hooks.js';
@@ -442,4 +444,43 @@ test('pre-step awaits a slow flushHot only up to its budget, logs timeout, and r
   assert.equal(secondOut, secondDecision);
   assert.equal(logs.length, 2);
   assert.match(logs[1][0], /failed/);
+});
+
+test('pre-step hot capture and semantic audit share session-first agent identity and ignore input.sessionId', async () => {
+  const { runtime, trace } = semanticRuntime(undefined);
+  const hot = []; const queued = [];
+  runtime.services.autoProduction = {
+    observe(event) { hot.push(event); return { accepted: true }; },
+    enqueueHot(input) { queued.push(input); },
+    async flushHot() { return { status: 'ok' }; },
+  };
+  const h = createPreStepHandler({ getRuntime: async () => runtime, createUserMessage: factory([]) });
+  const run = async (agent, id, turn) => {
+    const msg = user(id, 'remember identity ' + id); const decision = { kind: 'continue', messages: [msg] };
+    const out = await h({ agent, turn, sessionId: 'untrusted-input-' + id, messages: [msg] }, async () => decision);
+    assert.equal(out, decision);
+  };
+  await run({ id: 'agent-handle', session: { id: '  trusted-session  ' } }, 'session-id', 1);
+  await run({ id: '  agent-fallback  ' }, 'agent-id', 2);
+  assert.equal(hot.length, 2);
+  assert.match(hot[0].eventId, /^trusted-session:\d+$/);
+  assert.match(hot[1].eventId, /^agent-fallback:\d+$/);
+  assert.deepEqual(queued.map((entry) => entry.sessionId), ['trusted-session', 'agent-fallback']);
+  assert.deepEqual(trace.filter((entry) => entry[0] === 'card').map((entry) => entry[1].sessionId), ['trusted-session', 'agent-fallback']);
+});
+
+test('pre-step hot capture fails closed without a valid agent identity and tolerates hostile identity getters', async () => {
+  let runtimeCalls = 0; let observations = 0;
+  const runtime = { services: { autoProduction: {
+    observe() { observations += 1; return { accepted: true }; }, enqueueHot() {}, async flushHot() {},
+  } } };
+  const h = createPreStepHandler({ getRuntime: async () => { runtimeCalls += 1; return runtime; }, createUserMessage: factory([]) });
+  const agents = [null, {}, { id: 'invalid\u0001identity' }, { id: 'valid-agent', get session() { throw new Error('host identity unavailable'); } }];
+  for (let i = 0; i < agents.length; i += 1) {
+    const msg = user('invalid-' + i, 'remember must not be captured'); const decision = { kind: 'continue', messages: [msg] };
+    const out = await h({ agent: agents[i], turn: i, sessionId: 'untrusted-fallback', messages: [msg] }, async () => decision);
+    assert.equal(out, decision);
+  }
+  assert.equal(runtimeCalls, 0);
+  assert.equal(observations, 0);
 });

@@ -98,9 +98,16 @@ export class ServerAdapter {
     });
     return specs.map(specCopy);
   }
-  buildToolDefinitions(defineTool) {
+  buildToolDefinitions(defineTool, lazyCapabilities = null) {
     if (typeof defineTool !== 'function') throw new ServerAdapterError('SERVER_INVALID', 'buildToolDefinitions needs the host defineTool function');
-    const specs = !(#sleep in this) ? TOOL_SPECS.filter((spec) => LEGACY_SHIM_NAMES.has(spec.name)) : TOOL_SPECS.filter((spec) => {
+    // A prototype-only receiver cannot inspect private runtime capabilities. Sync host wiring may
+    // declare the capabilities of its composition explicitly; without that hint, retain the legacy
+    // five-tool shim rather than advertising maintenance tools optimistically.
+    const specs = !(#sleep in this) ? TOOL_SPECS.filter((spec) => {
+      if (spec.name === 'engram_sleep') return lazyCapabilities?.sleep !== false;
+      if (MAINTENANCE_TOOLS.has(spec.name)) return lazyCapabilities?.organize === true;
+      return LEGACY_SHIM_NAMES.has(spec.name);
+    }) : TOOL_SPECS.filter((spec) => {
       if (spec.name === 'engram_sleep') return this.#sleep !== null;
       if (MAINTENANCE_TOOLS.has(spec.name)) return this.#organizeAvailable();
       return true;

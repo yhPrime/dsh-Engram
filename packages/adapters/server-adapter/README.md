@@ -16,9 +16,11 @@ Engram 的宿主服务适配核心：将披露网关的检索/显式读取/反�
 
 ## Tools
 
-`listTools()` 返回冻结模型工具描述符的副本。`buildToolDefinitions(defineTool)` 为每个可用描述符调用一次宿主提供的 `defineTool`，输出 `{schema:{type:'object',additionalProperties:true},render:(_args,v)=>[{type:'text',text:JSON.stringify(v)}]}`；`execute(args, exec)` 调用可覆写的 `callTool`（调用方未提供 `exec` 时按旧的两参数形式调用）。缺少或非函数的 `defineTool` 抛 `SERVER_INVALID`。本包不导入任何 DSH 包，也不检查 `exec.agent`；宿主包装层负责先将它转换为规范化上下文。
+`listTools()` 返回冻结模型工具描述符的副本。`buildToolDefinitions(defineTool, lazyCapabilities?)` 为每个可用描述符调用一次宿主提供的 `defineTool`，输出 `{schema:{type:'object',additionalProperties:true},render:(_args,v)=>[{type:'text',text:JSON.stringify(v)}]}`；`execute(args, exec)` 调用可覆写的 `callTool`（调用方未提供 `exec` 时按旧的两参数形式调用）。缺少或非函数的 `defineTool` 抛 `SERVER_INVALID`。本包不导入任何 DSH 包，也不检查 `exec.agent`；宿主包装层负责先将它转换为规范化上下文。
 
-模型工具按能力出现：
+可选第二参数 `lazyCapabilities` 形如 `{sleep?: boolean, organize?: boolean}`，仅供 `Object.create(ServerAdapter.prototype)` 形成的 prototype-only lazy shim 在同步注册时声明宿主装配能力：省略参数保留旧版五工具（四个检索工具加 `engram_sleep`），`sleep:false` 隐藏睡眠工具，`organize:true` 增加三个记忆维护工具，二者同时具备时得到全部八工具。未显式声明 `organize:true` 时维护工具保持隐藏。该参数只决定 lazy 描述符集合，不会创建或证明运行时能力；宿主仍须覆写 `callTool` 并委托给真实适配器。对具体 `ServerAdapter` 实例，工具集合始终按实际注入服务判定，`lazyCapabilities` 不会覆盖缺失能力。
+
+具体实例的模型工具按能力出现：
 
 - 始终提供四个检索工具：`engram_find({intent})`、`engram_open({ref})`、`engram_read({ref,full?,sections?,file?})`、`engram_feedback({ref,outcome,note?,actor?})`。
 - 仅当 `sleepRuntime` 可用时增加 `engram_sleep({trigger?})`；没有 `sleepRuntime` 时 `engram_sleep` 不注册。

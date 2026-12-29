@@ -7,7 +7,7 @@ import { createEngramRuntime } from '../src/index.js';
 import { createHostPlugin, createCommandHandler, createViewResource, createExternalDisclosurePort, readExternalDigestState, ENGRAM_VIEW_PATH, ENGRAM_COMMAND_PATH } from '../host-plugin-core.js';
 const TMP = os.tmpdir();
 function userMessage(id,text){return {id,role:'user',source:{kind:'user'},content:[{type:'text',text}]};}
-test('host wiring core registers 5 tools and real T0 -> T1 -> T2/T3 via actual disclosure gate', async (t) => {
+test('host wiring core registers 8 tools and real T0 -> T1 -> T2/T3 via actual disclosure gate', async (t) => {
   const root=fs.mkdtempSync(path.join(TMP,'engram-k8c2-wiring-'));
   t.after(()=>{ try{fs.rmSync(root,{recursive:true,force:true});}catch{} });
   const seed=await createEngramRuntime({dataRoot:root});
@@ -19,10 +19,11 @@ test('host wiring core registers 5 tools and real T0 -> T1 -> T2/T3 via actual d
   const effects=[]; const registered=[]; const handlers={}; const providers=[]; const routes=[]; let invalidations=0;
   const ctx={ effect(fn){effects.push(fn());}, tools:{register(d){registered.push(d);return ()=>{};}}, skills:{registerProvider(fn){const p=fn({invalidate(){invalidations+=1;}});providers.push(p);return ()=>{};}}, on(ev,h){handlers[ev]=h;return ()=>{};}, inject(services,cb){ if(services.includes('webServer')) cb({ effect(fn){effects.push(fn());}, webServer:{register(route){routes.push(route);return ()=>{};}} }); }, logger:{error(){},warn(){}} };
   const extRoot=path.join(root,'external-fixtures'); fs.mkdirSync(path.join(extRoot,'ext-good'),{recursive:true}); fs.writeFileSync(path.join(extRoot,'ext-good','SKILL.md'),'---\nname: External Good\ndescription: External fixture\n---\nbody');
-  const made=[]; const plugin=createHostPlugin({defineTool:(spec)=>spec, createUserMessage:(input)=>{made.push(input);return {id:'injected-'+made.length,...input};}});
+  let hostRuntime=null;
+  const made=[]; const plugin=createHostPlugin({defineTool:(spec)=>spec, createUserMessage:(input)=>{made.push(input);return {id:'injected-'+made.length,...input};}, createRuntime:async(options)=>{hostRuntime=await createEngramRuntime(options);return hostRuntime;}});
   const commands=[]; const origInject=ctx.inject; ctx.inject=function(services,cb){ if(services.includes('commands')){ cb({ effect(fn){effects.push(fn());}, commands:{register(d){commands.push(d);return ()=>{};}} }); return; } return origInject.call(this,services,cb); };
   plugin.apply(ctx,{dataRoot:root, replaceOfficialSkills:true, externalSkillRoots:[extRoot], disabledExternalSkills:['External Good']});
-  assert.equal(registered.length,5); assert.deepEqual(registered.map(d=>d.name),['engram_find','engram_open','engram_read','engram_feedback','engram_sleep']); assert.equal(typeof handlers['agent/pre-step'],'function');
+  assert.equal(registered.length,8); assert.deepEqual(registered.map(d=>d.name),['engram_find','engram_open','engram_read','engram_feedback','engram_sleep','engram_remember','engram_correct','engram_forget']); assert.equal(typeof handlers['agent/pre-step'],'function');
   assert.equal(providers.length,1); assert.equal(providers[0].name,'engram'); const cands=await providers[0].list({}); assert.equal(cands.length,1); assert.ok(cands[0].name.startsWith('test-discipline-')); assert.equal(cands[0].provider,'engram'); assert.equal(cands[0].invocation.modelInvocable,true); const loaded=await providers[0].get(cands[0],{}); assert.ok(loaded.content.includes('Close handles before delete.')); assert.equal(loaded.content.includes('name:'),false);
   const first=userMessage('q1','Hyperion launch protocol'); const base1={kind:'continue',messages:[first]}; const wiringAgent={id:'wiring-session'};
   const out1=await handlers['agent/pre-step']({agent:wiringAgent,turn:1,messages:[first]},async()=>base1);
@@ -69,6 +70,14 @@ test('host wiring core registers 5 tools and real T0 -> T1 -> T2/T3 via actual d
 
   const defs=Object.fromEntries(registered.map(d=>[d.name,d])); const found=await defs.engram_find.execute({intent:'Hyperion launch protocol'}); assert.equal(found.status,'ok'); assert.ok(Array.isArray(found.results));
   const ref=found.results[0].ref; const opened=await defs.engram_open.execute({ref}); assert.equal(opened.tier,2); const body=await defs.engram_read.execute({ref,full:true}); assert.equal(body.tier,3); assert.ok(body.content.includes('brass telescope'));
+  hostRuntime.services.featureSwitches.setEnabled('governance.auto-activate-explicit',true);
+  const remembered=await defs.engram_remember.execute({text:'Host wiring prefers oolong tea',canonicalKey:'pref:host-wiring:tea'});
+  assert.equal(remembered.status,'active');
+  const corrected=await defs.engram_correct.execute({text:'Host wiring prefers black tea',canonicalKey:'pref:host-wiring:tea'});
+  assert.equal(corrected.status,'active'); assert.deepEqual([...corrected.supersedes],[remembered.nodeId]);
+  const forgotten=await defs.engram_forget.execute({text:'Host wiring prefers black tea',canonicalKey:'pref:host-wiring:tea'});
+  assert.equal(forgotten.status,'retired'); assert.deepEqual([...forgotten.retiredNodeIds],[corrected.nodeId]);
+  assert.equal(registered.length,8,'runtime readiness and tool execution never register duplicate descriptors');
   await effects[0](); assert.equal(fs.existsSync(root),true,'dispose keeps caller data directory'); assert.doesNotThrow(()=>fs.rmSync(root,{recursive:true,force:true}),'kernel files are closed after dispose');
   for(const f of fs.readdirSync(TMP).filter(x=>x.startsWith('engram-k8c2-wiring-'))){ try{fs.rmSync(path.join(TMP,f),{recursive:true,force:true});}catch{} }
 });
@@ -87,6 +96,7 @@ test('host wiring external roots feed T2 metadata and T3 content into real tools
   t.after(async()=>{ if(!released){ try{await effects[0]?.();}catch{} } try{fs.rmSync(root,{recursive:true,force:true});}catch{} });
   const ctx={ effect(fn){effects.push(fn());}, tools:{register(d){registered.push(d);return ()=>{};}}, skills:{registerProvider(){return ()=>{};}}, on(){return ()=>{};}, inject(services,cb){ if(services.includes('commands')) cb({effect(fn){effects.push(fn());},commands:{register(d){commands.push(d);return ()=>{};}}}); }, logger:{error(){},warn(){}} };
   const plugin=createHostPlugin({defineTool:(spec)=>spec,createUserMessage:(input)=>input}); plugin.apply(ctx,{dataRoot:root,externalSkillRoots:[extRoot],autoSleep:false});
+  assert.deepEqual(registered.map(d=>d.name),['engram_find','engram_open','engram_read','engram_feedback','engram_remember','engram_correct','engram_forget'],'without sleepConfig the lazy host surface omits engram_sleep but keeps maintenance tools');
   const defs=Object.fromEntries(registered.map(d=>[d.name,d]));
   const found=await defs.engram_find.execute({intent:'Orion external calibration handbook'}); assert.equal(found.status,'ok'); const hit=found.results.find(r=>r.source==='external'); assert.ok(hit);
   assert.equal(hit.kind,'skill'); assert.equal(JSON.stringify(found).includes('EXTERNAL-REQUIRED-BODY-MARKER'),false);
@@ -456,12 +466,14 @@ test('createHostPlugin pre-step delivers an explicit remember to real auto-produ
   assert.ok(Array.isArray(decision.messages) && decision.messages.includes(message));
 
   const db = new DatabaseSync(path.join(root, 'engram.db'), { readOnly: true });
-  let events; let candidates;
+  let events; let candidates; let eventSessions;
   try {
-    events = db.prepare('SELECT COUNT(*) AS n FROM engram_auto_events').get().n;
+    const rows = db.prepare('SELECT session_id FROM engram_auto_events').all();
+    events = rows.length; eventSessions = rows.map((row) => row.session_id);
     candidates = db.prepare('SELECT COUNT(*) AS n FROM engram_auto_candidates').get().n;
   } finally { db.close(); }
   assert.ok(events >= 1, 'pre-step must persist the real captured event through the host plugin runtime');
+  assert.deepEqual(eventSessions,['agent-hot-test'],'hot capture ignores the conflicting input.sessionId and uses the audited agent identity');
   assert.ok(candidates >= 1, 'pre-step must persist at least one extracted hot candidate through the host plugin runtime');
 
   await effects[0](); released = true;

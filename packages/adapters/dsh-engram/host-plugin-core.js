@@ -390,7 +390,11 @@ export function createHostPlugin({ defineTool, createUserMessage, isAgentLoopReq
         const audit = agent && typeof agent === 'object' ? agentAuditContexts.get(agent) : undefined;
         return rt.services.serverAdapter.callTool(toolName, args, audit);
       };
-      for (const definition of ServerAdapter.prototype.buildToolDefinitions.call(lazyAdapter, defineTool)) ctx.tools.register(definition);
+      // Register once, synchronously. The real shell composition always includes the organize
+      // pipeline; sleep is advertised only when this wiring actually supplies a sleepConfig.
+      // Every execute still resolves the one readyRuntime and delegates to its concrete adapter.
+      const lazyCapabilities = { sleep: sleepConfig !== undefined, organize: true };
+      for (const definition of ServerAdapter.prototype.buildToolDefinitions.call(lazyAdapter, defineTool, lazyCapabilities)) ctx.tools.register(definition);
       // Default-off: the official skill catalog would otherwise expose Engram skills in full before T0 is replaced.
       let invalidateSkillCache = null;
       if (config.replaceOfficialSkills === true) {

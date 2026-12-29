@@ -86,3 +86,20 @@ test('without sleepRuntime the adapter stays available for recall with four tool
   const shim = Object.create(ServerAdapter.prototype);
   assert.equal(ServerAdapter.prototype.buildToolDefinitions.call(shim, (spec) => spec).length, 5, 'a prototype-only host shim keeps the full descriptor surface until a concrete adapter exists');
 });
+
+test('prototype-only lazy tool definitions honor explicit sleep and organize capabilities', () => {
+  const shim = Object.create(ServerAdapter.prototype);
+  const base = ['engram_find', 'engram_open', 'engram_read', 'engram_feedback'];
+  const maintenance = ['engram_remember', 'engram_correct', 'engram_forget'];
+  const names = (capabilities) => (capabilities === undefined
+    ? ServerAdapter.prototype.buildToolDefinitions.call(shim, (spec) => spec)
+    : ServerAdapter.prototype.buildToolDefinitions.call(shim, (spec) => spec, capabilities)).map((def) => def.name);
+  assert.deepEqual(names(), [...base, 'engram_sleep'], 'omitted lazy capabilities preserve the legacy five tools');
+  assert.deepEqual(names({ sleep: false, organize: true }), [...base, ...maintenance], 'organize alone exposes seven tools without sleep');
+  assert.deepEqual(names({ sleep: true, organize: true }), [...base, 'engram_sleep', ...maintenance], 'sleep plus organize exposes all eight tools');
+  assert.deepEqual(names({ sleep: false, organize: false }), base, 'missing optional capabilities expose only recall tools');
+  assert.deepEqual(names({ sleep: false }), base, 'maintenance stays hidden when organize is not explicitly declared');
+  const concrete = new ServerAdapter({ disclosureGate: makeGate() });
+  const concreteNames = concrete.buildToolDefinitions((spec) => spec, { sleep: true, organize: true }).map((def) => def.name);
+  assert.deepEqual(concreteNames, base, 'lazy hints cannot override missing capabilities on a concrete adapter');
+});

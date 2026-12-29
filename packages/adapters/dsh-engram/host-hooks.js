@@ -54,9 +54,12 @@ function validHostId(value) {
 }
 function normalizedHostId(value) { return validHostId(value) ? value.trim() : null; }
 function agentSessionId(agent) {
-  if (!agent || typeof agent !== 'object' || !validHostId(agent.id)) return null;
-  const session = agent.session;
-  return session && typeof session === 'object' && validHostId(session.id) ? normalizedHostId(session.id) : normalizedHostId(agent.id);
+  try {
+    if (!agent || typeof agent !== 'object' || !validHostId(agent.id)) return null;
+    const session = agent.session;
+    const sessionId = session && typeof session === 'object' ? normalizedHostId(session.id) : null;
+    return sessionId ?? normalizedHostId(agent.id);
+  } catch { return null; }
 }
 // M7-S3b: in-memory per-session epoch source. Only a successful compaction/end with a stable id advances.
 export function createCompactionEpochTracker() {
@@ -109,8 +112,10 @@ export function createPreStepHandler({
   const warn = (message, detail) => {
     try { logger?.warn?.(message, detail); } catch { /* logging never changes the model decision */ }
   };
-  const captureHot = async (agent, last, input) => {
+  const captureHot = async (agent, last) => {
     if (typeof getRuntime !== 'function' || hotObservedMessages.has(last)) return;
+    const sessionId = agentSessionId(agent);
+    if (sessionId === null) return;
     let runtime;
     try { runtime = await getRuntime(); } catch (error) { warn('dsh-engram pre-step hot runtime unavailable', error); return; }
     const auto = runtime && runtime.services ? runtime.services.autoProduction : null;
@@ -121,9 +126,8 @@ export function createPreStepHandler({
       const nowMs = Math.floor(rawNow);
       const seq = Math.max(lastHotSeq + 1, nowMs * 1000);
       if (!Number.isSafeInteger(seq)) throw new Error('pre-step event sequence is out of range');
-      const sessionId = input && typeof input.sessionId === 'string' && input.sessionId.trim().length > 0
-        ? input.sessionId
-        : (agent && typeof agent.id === 'string' && agent.id.trim().length > 0 ? agent.id : 'dsh-engram');
+      // Hot capture and disclosure auditing share the host agent identity. A request-level
+      // sessionId is not a trusted substitute, and there is no cross-session constant fallback.
       const eventId = sessionId + ':' + String(seq);
       const occurredAt = new Date(nowMs).toISOString();
       const query = textOfContent(last.content).trim();
@@ -320,7 +324,7 @@ export function createPreStepHandler({
     if (audit !== null && agent && typeof agent === 'object') contexts.set(agent, audit);
     const last = lastUserMessage(messages);
     if (!last) return decision;
-    await captureHot(agent, last, input);
+    await captureHot(agent, last);
     if (audit === null || !agent || typeof agent !== 'object') return decision;
     const previouslySeen = seen.get(agent);
     const semanticAlreadySeen = !!(previouslySeen && previouslySeen.message === last && previouslySeen.epoch === audit.contextEpoch);
