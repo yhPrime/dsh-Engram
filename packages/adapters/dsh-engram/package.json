@@ -1,6 +1,6 @@
 {
   "name": "dsh-engram",
-  "version": "0.1.0-k11.1",
+  "version": "0.1.0-k11.2",
   "private": true,
   "type": "module",
   "description": "忆痕 Engram v5：DeepSeek Harness 的本地记忆、经验、规则与技能插件。自持内核、可替换领域包与薄适配器，共享可追溯 GAM 图谱；持续语义联想召回（上下文丢失感知去重）、按包数量自适应的工作台与星图。",
@@ -48,7 +48,7 @@
     "engram-view-api": "0.1.0-k7.0",
     "engram-ui-shell": "0.1.0-k7.0",
     "engram-command-api": "0.1.0-k11.0",
-    "engram-server-adapter": "0.1.0-k11.0",
+    "engram-server-adapter": "0.1.0-k11.2",
     "engram-client-adapter": "0.1.0-k11.0"
   },
   "engines": {

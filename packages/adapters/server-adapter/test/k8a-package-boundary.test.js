@@ -29,7 +29,7 @@ const sha512base64 = (bytes) => createHash('sha512').update(bytes).digest('base6
 const readPkg = () => JSON.parse(readFileSync(path.join(PKG_ROOT, 'package.json'), 'utf8'));
 const codeOnly = (text) => text.split(/\r?\n/).filter((line) => !line.trim().startsWith('//')).join(LF);
 
-const ITEM = { dir: 'packages/adapters/server-adapter', name: 'engram-server-adapter', version: '0.1.0-k11.0' };
+const ITEM = { dir: 'packages/adapters/server-adapter', name: 'engram-server-adapter', version: '0.1.0-k11.2' };
 const EXPECTED_DEPENDENCIES = {
   'engram-contracts': '0.1.0-k11.0',
   'engram-disclosure-gate': '0.1.0-k11.0',
@@ -389,7 +389,7 @@ test('real npm pack: exact allowlist tarball with bytes identical to the working
   assert.deepEqual(packedPkg.scripts, pkg.scripts);
   assert.deepEqual(packedPkg.engines, pkg.engines);
   assert.equal(packedPkg.name, 'engram-server-adapter');
-  assert.equal(packedPkg.version, '0.1.0-k11.0');
+  assert.equal(packedPkg.version, '0.1.0-k11.2');
   assert.equal(packedPkg.license, 'MIT');
   assert.equal(packedPkg.private, true);
   assert.equal(entries.get('src/server-adapter.js').includes('export class ServerAdapter'), true);
